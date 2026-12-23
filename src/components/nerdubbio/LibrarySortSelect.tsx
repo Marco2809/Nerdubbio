@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowDownUp } from "lucide-react";
 import type { LibrarySortKey } from "@/lib/library-display";
 import { useI18n } from "@/lib/i18n";
+import "./tonight.css";
 
 const KEYS: LibrarySortKey[] = ["default", "rating", "title", "year"];
 const VALID = new Set<LibrarySortKey>(KEYS);
@@ -35,20 +35,17 @@ export function LibrarySortSelect({
     year: t("library.sortYear"),
   };
   return (
-    <label className="glass flex items-center gap-1.5 rounded-full px-3 py-1">
-      <ArrowDownUp className="h-3.5 w-3.5 text-muted-foreground" />
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as LibrarySortKey)}
-        className="bg-transparent text-xs font-semibold outline-none"
-        aria-label={t("library.sortBy")}
-      >
-        {KEYS.map((k) => (
-          <option key={k} value={k} className="bg-background">
-            {label[k]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as LibrarySortKey)}
+      className="pill"
+      aria-label={t("library.sortBy")}
+    >
+      {KEYS.map((k) => (
+        <option key={k} value={k}>
+          {label[k]}
+        </option>
+      ))}
+    </select>
   );
 }

@@ -81,7 +81,7 @@ export function useUserStore() {
   const queryClient = useQueryClient();
   const enabled = typeof window !== 'undefined' && !!getToken();
 
-  const { data: state = initial, isLoading, isFetching } = useQuery({
+  const { data: state = initial, isLoading, isFetching, isError } = useQuery({
     queryKey: LIBRARY_QUERY_KEY,
     queryFn: () => libraryApi.get(),
     enabled,
@@ -168,9 +168,7 @@ export function useUserStore() {
   );
 
   const removeFromList = useCallback(
-    (id: string) => {
-      void applyEpisodePatch(() => libraryApi.removeFromList(id));
-    },
+    (id: string) => applyEpisodePatch(() => libraryApi.removeFromList(id)),
     [applyEpisodePatch],
   );
 
@@ -264,6 +262,7 @@ export function useUserStore() {
   return {
     state,
     loading: isLoading || isFetching,
+    libraryError: isError,
     update,
     addToList,
     setStatus,
@@ -322,6 +321,6 @@ export function computeStats(state: LibraryState) {
     }
     return n + (m.watchedEpisodes?.reduce((s, k) => s + (m.episodeWatchCounts?.[k] ?? 1), 0) ?? 0);
   }, 0);
-  const hours = Math.round((episodes * 45 + movieWatches * 110) / 60);
+  const hours = Math.round(((episodes - movieWatches) * 45 + movieWatches * 110) / 60);
   return { watching, completed, watched, planned, favorites, series, movies, episodes, hours, total: list.length };
 }

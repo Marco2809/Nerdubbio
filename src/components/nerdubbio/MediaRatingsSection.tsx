@@ -1,29 +1,9 @@
-import { useQueries } from "@tanstack/react-query";
-import { Loader2, Star } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
-import type { SeasonSummary } from "@/lib/tmdb/tmdb.functions";
-import { tmdbSeason } from "@/lib/tmdb/tmdb.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import { tmdbSeason, type SeasonSummary } from "@/lib/tmdb/tmdb.functions";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
-
-const TvRatingChart = lazy(() =>
-  import("@/components/nerdubbio/TvRatingChart").then(m => ({ default: m.TvRatingChart })),
-);
-
-export type SeasonChartEpisode = {
-  episode: number;
-  name: string;
-  /** Voto su scala 0–5 (da TMDB / 2) */
-  score: number;
-  /** Voto TMDB originale 0–10 */
-  rawScore: number;
-};
-
-export type SeasonChartData = {
-  season: number;
-  name: string;
-  episodes: SeasonChartEpisode[];
-  avgScore: number;
-};
+import "./tonight.css";
 
 type Props = {
   mediaType: "tv" | "movie";
@@ -31,176 +11,96 @@ type Props = {
   tmdbRating: number;
   voteCount?: number;
   seasonsInfo?: SeasonSummary[];
-  userRating?: number;
 };
 
+/** Il voto medio su TMDB e, per le serie, come cambia da un episodio all'altro. */
 export function MediaRatingsSection({
   mediaType,
   tmdbId,
   tmdbRating,
   voteCount = 0,
   seasonsInfo,
-  userRating,
 }: Props) {
-  const seasons = seasonsInfo ?? [];
-  const locale = useTmdbLocale();
-
-  const seasonQueries = useQueries({
-    queries: seasons.map(s => ({
-      queryKey: ["tmdb", "season", tmdbId, s.seasonNumber, locale],
-      queryFn: () => tmdbSeason({ data: { tmdbId, seasonNumber: s.seasonNumber, locale } }),
-      enabled: mediaType === "tv" && tmdbId > 0,
-      staleTime: 1000 * 60 * 60,
-    })),
-  });
-
-  const seasonsLoading = seasonQueries.some(q => q.isLoading);
-  const seasonCharts = useMemo(
-    () => (mediaType === "tv" ? buildSeasonCharts(seasonQueries.map(q => q.data)) : []),
-    [mediaType, seasonQueries],
+  const { t, locale } = useI18n();
+  if (tmdbRating <= 0) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const seasons = (seasonsInfo ?? []).filter(
+    (s) => s.seasonNumber > 0 && !!s.airDate && s.airDate <= today,
   );
-
-  if (tmdbId <= 0) return null;
-
-  if (mediaType === "movie") {
-    return (
-      <section className="mt-6">
-        <h2 className="text-sm font-bold uppercase tracking-wider">Voti della community</h2>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">Voto medio TMDB</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <ScoreCard
-            label="Community"
-            value={tmdbRating}
-            detail={formatVoteCount(voteCount)}
-            accent
-          />
-          <ScoreCard
-            label="Il tuo voto"
-            value={userRating ?? null}
-            detail={userRating != null ? "su 10" : "Non ancora votato"}
-            muted={userRating == null}
-          />
-        </div>
-      </section>
-    );
-  }
-
-  const hasChart = seasonCharts.some(s => s.episodes.length > 0);
-
   return (
-    <section className="mt-6">
-      {seasonsLoading && (
-        <div className="glass flex h-36 items-center justify-center rounded-2xl">
-          <Loader2 className="h-5 w-5 animate-spin text-accent" />
-        </div>
-      )}
-
-      {!seasonsLoading && hasChart && (
-        <Suspense
-          fallback={
-            <div className="glass flex h-36 items-center justify-center rounded-2xl">
-              <Loader2 className="h-5 w-5 animate-spin text-accent" />
-            </div>
-          }
-        >
-          <TvRatingChart seasons={seasonCharts.filter(s => s.episodes.length > 0)} />
-        </Suspense>
-      )}
-
-      {!seasonsLoading && !hasChart && (
-        <>
-          <h2 className="text-sm font-bold uppercase tracking-wider">Voti della community</h2>
-          <p className="mt-3 glass rounded-2xl p-4 text-center text-sm text-muted-foreground">
-            Grafico episodi non disponibile: TMDB non ha ancora abbastanza voti per episodio.
+    <section className="mt-9">
+      <h2 className="text-[1.9rem]">{t("media.communityTitle")}</h2>
+      <div className="mt-2 flex items-center gap-4">
+        <b className="font-display text-[3.4rem] leading-none font-extrabold">
+          {tmdbRating.toLocaleString(locale, { maximumFractionDigits: 1 })}
+        </b>
+        {voteCount > 0 && (
+          <p className="text-muted-foreground">
+            {t("media.communityVotes", { n: voteCount.toLocaleString(locale) })}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <ScoreCard label="TMDB serie" value={tmdbRating} detail={formatVoteCount(voteCount)} accent />
-            <ScoreCard
-              label="Il tuo voto"
-              value={userRating ?? null}
-              detail={userRating != null ? "su 10" : "Non ancora votato"}
-              muted={userRating == null}
-            />
-          </div>
-        </>
+        )}
+      </div>
+      {mediaType === "tv" && seasons.length > 0 && (
+        <SeasonScores tmdbId={tmdbId} seasons={seasons.map((s) => s.seasonNumber)} />
       )}
     </section>
   );
 }
 
-function buildSeasonCharts(
-  seasons: Array<Awaited<ReturnType<typeof tmdbSeason>> | undefined>,
-): SeasonChartData[] {
-  const now = Date.now();
-  const result: SeasonChartData[] = [];
+function SeasonScores({ tmdbId, seasons }: { tmdbId: number; seasons: number[] }) {
+  const { t, locale: language } = useI18n();
+  const locale = useTmdbLocale();
+  const [season, setSeason] = useState(seasons[0]!);
+  const q = useQuery({
+    queryKey: ["tmdb", "season", tmdbId, season, locale],
+    queryFn: () => tmdbSeason({ data: { tmdbId, seasonNumber: season, locale } }),
+    staleTime: 1000 * 60 * 60,
+  });
+  const scored = (q.data?.episodes ?? []).filter((e) => e.voteCount > 0 && e.voteAverage > 0);
+  const format = (n: number) => n.toLocaleString(language, { maximumFractionDigits: 1 });
+  const best = scored.reduce((a, b) => (b.voteAverage > a.voteAverage ? b : a), scored[0]!);
+  const worst = scored.reduce((a, b) => (b.voteAverage < a.voteAverage ? b : a), scored[0]!);
 
-  for (const data of seasons) {
-    if (!data) continue;
-
-    const episodes: SeasonChartEpisode[] = [];
-    for (const e of data.episodes) {
-      const airDate = e.airDate;
-      const isFuture = airDate && new Date(airDate).getTime() > now;
-      if (isFuture || e.voteCount <= 0) continue;
-
-      episodes.push({
-        episode: e.episodeNumber,
-        name: e.name,
-        score: e.voteAverage / 2,
-        rawScore: e.voteAverage,
-      });
-    }
-
-    if (episodes.length === 0) continue;
-
-    const avgScore = episodes.reduce((s, ep) => s + ep.score, 0) / episodes.length;
-    result.push({
-      season: data.seasonNumber,
-      name: data.name,
-      episodes,
-      avgScore,
-    });
-  }
-
-  return result;
-}
-
-function ScoreCard({
-  label,
-  value,
-  detail,
-  accent,
-  muted,
-}: {
-  label: string;
-  value: number | null;
-  detail: string;
-  accent?: boolean;
-  muted?: boolean;
-}) {
   return (
-    <div className={`glass rounded-2xl p-4 ${accent ? "ring-1 ring-accent/30" : ""}`}>
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
-      <div className="mt-2 flex items-end gap-1">
-        {value != null ? (
-          <>
-            <span className={`text-3xl font-extrabold tabular-nums ${muted ? "text-muted-foreground" : "text-gradient"}`}>
-              {value.toFixed(1)}
+    <div className="mt-4">
+      {seasons.length > 1 && (
+        <select
+          value={season}
+          onChange={(e) => setSeason(Number(e.target.value))}
+          aria-label={t("media.seasonsAria")}
+          className="pill mb-3"
+        >
+          {seasons.map((n) => (
+            <option key={n} value={n}>
+              {t("media.seasonN", { n })}
+            </option>
+          ))}
+        </select>
+      )}
+      {q.isLoading && <div className="h-[150px] animate-pulse rounded-2xl bg-surface" />}
+      {scored.length > 1 && (
+        <>
+          <div className="score-chart" role="img" aria-label={t("media.chartHint")}>
+            {scored.map((e) => (
+              <i
+                key={e.episodeNumber}
+                data-best={e === best}
+                style={{ height: `${e.voteAverage * 10}%` }}
+              />
+            ))}
+          </div>
+          <p className="mt-2 text-muted-foreground">
+            <span className="block">
+              {t("media.best", { e: best.episodeNumber, n: format(best.voteAverage) })}
             </span>
-            <Star className={`mb-1 h-4 w-4 ${accent ? "fill-accent text-accent" : "text-muted-foreground"}`} />
-          </>
-        ) : (
-          <span className="text-lg font-semibold text-muted-foreground">—</span>
-        )}
-      </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
+            {worst.voteAverage < best.voteAverage && (
+              <span className="block">
+                {t("media.worst", { e: worst.episodeNumber, n: format(worst.voteAverage) })}
+              </span>
+            )}
+          </p>
+        </>
+      )}
     </div>
   );
-}
-
-function formatVoteCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M voti`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k voti`;
-  if (n > 0) return `${n} voti`;
-  return "Pochi voti";
 }

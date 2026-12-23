@@ -37,6 +37,7 @@ export type NerdacoloCandidate = {
   genres: string[];
   /** Generi canonici (inglese), per i filtri indipendenti dalla lingua. */
   genreKeys?: string[];
+  where?: string[];
   /** Titolo amato dall'utente di cui questo è parente secondo TMDB. */
   becauseOf?: string;
   keywords: string[];
@@ -110,6 +111,7 @@ export type ScoringEffects = {
     maxPace?: PaceLevel;
     minPace?: PaceLevel;
     requireGenres?: string[];
+    requireMoods?: string[];
     excludeGenres?: string[];
     maxSubtitleEffort?: "low" | "medium" | "high";
   };
@@ -164,6 +166,8 @@ export type NerdacoloSessionState = {
   sessionId: string;
   mode: NerdacoloMode;
   candidates: NerdacoloCandidate[];
+  /** Ultimi verdetti, dal più recente, fissati all'inizio del quiz. */
+  recentPicks?: string[];
   initialPoolSize: number;
   eliminatedCount: number;
   acceptedTraits: Record<string, string | number | boolean>;

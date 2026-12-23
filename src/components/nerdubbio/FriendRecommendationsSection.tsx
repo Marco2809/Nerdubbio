@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { Poster } from "@/components/nerdubbio/Cards";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useUserStore } from "@/lib/user-store";
@@ -59,57 +59,46 @@ export function FriendRecommendationsSection({ from }: { from: string }) {
   };
 
   return (
-    <section className="mt-6">
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wider">{t("recommend.homeTitle")}</h2>
-        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-hero px-1.5 text-[11px] font-bold text-primary-foreground">
-          {items.length}
-        </span>
-      </div>
-
-      <div className="space-y-2">
+    <section className="mt-9">
+      <h2 className="mb-3 text-[1.9rem]">{t("recommend.homeTitle")}</h2>
+      <div className="space-y-3">
         {items.map((r) => {
           const name = r.from.display_name || `@${r.from.handle}`;
           return (
-            <div key={r.id} className="flex gap-3 rounded-2xl border border-border bg-surface-2 p-2.5">
+            <article key={r.id} className="grid grid-cols-[92px_1fr] gap-4 rounded-2xl bg-surface p-3.5">
               <Link
                 to="/media/$type/$id"
                 params={paramsFor(r.media.key)}
                 state={{ from }}
-                className="h-20 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-1"
+                aria-hidden="true"
+                tabIndex={-1}
               >
-                {r.media.posterUrl ? (
-                  <img src={r.media.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                ) : null}
+                <Poster src={r.media.posterUrl} title={r.media.title} />
               </Link>
-
-              <div className="min-w-0 flex-1">
-                <Link to="/media/$type/$id" params={paramsFor(r.media.key)} state={{ from }} className="block">
-                  <p className="truncate text-sm font-bold">{r.media.title}</p>
+              <div className="flex min-w-0 flex-col justify-center">
+                <Link to="/media/$type/$id" params={paramsFor(r.media.key)} state={{ from }}>
+                  <h3 className="text-[1.6rem] break-words">{r.media.title}</h3>
                 </Link>
-                <p className="truncate text-[11px] text-muted-foreground">{t("recommend.by", { name })}</p>
-                {r.message ? (
-                  <p className="mt-0.5 line-clamp-2 text-xs italic text-foreground/80">«{r.message}»</p>
-                ) : null}
-
-                <div className="mt-2 flex gap-2">
+                <p className="mt-1 text-sm text-muted-foreground">{t("recommend.by", { name })}</p>
+                {r.message ? <p className="mt-1 line-clamp-3">«{r.message}»</p> : null}
+                <div className="mt-2 flex flex-wrap gap-x-5">
                   <button
+                    type="button"
                     onClick={() => act(r, "add")}
-                    className="flex items-center gap-1 rounded-full bg-hero px-3 py-1 text-xs font-bold text-primary-foreground shadow-glow-pink active:scale-95"
+                    className="min-h-11 font-bold text-primary"
                   >
-                    <Plus className="h-3.5 w-3.5" />
                     {t("recommend.add")}
                   </button>
                   <button
+                    type="button"
                     onClick={() => act(r, "dismiss")}
-                    className="flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground active:bg-surface-1"
+                    className="min-h-11 font-semibold text-muted-foreground"
                   >
-                    <X className="h-3.5 w-3.5" />
                     {t("recommend.ignore")}
                   </button>
                 </div>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>

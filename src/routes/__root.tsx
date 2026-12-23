@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -14,65 +13,56 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "../components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
+import { translate } from "@/lib/i18n";
+import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
+import { CardPair } from "@/components/nerdubbio/Cards";
+import { Wordmark } from "@/components/nerdubbio/Wordmark";
 
 const av = BRAND.assetVer;
-function NotFoundComponent() {
+
+/** Fuori dalle pagine non c'è un I18nProvider: la lingua si legge dal dispositivo. */
+function StrayPage({ title, text, onRetry }: { title: string; text: string; onRetry?: () => void }) {
+  const [locale] = useGuestLocale();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
+    <main className="px-safe pt-safe mx-auto flex min-h-dvh max-w-md flex-col pb-10">
+      <Wordmark withIcon lang={locale} className="min-h-11" />
+      <CardPair />
+      <h1 className="text-[3.1rem] leading-[0.95]">{translate(locale, title)}</h1>
+      <p className="mt-2 mb-6 text-lg text-accent">{translate(locale, text)}</p>
+      <div className="grid gap-2.5">
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="btn-main">
+            {translate(locale, "common.tryAgain")}
+          </button>
+        )}
+        <a href="/" className={onRetry ? "btn-line" : "btn-main"}>
+          {translate(locale, "common.goHome")}
+        </a>
       </div>
-    </div>
+    </main>
   );
 }
 
+function NotFoundComponent() {
+  return <StrayPage title="common.pageMissing" text="common.pageMissingHint" />;
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
   const router = useRouter();
   useEffect(() => {
+    console.error(error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
+    <StrayPage
+      title="common.pageBroken"
+      text="common.pageBrokenHint"
+      onRetry={() => {
+        void router.invalidate();
+        reset();
+      }}
+    />
   );
 }
 
@@ -80,17 +70,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      // maximum-scale=1 evita l'auto-zoom iOS al focus degli input (<16px); il pinch-zoom resta attivo.
-      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" },
-      { title: "Nerdubbio — Nerdacolo del binge" },
-      { name: "description", content: "Traccia serie TV e film, scegli la main quest stasera con un quiz nerd. Alternativa moderna a TV Time." },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: translate("it", "landing.metaTitle") },
+      { name: "description", content: translate("it", "landing.lede") },
       { name: "author", content: "Nerdubbio" },
-      { name: "theme-color", content: "#a855f7" },
+      { name: "theme-color", content: "#1b1230" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Nerdubbio" },
-      { property: "og:title", content: "Nerdubbio — Nerdacolo del binge" },
-      { property: "og:description", content: "Non sai cosa vedere stasera? È letteralmente il nostro lavoro." },
+      { property: "og:title", content: translate("it", "landing.h1") },
+      { property: "og:description", content: translate("it", "landing.lede") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -103,7 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", sizes: "180x180", href: `/apple-touch-icon.png?v=${av}` },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800&family=Sofia+Sans:wght@400..800&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -114,7 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="it" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

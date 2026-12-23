@@ -1,10 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
-import { Search as SearchIcon, Loader2, BookmarkCheck, SlidersHorizontal, X, Star, Plus, Check } from "lucide-react";
+import {
+  ChevronRight,
+  Loader2,
+  Plus,
+  Search as SearchIcon,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { genreLabel } from "@/lib/genre-label";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { tmdbSearch, tmdbSearchPeople, tmdbTrending, tmdbDiscover, type TmdbItem, type AvailabilityInfo, type PersonResult } from "@/lib/tmdb/tmdb.functions";
-import { AvailabilityBadge, availabilityKey, useAvailability, type AvailabilityItem } from "@/components/nerdubbio/AvailabilityBadge";
+import {
+  tmdbSearch,
+  tmdbSearchPeople,
+  tmdbTrending,
+  tmdbDiscover,
+  type TmdbItem,
+  type AvailabilityInfo,
+  type PersonResult,
+} from "@/lib/tmdb/tmdb.functions";
+import {
+  AvailabilityBadge,
+  availabilityKey,
+  useAvailability,
+  type AvailabilityItem,
+} from "@/components/nerdubbio/AvailabilityBadge";
 import { Link } from "@tanstack/react-router";
 import { useUserStore } from "@/lib/user-store";
 import { isMediaAlreadyWatched } from "@/lib/library-display";
@@ -15,15 +37,25 @@ import { toast } from "@/lib/toast";
 
 type SearchType = "all" | "movie" | "tv" | "person";
 type PersistedSearch = {
-  q: string; type: SearchType; genres: string[]; minRating: number;
-  sort: SortMode; yearPreset: YearPreset; hideWatched: boolean; hideInLibrary: boolean; showFilters: boolean;
+  q: string;
+  type: SearchType;
+  genres: string[];
+  minRating: number;
+  sort: SortMode;
+  yearPreset: YearPreset;
+  hideWatched: boolean;
+  hideInLibrary: boolean;
+  showFilters: boolean;
 };
 const SEARCH_STATE_KEY = "nerdubbio:search-state:v1";
 
 function loadSearchState(): Partial<PersistedSearch> {
   if (typeof sessionStorage === "undefined") return {};
-  try { return JSON.parse(sessionStorage.getItem(SEARCH_STATE_KEY) ?? "{}") as Partial<PersistedSearch>; }
-  catch { return {}; }
+  try {
+    return JSON.parse(sessionStorage.getItem(SEARCH_STATE_KEY) ?? "{}") as Partial<PersistedSearch>;
+  } catch {
+    return {};
+  }
 }
 
 export const Route = createFileRoute("/_authenticated/search")({
@@ -31,7 +63,19 @@ export const Route = createFileRoute("/_authenticated/search")({
   component: SearchPage,
 });
 
-const GENRES = ["Sci-Fi","Drama","Comedy","Fantasy","Thriller","Action","Animation","Romance","Mystery","Crime","Horror"];
+const GENRES = [
+  "Sci-Fi",
+  "Drama",
+  "Comedy",
+  "Fantasy",
+  "Thriller",
+  "Action",
+  "Animation",
+  "Romance",
+  "Mystery",
+  "Crime",
+  "Horror",
+];
 type SortMode = "popularity" | "rating" | "recent";
 type YearPreset = "any" | "2020" | "2010" | "2000" | "classic";
 
@@ -57,125 +101,113 @@ function TmdbCard({ item, availability }: { item: TmdbItem; availability?: Avail
   const { state, addToList } = useUserStore();
   const from = useReturnPath();
   const entry = state.media[item.id];
-  const inLibrary = !!entry;
-  const isWatched = isMediaAlreadyWatched(entry);
 
-  const addToWatchlist = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (inLibrary) return;
+  const addToWatchlist = () => {
     void addToList(item.id, "plan_to_watch", {
-      title: item.title, type: item.type, year: item.year,
-      posterUrl: item.posterUrl ?? null, backdropUrl: item.backdropUrl ?? null,
+      title: item.title,
+      type: item.type,
+      year: item.year,
+      posterUrl: item.posterUrl ?? null,
+      backdropUrl: item.backdropUrl ?? null,
     })
       .then(() => toast.success(t("search.addedToWatchlist", { title: item.title })))
-      .catch((err: unknown) => toast.error(t("media.saveStatusError"), {
-        description: err instanceof Error ? err.message : undefined,
-      }));
+      .catch((err: unknown) =>
+        toast.error(t("media.saveStatusError"), {
+          description: err instanceof Error ? err.message : undefined,
+        }),
+      );
   };
 
   return (
-    <Link
-      to="/media/$type/$id"
-      params={{ type: item.type, id: String(item.tmdb_id) }}
-      state={{ from }}
-      className="group block"
-    >
-      <div
-        className="relative h-56 overflow-hidden rounded-2xl bg-surface-2 shadow-glow"
-        style={item.posterUrl ? undefined : { background: "linear-gradient(135deg,#3b1361,#0ea5e9)" }}
+    <div className="relative min-w-0">
+      <Link
+        to="/media/$type/$id"
+        params={{ type: item.type, id: String(item.tmdb_id) }}
+        state={{ from }}
+        className="block"
       >
-        {item.posterUrl && (
-          <img src={item.posterUrl} alt={item.title} loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        <span className="relative block">
+          <Poster src={item.posterUrl} title={item.title} />
+          <span className="absolute bottom-1.5 left-1.5">
+            <AvailabilityBadge info={availability} />
+          </span>
+        </span>
+        <span className="mt-1.5 line-clamp-2 text-sm font-semibold leading-tight break-words">
+          {item.title}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {[t(item.type === "tv" ? "home.seriesShort" : "home.movieShort"), item.year || null]
+            .filter(Boolean)
+            .join(", ")}
+        </span>
+        {entry && (
+          <span className="block text-xs font-semibold text-neon">
+            {t(`status.${entry.status}`)}
+          </span>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-        <div className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">
-          <Star className="h-3 w-3 fill-accent text-accent" /> {item.rating.toFixed(1)}
-        </div>
-
-        {/* + sempre disponibile: aggiunge a "Da vedere" senza aprire il dettaglio */}
+      </Link>
+      {!entry && (
         <button
           type="button"
           onClick={addToWatchlist}
-          aria-label={inLibrary ? t("search.inList") : t("search.addToWatchlist")}
-          className={`absolute bottom-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full shadow-glow-pink transition active:scale-90 ${
-            inLibrary ? "bg-black/70 text-accent" : "bg-hero text-primary-foreground"
-          }`}
+          aria-label={t("search.addAria", { title: item.title })}
+          className="absolute right-0 top-0 grid size-12 place-items-center"
         >
-          {inLibrary ? <Check className="h-4 w-4" /> : <Plus className="h-5 w-5" />}
+          <span className="grid size-9 place-items-center rounded-full bg-background text-foreground">
+            <Plus className="size-5" aria-hidden />
+          </span>
         </button>
-
-        {inLibrary && !isWatched && (
-          <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-hero px-2 py-1 text-[10px] font-bold text-primary-foreground shadow-glow-pink">
-            <BookmarkCheck className="h-3 w-3" /> {t("search.inList")}
-          </div>
-        )}
-        {isWatched && (
-          <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white/90">
-            <BookmarkCheck className="h-3 w-3" /> {t("search.watchedBadge")}
-          </div>
-        )}
-        <span className="absolute bottom-12 left-2">
-          <AvailabilityBadge info={availability} />
-        </span>
-        <div className="absolute bottom-0 inset-x-0 p-3 pr-12">
-          <p className="text-[10px] uppercase tracking-widest text-white/70">
-            {item.type === "tv" ? t("home.seriesShort") : t("home.movieShort")}{item.year ? ` · ${item.year}` : ""}
-          </p>
-          <h3 className="text-sm font-semibold text-white line-clamp-2">{item.title}</h3>
-        </div>
-      </div>
-    </Link>
+      )}
+    </div>
   );
+}
+
+function personRole(t: ReturnType<typeof useI18n>["t"], { department }: PersonResult) {
+  if (department === "Directing" || department === "Writing") return t("search.roleDirector");
+  return department === "Acting" ? t("search.roleActor") : department;
 }
 
 function PersonCard({ person, from }: { person: PersonResult; from: string }) {
   const { t } = useI18n();
-  const role = person.department === "Directing" || person.department === "Writing"
-    ? t("search.roleDirector")
-    : person.department === "Acting"
-      ? t("search.roleActor")
-      : person.department;
+  const role = personRole(t, person);
   return (
     <Link
       to="/person/$id"
       params={{ id: String(person.id) }}
       state={{ from }}
-      className="group block"
+      className="block min-w-0"
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-surface-2 shadow-glow">
-        {person.profileUrl ? (
-          <img src={person.profileUrl} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-primary/40 to-accent/40 text-3xl">🎭</div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-2">
-          <p className="text-[9px] uppercase tracking-widest text-white/70">{role}</p>
-          <h3 className="line-clamp-2 text-xs font-bold text-white">{person.name}</h3>
-          {person.knownForTitles && (
-            <p className="mt-0.5 line-clamp-1 text-[10px] text-white/70">{person.knownForTitles}</p>
-          )}
-        </div>
-      </div>
+      <Poster src={person.profileUrl} title={person.name} />
+      <span className="mt-1.5 line-clamp-2 text-sm font-semibold leading-tight">{person.name}</span>
+      <span className="block text-xs text-muted-foreground">{role}</span>
+      {person.knownForTitles && (
+        <span className="line-clamp-2 text-xs text-muted-foreground">{person.knownForTitles}</span>
+      )}
     </Link>
   );
 }
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition ${
-        active ? "border-accent bg-accent/20 text-accent" : "border-border text-muted-foreground hover:text-foreground"
-      }`}
-    >
+    <button type="button" onClick={onClick} aria-pressed={active} className="pill">
       {children}
     </button>
   );
 }
+
+/** Popolarità TMDB sotto cui un nome uguale al titolo cercato è quasi sempre un caso.
+    Con nome e cognome non serve. */
+const KNOWN_PERSON = 1.5;
+
+const plainName = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function SearchPage() {
   const { t } = useI18n();
@@ -199,7 +231,17 @@ function SearchPage() {
   // Salva lo stato dei filtri a ogni cambio.
   useEffect(() => {
     if (typeof sessionStorage === "undefined") return;
-    const s: PersistedSearch = { q, type, genres, minRating, sort, yearPreset, hideWatched, hideInLibrary, showFilters };
+    const s: PersistedSearch = {
+      q,
+      type,
+      genres,
+      minRating,
+      sort,
+      yearPreset,
+      hideWatched,
+      hideInLibrary,
+      showFilters,
+    };
     sessionStorage.setItem(SEARCH_STATE_KEY, JSON.stringify(s));
   }, [q, type, genres, minRating, sort, yearPreset, hideWatched, hideInLibrary, showFilters]);
 
@@ -208,7 +250,11 @@ function SearchPage() {
 
   // Un filtro è "attivo" se restringe il catalogo → modalità discover.
   const filtersActive =
-    genres.length > 0 || minRating > 0 || yearPreset !== "any" || sort !== "popularity" || type !== "all";
+    genres.length > 0 ||
+    minRating > 0 ||
+    yearPreset !== "any" ||
+    sort !== "popularity" ||
+    type !== "all";
 
   const mode: "search" | "discover" | "trending" = personMode
     ? "search"
@@ -218,17 +264,30 @@ function SearchPage() {
         ? "discover"
         : "trending";
 
-  // Ricerca persone (attori/registi): serve una query digitata.
+  // Ricerca persone (attori/registi): serve una query digitata. In «Tutti» se ne mostrano tre.
   const peopleQuery = useQuery({
     queryKey: ["tmdb", "people", debouncedQ, locale],
     queryFn: () => tmdbSearchPeople({ data: { query: debouncedQ, role: "any", locale } }),
-    enabled: personMode && debouncedQ.length >= 2,
+    enabled: (personMode || type === "all") && debouncedQ.length >= 2,
     staleTime: 1000 * 60 * 10,
   });
   const people = peopleQuery.data?.people ?? [];
+  const peopleInAll =
+    type === "all" && debouncedQ.length >= 2
+      ? people
+          .filter(
+            (p) =>
+              p.profileUrl &&
+              (p.popularity >= KNOWN_PERSON || debouncedQ.includes(" ")) &&
+              plainName(p.name).includes(plainName(debouncedQ)),
+          )
+          .slice(0, 3)
+      : [];
 
   // Reset paginazione quando cambiano query o filtri.
-  useEffect(() => { setPage(1); }, [debouncedQ, type, genres, minRating, sort, yearPreset, mode]);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedQ, type, genres, minRating, sort, yearPreset, mode]);
 
   const trending = useQuery({
     queryKey: ["tmdb", "trending", locale],
@@ -246,10 +305,21 @@ function SearchPage() {
 
   const yr = YEAR_RANGES[yearPreset];
   const discover = useQuery({
-    queryKey: ["tmdb", "discover", type, [...genres].sort(), minRating, sort, yearPreset, page, locale],
-    queryFn: () => tmdbDiscover({
-      data: { type, genres, minRating, sort, yearFrom: yr.from, yearTo: yr.to, page, locale },
-    }),
+    queryKey: [
+      "tmdb",
+      "discover",
+      type,
+      [...genres].sort(),
+      minRating,
+      sort,
+      yearPreset,
+      page,
+      locale,
+    ],
+    queryFn: () =>
+      tmdbDiscover({
+        data: { type, genres, minRating, sort, yearFrom: yr.from, yearTo: yr.to, page, locale },
+      }),
     enabled: mode === "discover",
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 10,
@@ -259,23 +329,25 @@ function SearchPage() {
   const [discoverAcc, setDiscoverAcc] = useState<TmdbItem[]>([]);
   useEffect(() => {
     if (mode !== "discover" || !discover.data) return;
-    setDiscoverAcc(prev => {
+    setDiscoverAcc((prev) => {
       if (discover.data.page === 1) return discover.data.items;
-      const seen = new Set(prev.map(i => i.id));
-      return [...prev, ...discover.data.items.filter(i => !seen.has(i.id))];
+      const seen = new Set(prev.map((i) => i.id));
+      return [...prev, ...discover.data.items.filter((i) => !seen.has(i.id))];
     });
   }, [discover.data, mode]);
 
   const raw: TmdbItem[] =
-    mode === "search" ? (search.data?.items ?? [])
-    : mode === "discover" ? discoverAcc
-    : (trending.data?.items ?? []);
+    mode === "search"
+      ? (search.data?.items ?? [])
+      : mode === "discover"
+        ? discoverAcc
+        : (trending.data?.items ?? []);
 
   const results = useMemo(() => {
     return raw
-      .filter(it => type === "all" || it.type === type)
-      .filter(it => minRating <= 0 || it.rating >= minRating)
-      .filter(it => {
+      .filter((it) => type === "all" || it.type === type)
+      .filter((it) => minRating <= 0 || it.rating >= minRating)
+      .filter((it) => {
         const entry = userState.media[it.id];
         if (hideWatched && isMediaAlreadyWatched(entry)) return false;
         if (hideInLibrary && !!entry) return false;
@@ -292,115 +364,144 @@ function SearchPage() {
   );
   const availability = useAvailability(availItems);
 
-  const loading = search.isFetching || trending.isFetching || discover.isFetching || peopleQuery.isFetching;
+  const loading =
+    search.isFetching || trending.isFetching || discover.isFetching || peopleQuery.isFetching;
   const activeError = search.error || trending.error || discover.error || peopleQuery.error;
 
   const resetFilters = () => {
-    setGenres([]); setMinRating(0); setSort("popularity"); setYearPreset("any"); setType("all");
+    setGenres([]);
+    setMinRating(0);
+    setSort("popularity");
+    setYearPreset("any");
+    setType("all");
   };
   const toggleGenre = (g: string) =>
-    setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
+    setGenres((prev) => (prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]));
 
   const ratingChips = [6, 7, 8, 9];
   const sortOptions: SortMode[] = ["popularity", "rating", "recent"];
   const yearOptions: YearPreset[] = ["any", "2020", "2010", "2000", "classic"];
   const yearLabel: Record<YearPreset, string> = {
-    any: t("search.yearAny"), "2020": t("search.year2020"), "2010": t("search.year2010"),
-    "2000": t("search.year2000"), classic: t("search.yearClassic"),
+    any: t("search.yearAny"),
+    "2020": t("search.year2020"),
+    "2010": t("search.year2010"),
+    "2000": t("search.year2000"),
+    classic: t("search.yearClassic"),
   };
   const sortLabel: Record<SortMode, string> = {
-    popularity: t("search.sortPopularity"), rating: t("search.sortRating"), recent: t("search.sortRecent"),
+    popularity: t("search.sortPopularity"),
+    rating: t("search.sortRating"),
+    recent: t("search.sortRecent"),
   };
 
   return (
-    <AppShell subtitle={t("search.subtitle")} title={t("search.title")}>
-      <div className="glass flex items-center gap-2 rounded-2xl px-3 py-2">
-        <SearchIcon className="h-4 w-4 text-muted-foreground" />
+    <AppShell title={t("search.title")}>
+      <div className="field">
+        <SearchIcon className="size-5 shrink-0 text-accent" aria-hidden />
         <input
-          value={q} onChange={e => setQ(e.target.value)}
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
           placeholder={t("search.placeholder")}
-          className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          aria-label={t("search.placeholder")}
+          className="[&::-webkit-search-cancel-button]:hidden"
         />
-        {loading && <Loader2 className="h-4 w-4 animate-spin text-accent" />}
+        {loading && <Loader2 className="size-5 shrink-0 animate-spin text-accent" aria-hidden />}
+        {q && (
+          <button
+            type="button"
+            onClick={() => setQ("")}
+            aria-label={t("common.clear")}
+            className="-mr-2.5 grid size-11 shrink-0 place-items-center text-muted-foreground"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        )}
       </div>
 
-      {/* Tipo */}
-      <div className="mt-3 -mx-4 overflow-x-auto">
-        <div className="flex items-center gap-2 px-4">
-          {(["all","movie","tv","person"] as const).map(tab => (
-            <button key={tab} onClick={() => setType(tab)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${type===tab ? "bg-hero text-primary-foreground shadow-glow" : "bg-surface-2 text-muted-foreground"}`}>
-              {tab === "all" ? t("common.all") : tab === "movie" ? t("home.movieShort") : tab === "tv" ? t("home.seriesShort") : t("search.people")}
-            </button>
+      <div className="segments mt-3">
+        {(["all", "movie", "tv", "person"] as const).map((tab) => (
+          <button key={tab} type="button" aria-pressed={type === tab} onClick={() => setType(tab)}>
+            {tab === "all"
+              ? t("common.all")
+              : tab === "movie"
+                ? t("home.movieShort")
+                : tab === "tv"
+                  ? t("home.seriesShort")
+                  : t("search.people")}
+          </button>
+        ))}
+      </div>
+
+      {!personMode && (
+        <div className="pills mt-2">
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className="pill"
+          >
+            <SlidersHorizontal className="size-5" aria-hidden /> {t("search.filters")}
+          </button>
+          {GENRES.map((g) => (
+            <Chip key={g} active={genres.includes(g)} onClick={() => toggleGenre(g)}>
+              {genreLabel(t, g)}
+            </Chip>
           ))}
-          {!personMode && (
+        </div>
+      )}
+
+      {showFilters && !personMode && (
+        <div className="mt-3 space-y-4 rounded-2xl bg-surface p-4 [&_.pill:not([aria-pressed=true])]:bg-surface-2">
+          <FilterGroup label={t("search.minRating")}>
+            <Chip active={minRating === 0} onClick={() => setMinRating(0)}>
+              {t("common.all")}
+            </Chip>
+            {ratingChips.map((r) => (
+              <Chip
+                key={r}
+                active={minRating === r}
+                onClick={() => setMinRating(minRating === r ? 0 : r)}
+              >
+                {r}+
+              </Chip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label={t("search.sortBy")}>
+            {sortOptions.map((s) => (
+              <Chip key={s} active={sort === s} onClick={() => setSort(s)}>
+                {sortLabel[s]}
+              </Chip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label={t("search.years")}>
+            {yearOptions.map((y) => (
+              <Chip key={y} active={yearPreset === y} onClick={() => setYearPreset(y)}>
+                {yearLabel[y]}
+              </Chip>
+            ))}
+          </FilterGroup>
+          <div className="flex flex-wrap gap-2">
+            <Chip active={hideWatched} onClick={() => setHideWatched((v) => !v)}>
+              {t("search.hideWatched")}
+            </Chip>
+            <Chip active={hideInLibrary} onClick={() => setHideInLibrary((v) => !v)}>
+              {t("search.hideInLibrary")}
+            </Chip>
+          </div>
+          {filtersActive && (
             <button
               type="button"
-              onClick={() => setShowFilters(v => !v)}
-              className={`ml-auto flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                showFilters || filtersActive ? "bg-accent/20 text-accent" : "bg-surface-2 text-muted-foreground"
-              }`}
+              onClick={resetFilters}
+              className="min-h-11 font-semibold text-accent"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" /> {t("search.filters")}
+              {t("search.resetFilters")}
             </button>
           )}
         </div>
-      </div>
-
-      {/* Generi (solo per titoli) */}
-      {!personMode && (
-        <div className="mt-3 -mx-4 overflow-x-auto">
-          <div className="flex gap-2 px-4 pb-1">
-            {GENRES.map(g => (
-              <Chip key={g} active={genres.includes(g)} onClick={() => toggleGenre(g)}>{g}</Chip>
-            ))}
-          </div>
-        </div>
       )}
 
-      {/* Pannello filtri avanzati */}
-      {showFilters && !personMode && (
-        <div className="mt-3 space-y-3 rounded-2xl border border-border bg-surface/50 p-3">
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{t("search.minRating")}</p>
-            <div className="flex gap-2">
-              <Chip active={minRating === 0} onClick={() => setMinRating(0)}>{t("search.yearAny")}</Chip>
-              {ratingChips.map(r => (
-                <Chip key={r} active={minRating === r} onClick={() => setMinRating(minRating === r ? 0 : r)}>
-                  <span className="inline-flex items-center gap-0.5"><Star className="h-3 w-3 fill-current" />{r}+</span>
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{t("search.sortBy")}</p>
-            <div className="flex gap-2">
-              {sortOptions.map(s => <Chip key={s} active={sort === s} onClick={() => setSort(s)}>{sortLabel[s]}</Chip>)}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{t("search.years")}</p>
-            <div className="flex flex-wrap gap-2">
-              {yearOptions.map(y => <Chip key={y} active={yearPreset === y} onClick={() => setYearPreset(y)}>{yearLabel[y]}</Chip>)}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Chip active={hideWatched} onClick={() => setHideWatched(v => !v)}>{t("search.hideWatched")}</Chip>
-            <Chip active={hideInLibrary} onClick={() => setHideInLibrary(v => !v)}>{t("search.hideInLibrary")}</Chip>
-            {filtersActive && (
-              <button type="button" onClick={resetFilters}
-                className="ml-auto flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                <X className="h-3 w-3" /> {t("search.resetFilters")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      <p className="mt-4 text-xs text-muted-foreground">
+      <p className="mt-5 text-muted-foreground" aria-live="polite">
         {personMode
           ? debouncedQ.length < 2
             ? t("search.personHint")
@@ -409,51 +510,82 @@ function SearchPage() {
             ? t("search.resultsFor", { count: results.length, query: debouncedQ })
             : mode === "discover"
               ? t("search.browsing", { count: results.length })
-              : t("search.trendingNow", { count: results.length })}
+              : t("search.trendingNow")}
       </p>
 
       {activeError && (
-        <p className="mt-2 text-xs text-destructive">
-          {t("search.tmdbError", { message: activeError.message ?? "" })}
+        <p role="alert" className="mt-2 text-destructive">
+          {t("search.tmdbError")}
         </p>
       )}
 
-      {personMode ? (
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {people.map(p => <PersonCard key={p.id} person={p} from={from} />)}
-        </div>
-      ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {results.map(it => (
-            <TmdbCard
-              key={it.id}
-              item={it}
-              availability={availability[availabilityKey(it.type, it.tmdb_id)]}
-            />
+      {peopleInAll.length > 0 && (
+        <div className="mt-2 mb-4">
+          {peopleInAll.map((p) => (
+            <Link
+              key={p.id}
+              to="/person/$id"
+              params={{ id: String(p.id) }}
+              state={{ from }}
+              className="flex min-h-16 items-center gap-3"
+            >
+              <img
+                src={p.profileUrl ?? ""}
+                alt=""
+                className="size-12 shrink-0 rounded-full object-cover object-top"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">{p.name}</span>
+                <span className="line-clamp-1 text-sm text-muted-foreground">
+                  {personRole(t, p)}
+                </span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-accent" aria-hidden />
+            </Link>
           ))}
         </div>
       )}
+      <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">
+        {personMode
+          ? people.map((p) => <PersonCard key={p.id} person={p} from={from} />)
+          : results.map((it) => (
+              <TmdbCard
+                key={it.id}
+                item={it}
+                availability={availability[availabilityKey(it.type, it.tmdb_id)]}
+              />
+            ))}
+      </div>
 
       {/* Carica altri (solo discover) */}
       {mode === "discover" && results.length > 0 && (discover.data?.items.length ?? 0) > 0 && (
         <button
           type="button"
           disabled={discover.isFetching}
-          onClick={() => setPage(p => p + 1)}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface/60 py-3 text-sm font-semibold disabled:opacity-60"
+          onClick={() => setPage((p) => p + 1)}
+          className="btn-line mt-6"
         >
-          {discover.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {discover.isFetching && <Loader2 className="animate-spin" aria-hidden />}
           {t("search.loadMore")}
         </button>
       )}
 
-      {!loading && results.length === 0 && mode === "search" && (
-        <div className="mt-10 text-center text-sm text-muted-foreground">{t("search.noResults")}</div>
-      )}
-      {!loading && results.length === 0 && mode === "discover" && (
-        <div className="mt-10 text-center text-sm text-muted-foreground">{t("search.noDiscover")}</div>
-      )}
-      <span className="hidden">{from}</span>
+      {!loading &&
+        !activeError &&
+        !personMode &&
+        results.length === 0 &&
+        peopleInAll.length === 0 && (
+          <p className="mt-6">{t(mode === "search" ? "search.noResults" : "search.noDiscover")}</p>
+        )}
     </AppShell>
+  );
+}
+
+function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-2 font-semibold">{label}</p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
   );
 }

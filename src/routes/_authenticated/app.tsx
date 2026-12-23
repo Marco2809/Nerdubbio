@@ -1,19 +1,25 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
 import { findById } from "@/lib/mock-catalog";
-import { useUserStore, computeStats, type UserMediaEntry } from "@/lib/user-store";
+import { useUserStore, type UserMediaEntry } from "@/lib/user-store";
 import { isMediaAlreadyWatched } from "@/lib/library-display";
-import { Sparkles, Flame, Trophy, TrendingUp } from "lucide-react";
+import { Check, ChevronRight, Download } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { tmdbTrending } from "@/lib/tmdb/tmdb.functions";
+import { tmdbTrending, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
 import { HomeNextEpisodesSection } from "@/components/nerdubbio/HomeNextEpisodesSection";
 import { FriendRecommendationsSection } from "@/components/nerdubbio/FriendRecommendationsSection";
 import { SentRecommendationsNotice } from "@/components/nerdubbio/SentRecommendationsNotice";
-import { NERDACOLO } from "@/lib/brand";
+import { Tonight, Spotlight } from "@/components/nerdubbio/Tonight";
+import { duoApi } from "@/lib/php/duo-client";
 import { useReturnPath } from "@/lib/media-nav";
 import { useAuthUser } from "@/hooks/use-auth-user";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { TmdbAttribution } from "@/components/nerdubbio/TmdbAttribution";
+import { loadTonightPick, saveTonightPick, type TonightPick } from "@/lib/tonight-pick";
+import { toast } from "@/lib/toast";
+import { genreLabel } from "@/lib/genre-label";
 import { useI18n, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/app")({
@@ -62,22 +68,19 @@ function paramsFor(card: LibCard) {
 
 function HomeDashboard() {
   const { t } = useI18n();
-  const { state, loading } = useUserStore();
-  const { user, profile } = useAuthUser();
+  const { state, loading, addToList } = useUserStore();
+  const { user } = useAuthUser();
   const locale = useTmdbLocale();
   const navigate = useNavigate();
   useEffect(() => {
     if (loading) return;
     if (!state.onboardingDone) navigate({ to: "/onboarding", replace: true });
   }, [navigate, loading, state.onboardingDone]);
-  // Memo: statistiche e liste derivate dalla libreria si ricalcolano solo
-  // quando la libreria cambia, non a ogni render (su account grandi pesavano).
-  const stats = useMemo(() => computeStats(state), [state]);
-  const { watching, plan, hasTvTimeImport } = useMemo(() => {
+  // Memo: le liste derivate si ricalcolano solo quando cambia la libreria.
+  const { empty, plan, hasTvTimeImport } = useMemo(() => {
     const all = Object.values(state.media);
     return {
-      watching: all.filter(m => m.status === "watching")
-        .map(entryToCard).filter((c): c is LibCard => !!c),
+      empty: all.length === 0,
       plan: all.filter(m => m.status === "plan_to_watch")
         .map(entryToCard).filter((c): c is LibCard => !!c),
       hasTvTimeImport: all.some(m => m.source === "tvtime"),
@@ -90,157 +93,169 @@ function HomeDashboard() {
     staleTime: 1000 * 60 * 30,
   });
 
-  const trendingItems = (trending.data?.items ?? []).filter(
-    (it: { id: string }) => !isMediaAlreadyWatched(state.media[it.id]),
+  const duo = useQuery({
+    queryKey: ["duo", user?.id],
+    queryFn: duoApi.current,
+    enabled: !!user,
+    refetchInterval: q => q.state.data?.session?.matches === null ? 15000 : false,
+    retry: false,
+  }).data?.session;
+  const trendingItems = ((trending.data?.items ?? []) as TmdbItem[]).filter(
+    it => !isMediaAlreadyWatched(state.media[it.id]) && !state.dismissed.includes(it.id),
   );
-  // Suggerimento onesto: se un trending combacia coi generi preferiti lo
-  // presentiamo come "scelto per te" (col perché); altrimenti la label dichiara
-  // che è un popolare della settimana, senza fingersi personalizzato.
-  const favGenres = state.favoriteGenres ?? [];
-  const personalized = trendingItems.find((it: { genres?: string[] }) =>
-    (it.genres ?? []).some((g: string) => favGenres.includes(g)),
-  );
-  const suggestion = personalized ?? trendingItems[0];
-  const suggestionGenre = personalized
-    ? (personalized.genres ?? []).find((g: string) => favGenres.includes(g))
-    : undefined;
-
-  const greetName = profile?.display_name || user?.email?.split("@")[0] || "nerd";
+  const genreFor = (item: TmdbItem) => item.genres?.find(g => state.favoriteGenres?.includes(g));
+  const personalized = trendingItems.filter(genreFor);
   const from = useReturnPath();
 
-  return (
-    <AppShell subtitle={t("home.greeting", { name: greetName })} title={t("home.title")}
-      right={
-        <div className="flex items-center gap-1 rounded-full bg-hero px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-glow">
-          <Flame className="h-3.5 w-3.5" /> {state.streak}
-        </div>
-      }>
-      {/* CTA Main Quest */}
-      <Link to="/dubbio" className="block">
-        <div className="relative overflow-hidden rounded-3xl bg-hero p-5 shadow-glow-pink">
-          <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-          <div className="relative flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-black/30">
-              <Sparkles className="h-7 w-7 text-white" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs uppercase tracking-widest text-white/70">{NERDACOLO.name}</p>
-              <p className="text-lg font-extrabold text-white">{t("home.questCta")}</p>
-            </div>
-          </div>
-        </div>
-      </Link>
+  const [tonight, setTonight] = useState<TonightPick | null>(null);
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) setTonight(loadTonightPick(userId));
+  }, [userId]);
 
-      {/* Migrazione TV Time — solo se non ha ancora importato */}
-      {!hasTvTimeImport && (
-        <Link to="/da-tvtime" className="mt-3 block">
-          <div className="glass flex items-center gap-3 rounded-2xl border border-accent/30 p-3">
-            <span className="text-2xl">🚚</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] uppercase tracking-widest text-accent">{t("home.tvTimeClosing")}</p>
-              <p className="truncate text-sm font-bold">{t("home.tvTimeImport")}</p>
-            </div>
-            <span className="text-xs font-bold text-accent">→</span>
+  async function finishTonight(pick: TonightPick) {
+    if (!userId) return;
+    try {
+      await addToList(pick.key, "completed", {
+        title: pick.title,
+        type: pick.type,
+        posterUrl: pick.posterUrl,
+      });
+      saveTonightPick(userId, null);
+      setTonight(null);
+      toast.success(t("dubbio.markedSeen"), { description: pick.title });
+    } catch {
+      toast.error(t("media.saveStatusError"));
+    }
+  }
+
+  return (
+    <AppShell>
+      <Tonight
+        solo={() => void navigate({ to: "/dubbio" })}
+        duo={() => void navigate({ to: "/coppia" })}
+        active={duo ? (duo.matches ? "ready" : "waiting") : undefined}
+      />
+
+      {tonight && (
+        <section className="mt-9">
+          <h2 className="mb-1 text-[1.9rem]">{t("home.tonightTitle")}</h2>
+          <div className="grid grid-cols-[58px_1fr_auto] items-center gap-3.5 py-2.5">
+            <Poster src={tonight.posterUrl} title={tonight.title} className="rounded-lg" />
+            <Link
+              to="/media/$type/$id"
+              params={{ type: tonight.type, id: String(tonight.tmdbId) }}
+              state={{ from }}
+              className="flex min-h-11 min-w-0 flex-col justify-center"
+            >
+              <span className="text-[1.0625rem] font-bold leading-tight">{tonight.title}</span>
+              {tonight.type === "movie" && (
+                <span className="mt-0.5 text-sm text-muted-foreground">
+                  {t("home.tonightDone")}
+                </span>
+              )}
+            </Link>
+            {tonight.type === "movie" && (
+              <button
+                type="button"
+                className="tick"
+                onClick={() => void finishTonight(tonight)}
+                aria-label={t("home.markMovieSeen", { title: tonight.title })}
+              >
+                <Check className="size-6" aria-hidden />
+              </button>
+            )}
           </div>
-        </Link>
+        </section>
       )}
 
-      {/* Prossimi episodi — il motivo per cui l'app si apre ogni giorno */}
       <HomeNextEpisodesSection media={state.media} from={from} />
 
-      {/* Consigli degli amici */}
-      <FriendRecommendationsSection from={from} />
-      <SentRecommendationsNotice />
-
-      {/* Suggerimento — personalizzato se combacia coi gusti, altrimenti popolare */}
-      {suggestion && (
-        <section className="mt-6">
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wider">
-            {personalized ? t("home.suggestionForYou") : t("home.suggestionTrending")}
-          </h2>
-          <Link to="/media/$type/$id" params={{ type: suggestion.type, id: String(suggestion.tmdb_id) }}
-            state={{ from }}
-            className="relative block h-56 overflow-hidden rounded-3xl bg-surface-2 shadow-glow">
-            {(suggestion.backdropUrl || suggestion.posterUrl) && (
-              <img src={suggestion.backdropUrl ?? suggestion.posterUrl!} alt={suggestion.title}
-                className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-4">
-              <p className="text-[10px] uppercase tracking-widest text-white/70">{suggestion.type === "tv" ? t("home.seriesShort") : t("home.movieShort")}{suggestion.year ? ` · ${suggestion.year}` : ""}</p>
-              <h3 className="text-xl font-bold text-white">{suggestion.title}</h3>
-              {suggestionGenre && (
-                <p className="mt-0.5 text-[11px] font-semibold text-accent">
-                  {t("home.suggestionReason", { genre: suggestionGenre })}
-                </p>
-              )}
-              <p className="mt-1 line-clamp-2 text-xs text-white/80">{suggestion.overview}</p>
-            </div>
+      {empty && !loading && (
+        <section className="mt-9">
+          <h2 className="mb-3 text-[1.9rem]">{t("home.emptyTitle")}</h2>
+          <Link to="/search" className="btn-line">
+            {t("home.emptyCta")}
           </Link>
         </section>
       )}
 
-      {/* Liste */}
-      {watching.length > 0 && <LibRow title={t("home.inProgress")} items={watching} from={from} />}
-      {plan.length > 0 && <LibRow title={t("home.toWatch")} items={plan} from={from} />}
+      <FriendRecommendationsSection from={from} />
+      <SentRecommendationsNotice />
 
-      {/* Gamification in coda: contesto, non priorità */}
-      <div className="mt-6 grid grid-cols-3 gap-2">
-        <StatChip icon={<Trophy className="h-4 w-4" />} label={t("home.level")} value={String(state.level)} />
-        <StatChip icon={<TrendingUp className="h-4 w-4" />} label={t("home.xp")} value={String(state.xp)} />
-        <StatChip icon={<Flame className="h-4 w-4" />} label={t("home.streak")} value={t("home.streakDays", { n: state.streak })} />
-      </div>
+      <Spotlight
+        label={t(personalized.length ? "home.suggestionForYou" : "home.suggestionTrending")}
+        items={personalized.length ? personalized : trendingItems}
+        open={(item) =>
+          void navigate({
+            to: "/media/$type/$id",
+            params: { type: item.type, id: String(item.tmdb_id) },
+            state: { from },
+          })
+        }
+        reason={(item) =>
+          genreFor(item) && (
+            <span className="mt-1 block text-sm text-accent">
+              {t("home.suggestionReason", { genre: genreLabel(t, genreFor(item)!) })}
+            </span>
+          )
+        }
+      />
 
-      <section className="mt-3 grid grid-cols-4 gap-2 text-center">
-        <MiniStat label={t("home.statsSeries")} value={stats.series} />
-        <MiniStat label={t("home.statsMovies")} value={stats.movies} />
-        <MiniStat label={t("home.statsEpisodes")} value={stats.episodes} />
-        <MiniStat label={t("home.statsHours")} value={stats.hours} />
-      </section>
+      {plan.length > 0 && <PlanRow items={plan} from={from} />}
 
+      {!hasTvTimeImport && (
+        <Link
+          to="/da-tvtime"
+          className="mt-9 flex items-center gap-3.5 rounded-2xl bg-surface p-4"
+        >
+          <Download className="size-6 shrink-0 text-accent" aria-hidden />
+          <span className="flex-1">
+            <span className="block font-bold">{t("home.importTvTime")}</span>
+            <span className="block text-sm text-muted-foreground">
+              {t("home.importTvTimeHint")}
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-accent" aria-hidden />
+        </Link>
+      )}
+      <TmdbAttribution compact className="mt-9" />
     </AppShell>
   );
 }
 
-function LibRow({ title, items, from }: { title: string; items: LibCard[]; from: string }) {
+function PlanRow({ items, from }: { items: LibCard[]; from: string }) {
+  const { t } = useI18n();
   return (
-    <section className="mt-6">
-      <h2 className="mb-3 text-sm font-bold uppercase tracking-wider">{title}</h2>
+    <section className="mt-9">
+      <div className="mb-2 flex min-h-11 items-center justify-between">
+        <h2 className="text-[1.9rem]">{t("home.toWatch")}</h2>
+        <Link
+          to="/watchlist"
+          search={{ tab: "plan_to_watch" }}
+          className="flex min-h-11 items-center font-semibold text-accent"
+        >
+          {t("home.seeAll")}
+        </Link>
+      </div>
       <div className="-mx-4 overflow-x-auto">
         <div className="flex gap-3 px-4 pb-1">
-          {items.map(c => (
-            <Link key={c.id} to="/media/$type/$id" params={paramsFor(c)} state={{ from }}
-              className="w-28 shrink-0">
-              <div className="relative h-40 w-28 overflow-hidden rounded-2xl bg-surface-2 shadow-glow">
-                {c.posterUrl
-                  ? <img src={c.posterUrl} alt={c.title} className="h-full w-full object-cover" loading="lazy" />
-                  : <div className="h-full w-full bg-gradient-to-br from-primary/40 to-accent/40" />}
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs font-semibold">{c.title}</p>
+          {items.slice(0, 12).map((c) => (
+            <Link
+              key={c.id}
+              to="/media/$type/$id"
+              params={paramsFor(c)}
+              state={{ from }}
+              className="w-28 shrink-0"
+            >
+              <Poster src={c.posterUrl} title={c.title} />
+              <span className="mt-1.5 line-clamp-2 text-sm font-semibold leading-tight">
+                {c.title}
+              </span>
             </Link>
           ))}
         </div>
       </div>
     </section>
-  );
-}
-
-function StatChip({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="glass flex items-center gap-2 rounded-2xl px-3 py-2">
-      <span className="text-accent">{icon}</span>
-      <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className="text-sm font-bold">{value}</p>
-      </div>
-    </div>
-  );
-}
-function MiniStat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="glass rounded-2xl px-2 py-3">
-      <p className="text-lg font-extrabold text-gradient">{value}</p>
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
-    </div>
   );
 }

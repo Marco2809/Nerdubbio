@@ -1,64 +1,60 @@
 import { useState } from "react";
 import { Play } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import "./tonight.css";
 
-/** Trailer YouTube con cambio trailer e link diretto (prima nella pagina del titolo). */
-export function TrailerSection({ trailers }: { trailers: { key: string; name: string }[] }) {
+type Trailer = { key: string; name: string };
+
+/** Il lettore YouTube. Alcuni trailer sono bloccati per paese o non si possono incorporare e
+ *  il riquadro non ce lo dice: per questo ci sono «Altro trailer» e il link a YouTube. */
+export function TrailerPlayer({ trailers }: { trailers: Trailer[] }) {
+  const { t } = useI18n();
+  const [index, setIndex] = useState(0);
+  const current = trailers[index % trailers.length]!;
+  return (
+    <div className="overflow-hidden rounded-2xl bg-surface">
+      <iframe
+        key={current.key}
+        src={`https://www.youtube-nocookie.com/embed/${current.key}?autoplay=1&rel=0`}
+        title={current.name || t("media.trailer")}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+        className="aspect-video w-full"
+      />
+      <div className="flex flex-wrap justify-between gap-x-4 px-4">
+        {trailers.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setIndex((i) => (i + 1) % trailers.length)}
+            className="min-h-11 font-semibold text-accent"
+          >
+            {t("media.otherTrailer")} ({index + 1}/{trailers.length})
+          </button>
+        )}
+        <a
+          href={`https://www.youtube.com/watch?v=${current.key}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center font-semibold text-accent"
+        >
+          {t("media.openYoutube")}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** Bottone che apre il lettore sul posto. */
+export function TrailerSection({ trailers }: { trailers: Trailer[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  // Alcuni trailer YouTube sono bloccati per regione o non embeddabili e
-  // l'iframe non ce lo può dire: diamo all'utente il cambio trailer e il
-  // link diretto a YouTube (la pagina watch spesso funziona comunque).
-  const [idx, setIdx] = useState(0);
-  const current = trailers[idx % trailers.length]!;
   return (
     <section className="mt-4">
       {open ? (
-        <div className="overflow-hidden rounded-2xl border border-border bg-black shadow-glow">
-          <div className="relative w-full" style={{ aspectRatio: "16 / 9" }}>
-            <iframe
-              key={current.key}
-              src={`https://www.youtube-nocookie.com/embed/${current.key}?autoplay=1&rel=0`}
-              title={t("media.trailer")}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="absolute inset-0 h-full w-full"
-            />
-          </div>
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="flex-1 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-            >
-              {t("media.hideTrailer")}
-            </button>
-            {trailers.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setIdx((i) => i + 1)}
-                className="flex-1 border-l border-border py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-              >
-                {t("media.otherTrailer")} ({(idx % trailers.length) + 1}/{trailers.length})
-              </button>
-            )}
-            <a
-              href={`https://www.youtube.com/watch?v=${current.key}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex-1 border-l border-border py-2 text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
-            >
-              {t("media.openYoutube")}
-            </a>
-          </div>
-        </div>
+        <TrailerPlayer trailers={trailers} />
       ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-hero py-3 text-sm font-bold text-primary-foreground shadow-glow-pink"
-        >
-          <Play className="h-4 w-4 fill-current" /> {t("media.watchTrailer")}
+        <button type="button" onClick={() => setOpen(true)} className="btn-line">
+          <Play className="fill-current" aria-hidden /> {t("media.watchTrailer")}
         </button>
       )}
     </section>

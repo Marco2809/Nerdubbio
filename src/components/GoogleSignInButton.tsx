@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -33,7 +34,10 @@ function loadGis(): Promise<void> {
     s.async = true;
     s.defer = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Impossibile caricare Google Sign-In'));
+    s.onerror = () => {
+      gisPromise = null;
+      reject(new Error('gsi_load_failed'));
+    };
     document.head.appendChild(s);
   });
   return gisPromise;
@@ -44,9 +48,11 @@ interface GoogleSignInButtonProps {
   width?: number;
 }
 
-export function GoogleSignInButton({ onSuccess, width = 360 }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({ onSuccess, width }: GoogleSignInButtonProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { signInWithGoogle } = useAuth();
+  const { t } = useI18n();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!CLIENT_ID || !ref.current) return;
@@ -71,14 +77,15 @@ export function GoogleSignInButton({ onSuccess, width = 360 }: GoogleSignInButto
         gid.renderButton(ref.current, {
           theme: 'outline',
           size: 'large',
-          width,
+          // Google accetta al massimo 400: si adatta agli schermi stretti.
+          width: Math.min(width ?? 400, ref.current.clientWidth),
           text: 'signin_with',
           shape: 'rectangular',
           logo_alignment: 'left',
         });
       })
       .catch(() => {
-        /* script non caricato */
+        if (!cancelled) setFailed(true);
       });
 
     return () => {
@@ -88,5 +95,6 @@ export function GoogleSignInButton({ onSuccess, width = 360 }: GoogleSignInButto
   }, [signInWithGoogle, onSuccess, width]);
 
   if (!CLIENT_ID) return null;
+  if (failed) return <p className="text-muted-foreground">{t('auth.googleError')}</p>;
   return <div ref={ref} className="flex justify-center w-full" />;
 }

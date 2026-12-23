@@ -1,0 +1,65 @@
+{
+  "breve": "Mercoledì torna a Nevermore da celebrità e ha una visione: la tomba di Enid. Indagando su una serie di omicidi scopre che in un ospedale psichiatrico si rubavano i poteri ai reietti. Il vero nemico però è Isaac Night, un ex studente riportato in vita per sbaglio da Pugsley. Mano, che era la sua mano, lo uccide. Ma Enid resta un lupo mannaro e scompare a nord.",
+  "capitoli": [
+    {
+      "titolo": "I corvi e la lapide di Enid",
+      "episodi": "Episodi 1–2",
+      "testo": [
+        "**Mercoledì** torna a Nevermore con il fratello **Pugsley**. Un investigatore e poi l’ex sceriffo **Galpin** vengono uccisi da stormi di corvi. In una visione vede la tomba di **Enid**, poi i suoi poteri si spengono.",
+        "La persona che la perseguita è **Agnes**, una studentessa che sa diventare invisibile e che la adora. Con gli omicidi non c’entra.",
+        "Il nuovo preside **Dort** obbliga **Bianca** a usare la sua voce di sirena per far arrivare soldi alla scuola. Pugsley, intanto, riporta in vita uno studente morto con un cuore meccanico e lo tiene come animale da compagnia: lo chiama Slurp."
+      ]
+    },
+    {
+      "titolo": "Il segreto di Willow Hill",
+      "episodi": "Episodi 3–4",
+      "testo": [
+        "Gli indizi di Galpin portano a **LOIS**, un programma segreto dell’ospedale di Willow Hill: pazienti dichiarati morti, tenuti prigionieri per trasferire i loro poteri a persone comuni.",
+        "A muovere i corvi è **Judi**, l’assistente della psichiatra, che ha ottenuto quel potere proprio con gli esperimenti del padre.",
+        "**Zio Fester** si fa ricoverare e libera tutti. Nel caos Slurp uccide la psichiatra e il padre di Judi, e ricomincia a parlare. **Tyler** torna libero, uccide Laurel Gates che lo aveva fatto evadere e scaraventa Mercoledì da una finestra."
+      ]
+    },
+    {
+      "titolo": "La famiglia di Tyler",
+      "episodi": "Episodi 5–6",
+      "testo": [
+        "Mercoledì si risveglia dal coma con una nuova guida spirituale: l’ex preside **Weems**. La donna misteriosa che aveva salvato dall’ospedale è **Françoise**, la madre di Tyler, anche lei una Hyde.",
+        "Slurp è **Isaac Night**, il fratello di Françoise. Uccide Judi e costruisce una macchina per togliere alla sorella il mostro che ha dentro.",
+        "Per recuperare i poteri, Mercoledì finisce per scambiarsi di corpo con Enid. Le due imparano a capirsi, fermano la macchina e tornano normali. Weems avverte: la morte di Enid è evitata, ma ora toccherà a **un Addams**."
+      ]
+    },
+    {
+      "titolo": "Il ballo e il preside",
+      "episodi": "Episodio 7",
+      "testo": [
+        "Dort è anche dietro la setta che teneva prigioniera la madre di Bianca. Al ballo in maschera Agnes gli ruba l’amuleto che lo protegge e Bianca lo costringe a confessare davanti a tutti.",
+        "Dort la prende in ostaggio, **Ajax** lo trasforma in pietra e un lampadario lo manda in pezzi. Mentre tutti festeggiano, Isaac rapisce Pugsley: per la sua macchina gli serve il potere elettrico degli Addams."
+      ]
+    }
+  ],
+  "finale": [
+    "Isaac rivela che **Mano è la sua mano** e se la riattacca con la forza. Poi seppellisce viva Mercoledì. Enid la salva trasformandosi in lupo alfa, sapendo che potrebbe non tornare mai più umana, e scappa.",
+    "Alla torre Françoise vuole che sia Tyler a essere curato al posto suo. Mercoledì lo libera, lui attacca Isaac e la madre si trasforma per fermarlo: **Françoise cade e muore**. Mano si ribella e strappa a Isaac il cuore meccanico, uccidendolo.",
+    "La scuola chiude in anticipo. La professoressa **Capri**, in parte Hyde, invita Tyler in un branco segreto e lui accetta. Mercoledì parte verso nord con Fester e Mano per cercare Enid. L’ultima visione le mostra **zia Ophelia**, prigioniera di nonna Frump, che scrive con il sangue: «Mercoledì deve morire»."
+  ],
+  "chi": [
+    { "nome": "Mercoledì Addams", "personaggio": "Wednesday", "chi": "Indaga senza poteri per quasi tutta la stagione.", "fine": "In viaggio verso nord per ritrovare Enid." },
+    { "nome": "Enid Sinclair", "personaggio": "Enid", "chi": "La sua migliore amica, lupo mannaro.", "fine": "Trasformata in lupo alfa e scomparsa." },
+    { "nome": "Tyler Galpin", "personaggio": "Tyler", "chi": "L’Hyde della prima stagione.", "fine": "Orfano, si unisce al branco di Capri." },
+    { "nome": "Isaac Night", "personaggio": "Isaac", "chi": "L’ex studente rianimato da Pugsley, detto Slurp.", "fine": "Ucciso da Mano." },
+    { "nome": "Françoise Galpin", "personaggio": "Françoise", "chi": "Madre di Tyler e sorella di Isaac.", "fine": "Morta cadendo dalla torre." },
+    { "nome": "Pugsley Addams", "personaggio": "Pugsley", "chi": "Il fratello di Mercoledì, al primo anno.", "fine": "Rapito da Isaac, si salva." },
+    { "nome": "Morticia Addams", "personaggio": "Morticia", "chi": "In conflitto con la figlia: brucia il libro di Goody per proteggerla.", "fine": "Viva." },
+    { "nome": "Barry Dort", "personaggio": "Dort", "chi": "Il preside che controlla il fuoco e guidava la setta.", "fine": "Pietrificato e distrutto." },
+    { "nome": "Bianca Barclay", "personaggio": "Bianca", "chi": "La sirena ricattata dal preside.", "fine": "Libera, con la madre in salvo." },
+    { "nome": "Agnes DeMille", "personaggio": "Agnes", "chi": "La studentessa invisibile.", "fine": "Da persecutrice ad alleata." },
+    { "nome": "Hester Frump", "personaggio": "Hester", "chi": "La nonna materna, ricchissima.", "fine": "Tiene prigioniera la figlia Ophelia." }
+  ],
+  "ricorda": [
+    { "titolo": "Enid potrebbe restare un lupo", "testo": "Si è trasformata per salvare Mercoledì. Nessuno sa dove sia di preciso." },
+    { "titolo": "Zia Ophelia è viva", "testo": "La nonna la tiene in una cella, e lei scrive che Mercoledì deve morire." },
+    { "titolo": "Il branco degli Hyde", "testo": "Tyler non è più solo e la professoressa Capri è una di loro." },
+    { "titolo": "Il libro di Goody non esiste più", "testo": "Morticia lo ha bruciato." }
+  ],
+  "fonte": { "nome": "Wikipedia, Wednesday (TV series)", "url": "https://en.wikipedia.org/wiki/Wednesday_(TV_series)" }
+}

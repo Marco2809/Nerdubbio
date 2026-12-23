@@ -1,19 +1,18 @@
 import { createFileRoute, Link, Outlet, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
-import { BrandIcon } from "@/components/nerdubbio/BrandIcon";
+import { useAuth } from "@/lib/auth";
 import { NerdacoloTrigger } from "@/components/nerdubbio/NerdacoloTrigger";
 import {
-  NerdacoloConsultingPulse,
   NerdacoloModePicker,
   NerdacoloQuizView,
 } from "@/components/nerdubbio/NerdacoloQuiz";
 import { NerdacoloLoader } from "@/components/nerdubbio/NerdacoloLoader";
-import type { CatalogItem } from "@/lib/mock-catalog";
-import { CATALOG } from "@/lib/mock-catalog";
-import { fetchDubbioPool, saveDubbioPool } from "@/lib/recommendation/dubbio-pool";
+import { fetchDubbioPool, verifyFirstSeasons } from "@/lib/recommendation/dubbio-pool";
+import { questionById } from "@/lib/recommendation/nerdacolo-questions";
 import {
   answerQuestion,
   buildNerdacoloUserContext,
+  clearNerdacoloSession,
   generateFinalRecommendation,
   reconcileFeedbackBias,
   saveNerdacoloResult,
@@ -22,17 +21,17 @@ import {
 } from "@/lib/recommendation/nerdacoloEngine";
 import type { NerdacoloMode, NerdacoloQuestion, NerdacoloSessionState } from "@/lib/recommendation/nerdacolo-types";
 import { useUserStore } from "@/lib/user-store";
-import { NERDACOLO, QUEST } from "@/lib/brand";
+import { useSmartBack } from "@/lib/media-nav";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { socialApi, SOCIAL_GROUPS_KEY } from "@/lib/php/social-client";
-import { Users, Sparkles } from "lucide-react";
+import "@/components/nerdubbio/tonight.css";
 import { toast } from "@/lib/toast";
 import { useI18n, localeToBcp47, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dubbio")({
-  head: () => ({ meta: [{ title: pageTitle("dubbio", "it", { name: QUEST.name }) }] }),
-  validateSearch: (search: Record<string, unknown>) => ({
+  head: () => ({ meta: [{ title: pageTitle("dubbio") }] }),
+  validateSearch: (search: Record<string, unknown>): { group?: string; seed?: string; seedTitle?: string } => ({
     group: typeof search.group === "string" && search.group ? search.group : undefined,
     seed: typeof search.seed === "string" && /^(tv|movie)-\d+$/.test(search.seed) ? search.seed : undefined,
     seedTitle: typeof search.seedTitle === "string" && search.seedTitle ? search.seedTitle.slice(0, 80) : undefined,
@@ -41,11 +40,16 @@ export const Route = createFileRoute("/_authenticated/dubbio")({
 });
 
 function DubbioPage() {
+  const matchRoute = useMatchRoute();
+  return matchRoute({ to: "/dubbio/risultato" }) ? <Outlet /> : <DubbioQuiz />;
+}
+
+function DubbioQuiz() {
   const { t, locale } = useI18n();
   const tmdbLocale = localeToBcp47(locale);
   const navigate = useNavigate();
-  const matchRoute = useMatchRoute();
-  const { state, update } = useUserStore();
+  const { user } = useAuth();
+  const { state, update, loading, libraryError } = useUserStore();
   const { group: groupId, seed: seedKey, seedTitle } = Route.useSearch();
 
   // Dubbio di gruppo: gusti fusi dei membri dal server.
@@ -64,7 +68,7 @@ function DubbioPage() {
   const groupName = groupsQ.data?.groups.find((g) => g.id === groupId)?.name;
 
   const userContext = useMemo(() => {
-    const base = buildNerdacoloUserContext(state);
+    const base = buildNerdacoloUserContext(state, groupId ? user?.id + ":" + groupId : user?.id);
     const g = groupCtxQ.data;
     if (!groupId || !g) return base;
     // Fusione: escludi ciò che QUALUNQUE membro ha visto/scartato; generi in
@@ -78,202 +82,159 @@ function DubbioPage() {
       highlyRatedIds: [],
       highlyRatedTitles: [],
     };
-  }, [state, groupId, groupCtxQ.data]);
+  }, [state, groupId, groupCtxQ.data, user?.id]);
 
   const [mode, setMode] = useState<NerdacoloMode | null>(null);
-  const [session, setSession] = useState<NerdacoloSessionState | null>(null);
-  const [currentQuestion, setCurrentQuestion] = useState<NerdacoloQuestion | null>(null);
-  const [oracleLine, setOracleLine] = useState("");
+  const [steps, setSteps] = useState<{ session: NerdacoloSessionState; question: NerdacoloQuestion }[]>([]);
   const [loadingPool, setLoadingPool] = useState(false);
-  const [consulting, setConsulting] = useState(false);
+  const [error, setError] = useState("");
+  const step = steps.at(-1);
+  const currentQuestion = step?.question ?? questionById(locale, "mood-night")!;
 
-  const selectMode = async (m: NerdacoloMode) => {
+  const selectMode = (m: NerdacoloMode) => {
     if (groupId && !groupCtxQ.data) {
       toast(t("dubbio.groupLoading"));
       return;
     }
-    // Il badge "Dubbio di gruppo" sul risultato legge questo marker.
-    if (groupId && groupCtxQ.data) {
-      sessionStorage.setItem(
-        "nb_group_dubbio",
-        JSON.stringify({ id: groupId, name: groupName ?? "", count: groupCtxQ.data.memberCount }),
-      );
-    } else {
-      sessionStorage.removeItem("nb_group_dubbio");
-    }
+    clearNerdacoloSession();
+    setError("");
     setMode(m);
-    setLoadingPool(true);
+  };
+
+  const handleAnswer = async (answerId: string) => {
+    if (!mode || loadingPool) return;
+    setError("");
     try {
-      let pool: CatalogItem[];
-      try {
-        pool = await fetchDubbioPool(m, {
-          seenIds: userContext.seenIds,
-          dismissedIds: userContext.dismissedIds,
-          favoriteGenres: userContext.favoriteGenres,
-          moodProfile: userContext.moodProfile,
-          watchlistIds: userContext.watchlistIds,
-          highlyRatedIds: userContext.highlyRatedIds,
-          watchingIds: userContext.watchingIds,
-          platforms: userContext.platforms,
-        }, undefined, tmdbLocale, seedKey);
-        if (!pool.length) throw new Error("empty");
-      } catch {
-        pool = CATALOG;
-        toast.error(t("dubbio.tmdbFallback"));
+      let session = step?.session;
+      if (!session) {
+        setLoadingPool(true);
+        // Il primo tap sul mood orienta Discover prima di tagliare il catalogo.
+        const pool = await fetchDubbioPool(mode, userContext, answerId, tmdbLocale, seedKey);
+        if (!pool.length) {
+          setError(t("dubbio.noMatch"));
+          return;
+        }
+        const localBias = reconcileFeedbackBias(state.nerdacoloBias);
+        if (localBias) update({ nerdacoloBias: localBias });
+        session = startNerdacoloSession({ mode, userProfile: userContext, catalogPool: pool }).sessionState;
       }
 
-      saveDubbioPool(pool);
-      // Gusti imparati: l'account vince sul dispositivo; se l'account è vuoto
-      // ma il telefono aveva già imparato qualcosa, lo carichiamo.
-      const localBias = reconcileFeedbackBias(state.nerdacoloBias);
-      if (localBias) update({ nerdacoloBias: localBias });
-      const started = startNerdacoloSession({
-        mode: m,
-        userProfile: userContext,
-        catalogPool: pool,
-        language: userContext.language,
-      });
-
-      setSession(started.sessionState);
-      setCurrentQuestion(started.firstQuestion);
-      setOracleLine(started.oracleLine);
-      toast.success(`${NERDACOLO.short}: ${t("dubbio.candidatesInSphere", { count: started.candidatePool.length })}`);
-    } catch (e) {
-      toast.error(t("dubbio.startError"));
-      setMode(null);
+      const result = answerQuestion(session, currentQuestion.id, answerId);
+      if (result.finalRecommendation) {
+        const final = result.updatedSessionState;
+        if (final.candidates.some(c => c.mediaType === "tv")) setLoadingPool(true);
+        const verified = await verifyFirstSeasons(final);
+        if (!verified.candidates.length) {
+          setError(t("dubbio.noMatch"));
+          return;
+        }
+        if (groupId && groupCtxQ.data) {
+          sessionStorage.setItem("nb_group_dubbio", JSON.stringify({
+            id: groupId, name: groupName ?? "", count: groupCtxQ.data.memberCount,
+          }));
+        } else {
+          sessionStorage.removeItem("nb_group_dubbio");
+        }
+        saveNerdacoloSession(verified);
+        saveNerdacoloResult(generateFinalRecommendation(verified));
+        await navigate({ to: "/dubbio/risultato" });
+      } else if (result.nextQuestion) {
+        setSteps([...steps, { session: result.updatedSessionState, question: result.nextQuestion }]);
+      } else {
+        setError(t("dubbio.noMatch"));
+      }
+    } catch {
+      setError(t("dubbio.tmdbFallback"));
     } finally {
       setLoadingPool(false);
+      window.scrollTo(0, 0);
     }
   };
 
-  const handleAnswer = (answerId: string) => {
-    if (!session || !currentQuestion) return;
-
-    setConsulting(true);
-    const result = answerQuestion(session, currentQuestion.id, answerId);
-
-    setTimeout(() => {
-      setConsulting(false);
-      setSession(result.updatedSessionState);
-      setOracleLine(result.oracleLine);
-      saveNerdacoloSession(result.updatedSessionState);
-
-      const stuckOnSameQuestion =
-        result.nextQuestion != null && result.nextQuestion.id === currentQuestion.id;
-      const finalRec =
-        result.finalRecommendation
-        ?? ((result.shouldStop || !result.nextQuestion || stuckOnSameQuestion)
-          ? generateFinalRecommendation(result.updatedSessionState)
-          : null);
-
-      if (finalRec && (result.shouldStop || !result.nextQuestion || stuckOnSameQuestion)) {
-        saveNerdacoloResult(finalRec);
-        saveNerdacoloSession(result.updatedSessionState);
-        navigate({ to: "/dubbio/risultato" });
-        return;
-      }
-
-      if (result.nextQuestion) {
-        setCurrentQuestion(result.nextQuestion);
-      }
-    }, 250);
-  };
-
+  const leave = useSmartBack("/app");
   const goBack = () => {
-    if (!mode) return;
-    if (!session || session.questionCount === 0) {
-      setMode(null);
-      setSession(null);
-      setCurrentQuestion(null);
-      return;
-    }
-    toast(t("dubbio.restartToChange"));
-    setMode(null);
-    setSession(null);
-    setCurrentQuestion(null);
+    setError("");
+    if (steps.length) setSteps(steps.slice(0, -1));
+    else setMode(null);
+    window.scrollTo(0, 0);
   };
 
-  // /dubbio/risultato è una route figlia: senza questo Outlet la pagina
-  // risultato "matcha" ma non viene mai renderizzata (quiz bloccato a 11/10).
-  if (matchRoute({ to: "/dubbio/risultato" })) {
-    return <Outlet />;
-  }
-
-  if (!mode) {
+  if (loadingPool || (loading && !mode)) {
     return (
-      <AppShell subtitle={NERDACOLO.title} title={groupId ? t("dubbio.groupTitle") : t("dubbio.whatTonight")}>
-        <NerdacoloTrigger />
-        {seedKey && (
-          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3">
-            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
-            <p className="text-xs text-amber-100">
-              {t("dubbio.seedBanner", { title: seedTitle ?? seedKey })}
-            </p>
-          </div>
-        )}
-        {groupId && (
-          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-3">
-            <Users className="h-4 w-4 shrink-0 text-cyan-300" />
-            <p className="text-xs text-cyan-100">
-              {groupCtxQ.data
-                ? t("dubbio.groupBanner", {
-                    name: groupName ?? "…",
-                    count: groupCtxQ.data.memberCount,
-                    names: groupCtxQ.data.memberNames.slice(0, 4).join(", "),
-                  })
-                : t("dubbio.groupLoading")}
-            </p>
-          </div>
-        )}
-        <p className="mb-4 mt-3 text-sm text-muted-foreground">
-          {t("dubbio.intro", { name: NERDACOLO.name })}
-        </p>
-        {!state.platforms?.length && (
-          <Link to="/settings" className="glass mb-3 block rounded-2xl p-3 text-xs font-semibold text-accent">
-            {t("dubbio.noPlatformsHint")}
-          </Link>
-        )}
-        <NerdacoloModePicker onSelect={m => void selectMode(m)} />
-      </AppShell>
-    );
-  }
-
-  if (loadingPool) {
-    return (
-      <AppShell title={t("dubbio.scanning", { name: NERDACOLO.name })}>
+      <AppShell hideNav>
         <NerdacoloLoader title={t("dubbio.collectingPool")} />
       </AppShell>
     );
   }
 
-  if (consulting) {
+  if (libraryError || (groupId && groupCtxQ.isError)) {
     return (
-      <AppShell title={t("dubbio.consulting")}>
-        <NerdacoloConsultingPulse line={oracleLine || t("dubbio.consultingSphere")} />
-      </AppShell>
-    );
-  }
-
-  if (!session || !currentQuestion) {
-    return (
-      <AppShell title={t("auth.oops")}>
-        <p className="text-sm text-muted-foreground">{t("dubbio.invalidSession")}</p>
-        <button type="button" className="mt-4 text-accent underline" onClick={goBack}>
+      <AppShell back="/app" title={t("dubbio.startError")}>
+        <p className="mb-5 text-muted-foreground">{t("dubbio.startErrorHint")}</p>
+        <button type="button" className="btn-main" onClick={() => window.location.reload()}>
           {t("dubbio.restart")}
         </button>
       </AppShell>
     );
   }
 
+  if (!mode) {
+    return (
+      <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-10">
+        <NerdacoloModePicker
+          title={groupId ? t("dubbio.groupTitle") : undefined}
+          onSelect={selectMode}
+          onBack={leave}
+          seedType={seedKey?.startsWith("tv-") ? "tv" : seedKey ? "movie" : undefined}
+        >
+          <div className="mt-5 grid gap-2">
+            {seedKey && (
+              <p className="text-muted-foreground">
+                {t("dubbio.seedBanner", { title: seedTitle ?? seedKey })}
+              </p>
+            )}
+            {groupId && (
+              <p className="text-muted-foreground">
+                {groupCtxQ.data
+                  ? t("dubbio.groupBanner", {
+                      name: groupName ?? "…",
+                      count: groupCtxQ.data.memberCount,
+                      names: groupCtxQ.data.memberNames.slice(0, 4).join(", "),
+                    })
+                  : t("dubbio.groupLoading")}
+              </p>
+            )}
+            {!state.platforms?.length && (
+              <Link
+                to="/settings"
+                className="flex min-h-14 items-center rounded-2xl bg-surface px-4 py-3 font-semibold text-accent"
+              >
+                {t("dubbio.noPlatformsHint")}
+              </Link>
+            )}
+            {!groupId && !seedKey && <NerdacoloTrigger />}
+          </div>
+        </NerdacoloModePicker>
+      </main>
+    );
+  }
+
   return (
-    <AppShell subtitle={NERDACOLO.title} title={t("dubbio.interrogating", { name: NERDACOLO.name })}>
+    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-10">
+      {error && (
+        <div role="alert" className="mb-3 rounded-2xl bg-foreground p-4 font-semibold text-background">
+          {error}
+          <Link to="/settings" className="mt-1 flex min-h-11 items-center underline">
+            {t("settings.platformsSection")}
+          </Link>
+        </div>
+      )}
       <NerdacoloQuizView
         question={currentQuestion}
-        session={session}
-        oracleLine={oracleLine}
-        onAnswer={handleAnswer}
+        session={step?.session}
+        onAnswer={(id) => void handleAnswer(id)}
         onBack={goBack}
       />
-    </AppShell>
+    </main>
   );
 }

@@ -1,0 +1,674 @@
+/* Carte, mazzo e bottoni della direzione «pesca una carta».
+   Stanno nel livello «components»: le classi di Tailwind messe sull'elemento devono poter vincere.
+   L'ordine è ripetuto qui perché vale qualunque foglio arrivi per primo. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .card-back,
+  .poster {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+  .card-back {
+    background: var(--electric);
+    box-shadow: 0 10px 24px #0a051a88;
+  }
+  .card-back::before {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border: 2px solid var(--primary);
+    border-radius: 7px;
+    opacity: 0.85;
+  }
+  .card-back svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 62%;
+  }
+  .poster {
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+  }
+  .poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .tonight,
+  .bleed {
+    overflow-x: clip;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+  .tonight h1 {
+    position: relative;
+    z-index: 1;
+    max-width: 5.2em;
+    padding-top: 0.75rem;
+    font-size: 4rem;
+    line-height: 0.95;
+    pointer-events: none;
+  }
+  .card-fan {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 212px;
+    margin: 20px 0 14px;
+  }
+  .card-fan .card-back {
+    position: absolute;
+    width: 128px;
+    left: 50%;
+    top: 6px;
+    margin-left: -64px;
+    transform-origin: 50% 130%;
+    transform: rotate(calc((var(--n) - 2) * 14deg));
+    animation: deal 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+    animation-delay: calc(var(--n) * 70ms);
+    transition: transform 0.25s;
+  }
+  .card-fan .card-back:nth-child(2),
+  .card-fan .card-back:nth-child(4) {
+    z-index: 1;
+  }
+  .card-fan .card-back:nth-child(3) {
+    z-index: 2;
+  }
+  button:hover > .card-fan .card-back:nth-child(3),
+  button:active > .card-fan .card-back:nth-child(3) {
+    transform: translateY(-16px);
+  }
+  @keyframes deal {
+    from {
+      transform: translate(150px, 260px) rotate(60deg);
+      opacity: 0;
+    }
+  }
+
+  .card-deck {
+    position: relative;
+    display: block;
+    height: 196px;
+  }
+  .card-deck .card-back {
+    position: absolute;
+    top: 8px;
+    width: 118px;
+    left: calc(50% - 59px + (var(--k) - var(--tot) / 2) * var(--gap));
+    transition:
+      left 0.45s,
+      opacity 0.35s,
+      transform 0.45s;
+  }
+  .card-deck .gone {
+    opacity: 0;
+    transform: translateY(90px) rotate(20deg);
+  }
+  .card-deck.shuffling .card-back {
+    animation: shuffle 1.1s ease-in-out infinite alternate;
+    animation-delay: calc(var(--k) * -90ms);
+  }
+  @keyframes shuffle {
+    to {
+      transform: translate(calc((9 - var(--k)) * 9px), -10px) rotate(calc((var(--k) - 9) * 1.4deg));
+    }
+  }
+
+  .card-pair {
+    display: flex;
+    justify-content: center;
+    margin: 1.5rem 0;
+  }
+  .card-pair > * {
+    width: min(150px, 20dvh);
+  }
+  .card-pair > :first-child {
+    transform: rotate(-8deg) translateX(10px);
+  }
+  .card-pair > :last-child {
+    transform: rotate(8deg) translateX(-10px);
+  }
+
+  .flip {
+    width: min(236px, 31dvh);
+    margin: 0.4rem auto 1.1rem;
+    aspect-ratio: 2 / 3;
+    perspective: 1100px;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+  }
+  .flip > div {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    animation: flip 0.9s 0.15s cubic-bezier(0.3, 0.8, 0.3, 1) backwards;
+  }
+  .flip .poster,
+  .flip .card-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .flip .card-back {
+    transform: rotateY(180deg);
+  }
+  @keyframes flip {
+    from {
+      transform: rotateY(180deg) translateY(26px);
+    }
+  }
+
+  .btn-main,
+  .btn-line,
+  .duo-action {
+    display: flex;
+    width: 100%;
+    min-height: 54px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1.1rem;
+    border-radius: 16px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .btn-main,
+  .duo-action {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .btn-main:active,
+  .duo-action:active {
+    background: #ffe88f;
+  }
+  .btn-line {
+    border: 2px solid var(--input);
+  }
+  .btn-line:active {
+    background: var(--surface-2);
+  }
+  .btn-main:disabled,
+  .duo-action:disabled,
+  .btn-line:disabled {
+    border-color: transparent;
+    background: var(--surface-2);
+    color: var(--muted-foreground);
+  }
+  .btn-main svg,
+  .btn-line svg,
+  .duo-action svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+  .answer,
+  .duo-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 60px;
+    padding: 0.6rem 1.1rem;
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .answer {
+    width: 100%;
+  }
+  .answer small {
+    flex: none;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .answer:active {
+    background: var(--electric);
+  }
+  .answer:active small {
+    color: inherit;
+  }
+  .answer:disabled {
+    opacity: 0.55;
+  }
+  .duo-choice {
+    min-height: 50px;
+    justify-content: center;
+    border: 2px solid transparent;
+    padding: 0.5rem 0.6rem;
+    font-size: 1rem;
+    text-align: center;
+  }
+  .duo-choice[aria-pressed="true"] {
+    border-color: var(--primary);
+  }
+  .tick {
+    display: grid;
+    width: 50px;
+    height: 50px;
+    flex: none;
+    place-items: center;
+    border: 2px solid var(--input);
+    border-radius: 50%;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  .tick[data-on="true"] {
+    border-color: var(--neon);
+    background: var(--neon);
+    color: #10291f;
+  }
+  .tick:disabled {
+    opacity: 0.5;
+  }
+  .segments {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .segments button {
+    min-height: 44px;
+    padding: 0 0.25rem;
+    border-radius: 11px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--muted-foreground);
+  }
+  .segments button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--input);
+    background: var(--surface-2);
+    color: var(--foreground);
+  }
+  .pills {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding: 4px 1rem;
+    scrollbar-width: none;
+  }
+  .pills::-webkit-scrollbar {
+    display: none;
+  }
+  .pill {
+    display: inline-flex;
+    min-height: 44px;
+    flex: none;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 1rem;
+    border-radius: 22px;
+    background: var(--surface);
+    font-size: 0.9688rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill[aria-pressed="true"] {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  .field {
+    display: flex;
+    min-height: 50px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border: 2px solid var(--input);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .field:focus-within {
+    border-color: var(--primary);
+  }
+  .field input {
+    width: 100%;
+    min-height: 46px;
+    min-width: 0;
+    background: none;
+    font-size: 1rem;
+    outline: 0;
+  }
+  .field input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  .vote-card {
+    touch-action: pan-y;
+  }
+  @media (max-height: 700px) {
+    .tonight h1 {
+      padding-top: 0;
+      font-size: 3.4rem;
+    }
+    .card-fan {
+      height: 158px;
+      margin-top: 14px;
+    }
+    .card-fan .card-back {
+      width: 92px;
+      margin-left: -46px;
+    }
+    .card-deck {
+      height: 140px;
+    }
+    .card-deck .card-back {
+      width: 84px;
+      left: calc(50% - 42px + (var(--k) - var(--tot) / 2) * var(--gap));
+    }
+    .answer {
+      min-height: 54px;
+    }
+  }
+
+  /* Riga con locandina: 58px, testo, azione. */
+  .media-row {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 58px 1fr auto;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.625rem 0;
+    text-align: left;
+  }
+  .media-row .poster {
+    border-radius: 8px;
+  }
+  .segments > a {
+    display: grid;
+    min-height: 44px;
+    padding: 0 0.25rem;
+    place-items: center;
+    border-radius: 11px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--muted-foreground);
+  }
+  .segments > a[aria-current="page"] {
+    box-shadow: inset 0 0 0 2px var(--input);
+    background: var(--surface-2);
+    color: var(--foreground);
+  }
+  .segments small {
+    margin-left: 0.3rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  select.pill {
+    max-width: 60%;
+    padding-right: 0.6rem;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+  }
+  .day {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+  }
+  .day > time {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    padding-top: 0.6rem;
+    font-size: 0.9375rem;
+    line-height: 1.1;
+    color: var(--muted-foreground);
+  }
+  .day > time b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 0.95;
+    color: var(--foreground);
+  }
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+  .numbers b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 2.9rem;
+    font-weight: 800;
+    line-height: 0.95;
+  }
+  .entries {
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  .entries > * {
+    display: flex;
+    width: 100%;
+    min-height: 56px;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    text-align: left;
+    font-weight: 600;
+  }
+  .entries > * + * {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Scheda titolo, episodio e persona. */
+  .cover {
+    position: relative;
+    height: 262px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 55%;
+    background: linear-gradient(transparent, var(--background));
+  }
+  .round {
+    z-index: 2;
+    display: grid;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-2);
+    box-shadow: 0 0 0 4px var(--background);
+  }
+  .round svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--accent);
+  }
+  .episode-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    scroll-margin: 6rem;
+  }
+  .episode-row > a {
+    display: grid;
+    min-height: 52px;
+    grid-template-columns: 2.4rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .episode-row > a > b {
+    font-family: var(--font-display);
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--accent);
+  }
+  .episode-row[data-target="true"] > a > b {
+    color: var(--primary);
+  }
+  .panel {
+    margin-top: 1rem;
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 1rem;
+  }
+  textarea.field {
+    display: block;
+    width: 100%;
+    padding: 0.75rem 0.875rem;
+    resize: none;
+  }
+  .field:focus {
+    border-color: var(--primary);
+    outline: 0;
+  }
+  .confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .confetti i {
+    position: absolute;
+    top: -24px;
+    width: 10px;
+    height: 15px;
+    border-radius: 2px;
+    animation: confetti 3s cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
+  }
+  @keyframes confetti {
+    to {
+      transform: translateY(460px) rotate(540deg);
+      opacity: 0;
+    }
+  }
+
+  /* Voti degli episodi: una colonna per episodio, da 0 a 10. */
+  .score-chart {
+    display: grid;
+    height: 150px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 3px;
+  }
+  .score-chart i {
+    display: block;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: var(--input);
+  }
+  .score-chart i[data-best="true"] {
+    background: var(--primary);
+  }
+
+  /* Scelte dell'avvio: servizi in casa e titoli già visti. */
+  .pick {
+    display: flex;
+    min-height: 60px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0.875rem;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: var(--surface);
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: left;
+  }
+  .pick[aria-pressed="true"] {
+    border-color: var(--primary);
+  }
+  .seen-pick {
+    display: block;
+    width: 100%;
+    align-self: start;
+    text-align: left;
+  }
+  .seen-mark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 4px solid var(--neon);
+    border-radius: 12px;
+    background: #1b1230b3;
+    color: var(--neon);
+  }
+
+  /* Interruttore delle impostazioni. */
+  .switch {
+    position: relative;
+    width: 52px;
+    height: 32px;
+    flex: none;
+    border: 2px solid var(--input);
+    border-radius: 16px;
+    transition: background 0.15s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--input);
+    transition: transform 0.15s;
+  }
+  [aria-checked="true"] > .switch {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+  [aria-checked="true"] > .switch::after {
+    transform: translateX(20px);
+    background: var(--primary-foreground);
+  }
+  @media (min-width: 1024px) {
+    .landing-fan {
+      height: 350px;
+    }
+    .landing-fan .card-back {
+      width: 190px;
+      margin-left: -95px;
+      transform: rotate(calc((var(--n) - 2) * 12deg));
+    }
+  }
+}

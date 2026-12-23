@@ -1,7 +1,6 @@
-import { I18nContext, translate, normalizeLocale, type Locale } from "@/lib/i18n";
 import { useContext } from "react";
+import { I18nContext, translate, normalizeLocale, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { BRAND } from "@/lib/brand";
 import { BrandIcon } from "./BrandIcon";
 
 type Props = {
@@ -10,36 +9,20 @@ type Props = {
   withIcon?: boolean;
 };
 
-const wordmarkSrc = `/wordmark.png?v=${BRAND.assetVer}`;
-
 export function Wordmark({ lang, className, withIcon = false }: Props) {
   const i18n = useContext(I18nContext);
-  const label = lang != null
-    ? translate(normalizeLocale(lang), "brand.name")
-    : i18n.t("brand.name");
+  const label =
+    lang != null ? translate(normalizeLocale(lang), "brand.name") : i18n.t("brand.name");
 
   return (
     <span
       className={cn(
-        "inline-flex items-center select-none",
-        withIcon && "gap-2 sm:gap-2.5",
+        "inline-flex select-none items-center gap-2 font-display text-[1.7rem] font-extrabold leading-none",
         className,
       )}
-      role="img"
-      aria-label={label}
     >
-      {withIcon && (
-        <BrandIcon className="h-[1.15em] w-[1.15em] shrink-0" compact />
-      )}
-      <img
-        src={wordmarkSrc}
-        alt=""
-        width={910}
-        height={147}
-        className="h-[1em] w-auto max-w-[min(100%,15rem)] bg-transparent object-contain object-left sm:max-w-[17rem]"
-        decoding="async"
-        fetchPriority="high"
-      />
+      {withIcon && <BrandIcon className="size-[1.12em] shrink-0" />}
+      {label}
     </span>
   );
 }

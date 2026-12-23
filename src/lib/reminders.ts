@@ -3,6 +3,7 @@
  *  Reminders are persisted in localStorage; scheduleAll() re-arms setTimeout
  *  on app load so tabs kept open still fire at the right time.
  */
+import { normalizeLocale, translate } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 const KEY = "nerdubbio:reminders:v1";
@@ -46,18 +47,19 @@ function fire(r: Reminder) {
   if (fired.includes(r.id)) return;
   write(FIRED_KEY, [...fired, r.id]);
 
-  const body = `${r.label} — oggi è il giorno!`;
+  const locale = normalizeLocale(document.documentElement.lang);
+  const body = translate(locale, "reminder.today", { label: r.label });
   const open = () => { try { window.focus(); } catch { /* ignore */ } window.location.href = r.href; };
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
     try {
-      const n = new Notification(`📺 ${r.title}`, { body, tag: r.id });
+      const n = new Notification(r.title, { body, tag: r.id });
       n.onclick = () => { open(); };
       return;
     } catch { /* fall through to toast */ }
   }
-  toast.info(`📺 ${r.title}`, {
+  toast.info(r.title, {
     description: body,
-    action: { label: "Apri episodio", onClick: open },
+    action: { label: translate(locale, "reminder.open"), onClick: open },
   });
 }
 
@@ -105,14 +107,14 @@ export function downloadIcs(r: Reminder) {
   const ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Nerdubbio//Reminders//IT",
+    "PRODID:-//Nerdubbio//Reminders//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${uid}`,
     `DTSTAMP:${dt}T090000Z`,
     `DTSTART;VALUE=DATE:${dt}`,
-    `SUMMARY:${escapeIcs(`${r.title} — ${r.label}`)}`,
-    `DESCRIPTION:${escapeIcs(`Promemoria Nerdubbio: ${r.title} ${r.label}`)}`,
+    `SUMMARY:${escapeIcs(`${r.title}, ${r.label}`)}`,
+    `DESCRIPTION:${escapeIcs(`${r.title}, ${r.label} (Nerdubbio)`)}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");

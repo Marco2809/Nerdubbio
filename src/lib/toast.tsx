@@ -15,14 +15,14 @@ function branded(
   return (message: ToastMessage, data?: ExternalToast) => fn(message, withBrandIcon(data, variant));
 }
 
-/** Toast reward: messaggio + chip "+XP" evidenziato (l'eventuale description resta sotto il chip). */
+/** Toast reward: messaggio con gli XP guadagnati e l'eventuale description. */
 function reward(message: ToastMessage, xp: number, data?: ExternalToast) {
   return sonner.success(message, {
     ...data,
     icon: <ToastBrandIcon variant="reward" />,
     description: (
       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="inline-flex items-center rounded-full bg-neon/15 px-2 py-0.5 text-[11px] font-extrabold tracking-wide text-neon">
+        <span className="font-bold">
           +{xp} XP
         </span>
         {data?.description != null ? <span>{data.description as React.ReactNode}</span> : null}

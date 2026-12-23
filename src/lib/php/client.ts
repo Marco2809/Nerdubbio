@@ -16,6 +16,13 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+/** Errore HTTP dell'API, con lo stato: solo un 401 vuol dire «sessione finita». */
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function api<T = unknown>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
@@ -38,7 +45,7 @@ async function api<T = unknown>(path: string, method: Method = 'GET', body?: unk
     } catch {
       /* ignore */
     }
-    throw new Error(msg);
+    throw new ApiError(msg, res.status);
   }
 
   if (res.status === 204) return undefined as T;
@@ -87,13 +94,15 @@ export const auth = {
     return r;
   },
 
+  /** null = non collegato. Se il server non risponde lancia un errore e la sessione resta. */
   async me(): Promise<AuthUser | null> {
     if (!getToken()) return null;
     if (inflightMe) return inflightMe;
     inflightMe = (async () => {
       try {
         return await api<AuthUser>('/api/auth.php?action=me');
-      } catch {
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 401) throw e;
         clearToken();
         return null;
       } finally {

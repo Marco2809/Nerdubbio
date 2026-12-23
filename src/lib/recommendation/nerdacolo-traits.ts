@@ -34,8 +34,8 @@ export function traitToNumber(
     fast: 1,
     easy: -1,
     complex: 1,
-    light: 1,
-    heavy: -1,
+    light: -1,
+    heavy: 1,
     hidden_gem: -1,
     balanced: 0,
     mainstream: 1,
@@ -47,7 +47,7 @@ export function traitToNumber(
 }
 
 function levelFromScore(score: number, labels: [string, string, string, string]): string {
-  if (score <= -0.5) return labels[0];
+  if (score <= 0) return labels[0];
   if (score <= 0.2) return labels[1];
   if (score <= 0.6) return labels[2];
   return labels[3];
@@ -100,7 +100,7 @@ export function inferTraitsFromCatalog(item: CatalogItem): NerdacoloTraits {
   else if (moodHit("cozy", "funny") && !moodHit("mind-bending")) complexity = "easy";
 
   let emotional: EmotionalLevel = "medium";
-  if (moodHit("sad", "dark", "romantic")) emotional = "heavy";
+  if (moodHit("sad", "dark")) emotional = "heavy";
   else if (moodHit("funny", "cozy")) emotional = "light";
 
   const runtime = item.runtimeMin ?? (item.type === "movie" ? 110 : 45);
@@ -144,9 +144,6 @@ export function inferTraitsFromCatalog(item: CatalogItem): NerdacoloTraits {
     spectacle = "low";
   }
 
-  const subtitleEffort: "low" | "medium" | "high" =
-    item.type === "movie" && item.rating >= 8 ? "low" : "medium";
-
   const moodTags = [...new Set([
     ...moods,
     ...(comedy > 0.5 ? ["funny"] : []),
@@ -171,7 +168,7 @@ export function inferTraitsFromCatalog(item: CatalogItem): NerdacoloTraits {
     comfortLevel: comfort,
     mainstreamLevel: mainstream,
     visualSpectacle: spectacle,
-    subtitleEffort,
+    subtitleEffort: "medium",
     commitment,
   };
 }
@@ -253,10 +250,11 @@ export function catalogToCandidate(
     genres: item.genres,
     keywords: item.keywords ?? [],
     genreKeys: item.genreKeys,
+    where: item.where,
     becauseOf: item.becauseOf,
     numberOfEpisodes: item.episodes,
-    runtimeMinutes: item.type === "movie" ? item.runtimeMin : undefined,
-    episodeRuntime: item.type === "tv" ? item.runtimeMin : undefined,
+    runtimeMinutes: item.type === "movie" && item.runtimeMin ? item.runtimeMin : undefined,
+    episodeRuntime: item.type === "tv" && item.runtimeMin ? item.runtimeMin : undefined,
     numberOfSeasons: item.seasons,
     releaseYear: item.year,
     popularity: item.popularity,
@@ -275,13 +273,15 @@ export function catalogToCandidate(
 export function commitmentLabel(c: NerdacoloCandidate, lang?: Locale): string {
   const T = ncTexts(lang).commitment;
   if (c.mediaType === "movie") {
-    const m = c.runtimeMinutes ?? 110;
+    const m = c.runtimeMinutes;
+    if (!m) return "—";
     if (m <= 95) return T.movie(m);
     if (m <= 130) return T.movieLong(m);
     return T.movieEpic(m);
   }
-  const eps = c.episodeRuntime ?? 45;
-  const s = c.numberOfSeasons ?? 1;
+  const eps = c.episodeRuntime;
+  const s = c.numberOfSeasons;
+  if (!eps || !s) return "—";
   if (s <= 1) return T.mini(eps);
   if (s <= 3) return T.seasons(s, eps);
   return T.long(s);

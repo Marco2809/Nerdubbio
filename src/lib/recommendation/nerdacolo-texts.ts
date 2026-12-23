@@ -96,7 +96,7 @@ const IT: NerdacoloTexts = {
       s <= 1
         ? `Una sola stagione${e ? ` da ${e} episodi` : ""}${m ? ` da ~${m} minuti` : ""}: si chiude in fretta.`
         : `${s} stagioni${e ? `, ${e} episodi` : ""}${m ? ` da ~${m} minuti` : ""}.`,
-    rating: (r) => `Su TMDB ha ${r}/10.`,
+    rating: (r) => `Su TMDB ha ${r.replace(".", ",")} su 10.`,
     lovedSimilar: (a) => `Se hai amato ${a}, sei in zona.`,
     watchlist: "Ce l'avevi già in lista da vedere: è il momento.",
     bold: "Nessun titolo domina davvero: le alternative sotto sono volutamente diverse.",
@@ -234,7 +234,7 @@ const ES: NerdacoloTexts = {
       s <= 1
         ? `Una sola temporada${e ? ` de ${e} episodios` : ""}${m ? ` de ~${m} minutos` : ""}: se termina rápido.`
         : `${s} temporadas${e ? `, ${e} episodios` : ""}${m ? ` de ~${m} minutos` : ""}.`,
-    rating: (r) => `En TMDB tiene ${r}/10.`,
+    rating: (r) => `En TMDB tiene ${r.replace(".", ",")} sobre 10.`,
     lovedSimilar: (a) => `Si te encantó ${a}, vas bien.`,
     watchlist: "Ya la tenías en tu lista: es el momento.",
     bold: "Ningún título domina de verdad: las alternativas de abajo son distintas a propósito.",
@@ -303,7 +303,7 @@ const FR: NerdacoloTexts = {
       s <= 1
         ? `Une seule saison${e ? ` de ${e} épisodes` : ""}${m ? ` d'environ ${m} minutes` : ""} : vite terminée.`
         : `${s} saisons${e ? `, ${e} épisodes` : ""}${m ? ` d'environ ${m} minutes` : ""}.`,
-    rating: (r) => `Sur TMDB, il a ${r}/10.`,
+    rating: (r) => `Sur TMDB, il a ${r.replace(".", ",")} sur 10.`,
     lovedSimilar: (a) => `Si tu as adoré ${a}, tu es au bon endroit.`,
     watchlist: "Il était déjà dans ta liste : c'est le moment.",
     bold: "Aucun titre ne domine vraiment : les alternatives ci-dessous sont volontairement différentes.",
@@ -372,7 +372,7 @@ const DE: NerdacoloTexts = {
       s <= 1
         ? `Eine einzige Staffel${e ? ` mit ${e} Folgen` : ""}${m ? ` à ~${m} Minuten` : ""}: schnell durch.`
         : `${s} Staffeln${e ? `, ${e} Folgen` : ""}${m ? ` à ~${m} Minuten` : ""}.`,
-    rating: (r) => `Auf TMDB hat er ${r}/10.`,
+    rating: (r) => `Auf TMDB hat er ${r.replace(".", ",")} von 10.`,
     lovedSimilar: (a) => `Wenn du ${a} geliebt hast, bist du hier richtig.`,
     watchlist: "Stand schon auf deiner Watchlist: jetzt ist der Moment.",
     bold: "Kein Titel dominiert wirklich: Die Alternativen unten sind bewusst unterschiedlich.",

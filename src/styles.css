@@ -34,67 +34,50 @@
   --color-electric: var(--electric);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Sofia Sans", system-ui, sans-serif;
+  /* Corpo minimo leggibile: niente testi sotto i 13-14px */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.3;
+  --text-sm: 0.9688rem;
+  --text-sm--line-height: 1.4;
 }
 
 :root {
-  --radius: 1rem;
-  /* Dark by default — deep space */
-  --background: oklch(0.14 0.03 285);
-  --foreground: oklch(0.98 0.005 285);
-  --surface: oklch(0.18 0.035 285);
-  --surface-2: oklch(0.22 0.05 285);
-  --card: oklch(0.18 0.035 285);
-  --card-foreground: oklch(0.98 0.005 285);
-  --popover: oklch(0.18 0.035 285);
-  --popover-foreground: oklch(0.98 0.005 285);
-  --primary: oklch(0.68 0.25 305);        /* viola neon */
-  --primary-foreground: oklch(0.14 0.03 285);
-  --secondary: oklch(0.62 0.24 260);      /* blu elettrico */
-  --secondary-foreground: oklch(0.98 0.005 285);
-  --accent: oklch(0.72 0.28 355);         /* rosa neon */
-  --accent-foreground: oklch(0.14 0.03 285);
-  --neon: oklch(0.85 0.22 175);           /* cyan neon */
-  --electric: oklch(0.62 0.24 260);
-  --muted: oklch(0.24 0.03 285);
-  --muted-foreground: oklch(0.72 0.03 285);
-  --destructive: oklch(0.65 0.24 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.28 0.04 285);
-  --input: oklch(0.28 0.04 285);
-  --ring: oklch(0.68 0.25 305);
+  --radius: 0.875rem;
+  /* «Pesca una carta»: notte viola, dorso della carta, luce gialla per le azioni */
+  --background: #1b1230;
+  --foreground: #f6f1ff;
+  --surface: #281c45;
+  --surface-2: #372860;
+  --card: #281c45;
+  --card-foreground: #f6f1ff;
+  --popover: #281c45;
+  --popover-foreground: #f6f1ff;
+  --primary: #ffd84d;
+  --primary-foreground: #1b1230;
+  --secondary: #372860;
+  --secondary-foreground: #f6f1ff;
+  --accent: #bfa3ff;
+  --accent-foreground: #1b1230;
+  --neon: #74e6b8; /* visto, riuscito */
+  --electric: #6b3fe0; /* dorso della carta */
+  --muted: #372860;
+  --muted-foreground: #bcaede;
+  --destructive: #ff9a8a;
+  --destructive-foreground: #1b1230;
+  --border: #4a3a78;
+  --input: #8571b8;
+  --ring: #ffd84d;
+  --bar: #22173c;
 }
 
-@theme inline {
-  --gradient-hero: linear-gradient(135deg, oklch(0.68 0.25 305), oklch(0.62 0.24 260) 55%, oklch(0.72 0.28 355));
-  --gradient-neon: linear-gradient(135deg, oklch(0.72 0.28 355), oklch(0.68 0.25 305));
-  --shadow-glow: 0 10px 40px -10px oklch(0.68 0.25 305 / 0.55);
-  --shadow-glow-pink: 0 10px 40px -10px oklch(0.72 0.28 355 / 0.55);
-}
-
+/* Il giallo pieno è solo per l'azione principale */
 @utility bg-hero {
-  background-image: var(--gradient-hero);
-}
-@utility bg-neon {
-  background-image: var(--gradient-neon);
-}
-@utility shadow-glow {
-  box-shadow: var(--shadow-glow);
-}
-@utility shadow-glow-pink {
-  box-shadow: var(--shadow-glow-pink);
-}
-@utility text-gradient {
-  background-image: var(--gradient-hero);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background-color: var(--primary);
 }
 @utility glass {
-  background: color-mix(in oklab, var(--surface) 70%, transparent);
-  backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  background-color: var(--surface);
 }
 
 @layer base {
@@ -103,16 +86,18 @@
   /* clip (non hidden: preserva position sticky) — la pagina non deve mai
      sbordare orizzontalmente dallo schermo del telefono */
   html, body { overflow-x: clip; }
+  html { background: var(--color-background); }
   body {
-    background: radial-gradient(1200px 800px at 10% -10%, oklch(0.28 0.12 305 / 0.35), transparent 60%),
-                radial-gradient(900px 700px at 110% 10%, oklch(0.28 0.15 355 / 0.25), transparent 60%),
-                var(--color-background);
+    background: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-body);
-    min-height: 100vh;
+    font-weight: 500;
+    min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
   }
-  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.02em; }
+  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height: 0.98; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-ring); outline-offset: 3px; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
 }
 
 @layer utilities {
@@ -142,21 +127,18 @@
   50% { transform: rotate(8deg) scale(1.06); }
 }
 
-/* Toast Nerdubbio — alone neon sul bordo sinistro */
-.nerdubbio-toast {
-  position: relative;
-  overflow: hidden;
-}
-.nerdubbio-toast::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--gradient-hero);
-  opacity: 0.85;
-}
 [data-sonner-toast][data-styled="false"] [data-close-button] {
   position: absolute;
   right: 0.35rem;
   top: 0.35rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

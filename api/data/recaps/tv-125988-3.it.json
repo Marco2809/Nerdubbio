@@ -1,0 +1,66 @@
+{
+  "breve": "Juliette è sindaco del Silo 18, ma le hanno cancellato la memoria con dei farmaci. La recupera e, insieme agli altri, blocca il tubo che permette al Silo 1 di uccidere tutti. Nel passato scopriamo chi ha costruito i silos e perché. Le due storie si uniscono: Daniel, il deputato di allora, è ancora vivo grazie al sonno criogenico, si chiama Troy e ora è lui la voce che comanda.",
+  "capitoli": [
+    {
+      "titolo": "Il sindaco senza memoria",
+      "episodi": "Episodi 1–2",
+      "testo": [
+        "Tre mesi dopo la rivolta il Silo 18 sembra in pace. **Juliette** è sindaco, ma **Camille**, che comanda per conto della voce chiamata Eredità, le fa prendere farmaci che cancellano i ricordi.",
+        "Un gruppo segreto, gli **Esterni**, la avvisa che le nascondono qualcosa. Lei smette di prendere le pillole. Camille intanto prepara la soluzione estrema: mettere il farmaco nell’acqua e azzerare la memoria di tutti.",
+        "Lo sceriffo **Billings** indaga sulla scomparsa di Orla Kent, che lavorava agli approvvigionamenti. In casa ha un problema: sua moglie è una degli Esterni."
+      ]
+    },
+    {
+      "titolo": "Bernard è vivo",
+      "episodi": "Episodi 3–5",
+      "testo": [
+        "Juliette cerca **Lukas**, che sa la verità ed è nascosto nelle miniere. Camille fa riempire le miniere di gas. I due si salvano, Orla viene trovata morta. L’Eredità ordina di lasciar morire Juliette e farne una martire.",
+        "Un’infermiera la fa scappare. Nel vuoto sotto il silo Juliette ritrova **Bernard**: lui e **Sims**, il marito di Camille, lavorano contro di lei in segreto. Erano stati loro a scambiarle le pillole, perché serve la sua memoria per fermare la **salvaguardia**, il meccanismo che può uccidere tutto il silo.",
+        "Un vecchio oggetto di George le riporta i ricordi."
+      ]
+    },
+    {
+      "titolo": "Il tubo da chiudere",
+      "episodi": "Episodi 6–8",
+      "testo": [
+        "Il Silo 17 si era salvato bloccando il tubo della salvaguardia. Juliette ottiene di mandare fuori Lukas e **Patrick**: in apparenza per portare aiuto, in realtà per capire come fare lo stesso. Lukas viene ferito da uno sparo, ma arrivano e mandano le istruzioni via radio.",
+        "Il farmaco è già nell’acqua. Billings scopre che le scorte stanno finendo: le lampade per coltivare dureranno due anni. **Ed Harwood** le nascondeva grazie a un ascensore segreto, e l’ex fidanzato di sua figlia ha ucciso Orla.",
+        "Juliette sta per chiudere il tubo quando gli uomini di Camille la arrestano."
+      ]
+    },
+    {
+      "titolo": "Prima dei silos",
+      "episodi": "Nel passato, episodi 1–9",
+      "testo": [
+        "Il deputato **Daniel Keene** indaga con la giornalista **Helen Drew** su una missione in Iran che ha cancellato la memoria di sua sorella **Charlotte**, pilota della marina. Vengono minacciati e poi portati dalla senatrice **Thurman**.",
+        "La verità: l’attentato di Washington copriva una nuova arma fatta di nanotecnologie. Thurman e il magnate **Stensen** temono la fine del mondo e costruiscono **50 silos** per ripopolare la Terra.",
+        "Daniel ed Helen rifiutano, si innamorano e aspettano un figlio. All’inaugurazione lei visita il Silo 18, lui è nel Silo 1. Esplode una bomba nucleare e li chiudono dentro, **separati**."
+      ]
+    }
+  ],
+  "finale": [
+    "Bernard si consegna ed esce senza tuta davanti a tutto il silo. **Muore**, ma dà agli altri il tempo di raggiungere il tubo con l’ascensore di Ed. Prima ha detto a Juliette il suo sospetto: l’Eredità è una persona del Silo 1.",
+    "Aveva ragione. A parlare era **Victor**, il medico di Charlotte. Camille lo inganna per prendere tempo: il tubo viene bloccato e l’acqua ripulita. Victor chiede di svegliare Troy un’ultima volta e si uccide.",
+    "**Troy è Daniel**. Congelato e risvegliato più volte, non ricorda chi era, ed è stato lui a guidare lo sterminio del Silo 17. Propone a Juliette una tregua: nessun contatto con gli altri silos. Lei accetta, poi dice ai suoi che la prossima mossa è **attaccare il Silo 1**. Intanto un messaggio di Victor rivela a Troy il nome della donna che rivede nei ricordi: Helen Drew."
+  ],
+  "chi": [
+    { "nome": "Juliette Nichols", "personaggio": "Juliette", "chi": "Sindaco del Silo 18, drogata per dimenticare.", "fine": "Ha di nuovo la memoria e vuole attaccare il Silo 1." },
+    { "nome": "Daniel Keene, poi Troy", "personaggio": "Daniel", "chi": "Il deputato che indagava sui silos.", "fine": "Vivo nel Silo 1, senza ricordi. È la nuova Eredità." },
+    { "nome": "Helen Drew", "personaggio": "Helen", "chi": "La giornalista, compagna di Daniel. Era incinta.", "fine": "Chiusa nel Silo 18 il giorno della bomba." },
+    { "nome": "Bernard Holland", "personaggio": "Bernard", "chi": "L’ex capo del silo, creduto morto.", "fine": "Si sacrifica uscendo senza tuta." },
+    { "nome": "Camille Sims", "personaggio": "Camille", "chi": "Nuova capo dell’IT, esegue gli ordini dell’Eredità.", "fine": "Alla fine inganna Victor e aiuta il silo." },
+    { "nome": "Robert Sims", "personaggio": "Sims", "chi": "Suo marito. La tradisce per salvare Juliette.", "fine": "Dalla parte di Juliette." },
+    { "nome": "Lukas Kyle", "personaggio": "Lukas", "chi": "Conosce la porta sotto il silo.", "fine": "Ferito, nel Silo 17." },
+    { "nome": "Paul Billings", "personaggio": "Billings", "chi": "Lo sceriffo che indaga sulla morte di Orla.", "fine": "Ha scoperto le scorte nascoste." },
+    { "nome": "Senatrice Thurman", "personaggio": "Thurman", "chi": "Ha voluto i 50 silos.", "fine": "Dirige il Progetto quando Troy si sveglia per il Silo 17." },
+    { "nome": "Victor Crnkovich", "personaggio": "Victor", "chi": "Il medico della memoria, voce dell’Eredità.", "fine": "Si è tolto la vita." }
+  ],
+  "ricorda": [
+    { "titolo": "Il Silo 18 è al sicuro, per ora", "testo": "Il tubo è bloccato, ma un drone del Silo 1 sorveglia l’esterno." },
+    { "titolo": "La tregua è finta", "testo": "Juliette l’ha accettata solo per colpire di sorpresa." },
+    { "titolo": "Troy ha sentito il nome di Helen", "testo": "Potrebbe ricordarsi di essere Daniel." },
+    { "titolo": "Restano due anni di luce", "testo": "Senza lampade nuove il silo non può coltivare." },
+    { "titolo": "Il Silo 17 è abitato", "testo": "Lukas e Patrick sono lì, con Jimmy e i ragazzi." }
+  ],
+  "fonte": { "nome": "Wikipedia, Silo (TV series)", "url": "https://en.wikipedia.org/wiki/Silo_(TV_series)" }
+}

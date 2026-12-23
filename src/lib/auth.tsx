@@ -5,6 +5,8 @@ import { auth as phpAuth, type AuthUser } from '@/lib/php/client';
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  /** Il server non ha risposto: la sessione c'è ancora, si può riprovare. */
+  unreachable: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error?: string }>;
   signInWithGoogle: (credential: string) => Promise<{ error?: string }>;
@@ -17,23 +19,29 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
   const qc = useQueryClient();
 
   async function refreshUser() {
-    const u = await phpAuth.me();
-    setUser(u);
+    setLoading(true);
+    try {
+      setUser(await phpAuth.me());
+      setUnreachable(false);
+    } catch {
+      setUnreachable(true);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
-    phpAuth.me().then((u) => {
-      setUser(u);
-      setLoading(false);
-    });
+    void refreshUser();
   }, []);
 
   const value: AuthContextValue = {
     user,
     loading,
+    unreachable,
 
     async signIn(email, password) {
       try {

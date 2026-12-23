@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Radio } from "lucide-react";
 import { useMemo } from "react";
 import { tmdbSeason } from "@/lib/tmdb/tmdb.functions";
 import { useTmdbLocale, useTmdbRegion } from "@/lib/tmdb/use-tmdb-locale";
@@ -75,22 +74,29 @@ export function AiringScheduleSection({ tmdbId, season, seriesStatus, originCoun
   const original = !fromItaly && !(originCountry ?? []).includes(region);
 
   return (
-    <section className="glass mt-4 rounded-2xl p-4">
-      <div className="flex items-center gap-2">
-        <Radio className="h-4 w-4 text-accent" />
-        <h2 className="text-sm font-bold uppercase tracking-wider">
-          {t(started ? "airing.titleOn" : "airing.title", { n: shownSeason })}
-        </h2>
-      </div>
-      {rhythm && <p className="mt-2 text-sm font-semibold">{rhythm}</p>}
-      <ul className="mt-2 space-y-1 text-sm">
+    <section className="mt-9">
+      <h2 className="text-[1.9rem]">
+        {t(started ? "airing.titleOn" : "airing.title", { n: shownSeason })}
+      </h2>
+      {rhythm && <p className="mt-2 font-semibold">{rhythm}</p>}
+      <ul className="mt-1 space-y-1">
         {started && <li>{t("airing.aired", { aired, total: sched.total })}</li>}
-        {next !== last && <li><strong>{t("airing.next")}</strong> {when(next)}</li>}
-        <li><strong>{t(sched.closed && !sched.undated ? "airing.last" : "airing.lastKnown")}</strong> {when(last)}</li>
-        {sched.undated > 0 && <li className="text-muted-foreground">{t("airing.undated", { n: sched.undated })}</li>}
+        {next !== last && (
+          <li>
+            {t("airing.next")} {when(next)}
+          </li>
+        )}
+        <li>
+          {t(sched.closed && !sched.undated ? "airing.last" : "airing.lastKnown")} {when(last)}
+        </li>
+        {sched.undated > 0 && (
+          <li className="text-muted-foreground">{t("airing.undated", { n: sched.undated })}</li>
+        )}
       </ul>
-      <p className="mt-2 text-[10px] text-muted-foreground">
-        {fromItaly ? t("airing.sourceItaly") : t("airing.source") + (original ? " · " + t("airing.originalDates") : "")}
+      <p className="mt-2 text-[0.9375rem] text-muted-foreground">
+        {fromItaly
+          ? t("airing.sourceItaly")
+          : t("airing.source") + (original ? `, ${t("airing.originalDates")}` : "")}
       </p>
     </section>
   );

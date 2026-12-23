@@ -1,3 +1,4 @@
+import { serviceKey } from "@/lib/platforms";
 import type { NextEpisodeInfo, ProviderInfo, UpcomingMovie } from "@/lib/tmdb/tmdb.functions";
 import { localeToBcp47, translate, type Locale } from "@/lib/i18n";
 
@@ -14,6 +15,8 @@ export interface CalendarEvent {
   followed: boolean;
   subtitle: string;
   providers: ProviderInfo[];
+  /** Chiave e destinazione del promemoria, le stesse della scheda. */
+  reminder: { id: string; href: string };
 }
 
 export interface CalendarDayGroup {
@@ -81,8 +84,8 @@ export function eventsFromNextEpisodes(
       const kind: CalendarEventKind = ev.kind === "premiere" ? "tv_premiere" : "tv_episode";
       const subtitle =
         kind === "tv_premiere"
-          ? `${translate(locale, "calendar.premiere")} · S${ev.season}${ev.name ? ` — ${ev.name}` : ""}`
-          : `S${ev.season}E${ev.episode}${ev.name ? ` — ${ev.name}` : ""}`;
+          ? translate(locale, "prossimi.newSeason", { n: ev.season })
+          : translate(locale, "nextEpisodes.episode", { s: ev.season, e: ev.episode ?? 1 });
 
       return {
         id: `tv-${it.tmdb_id}-${ev.airDate}-${ev.season}-${ev.episode ?? 0}`,
@@ -95,6 +98,10 @@ export function eventsFromNextEpisodes(
         followed: followedIds.has(it.tmdb_id),
         subtitle,
         providers: it.providers,
+        reminder: {
+          id: `${it.tmdb_id}:S${ev.season}E${ev.episode}`,
+          href: `/media/tv/${it.tmdb_id}#ep-S${ev.season}E${ev.episode}`,
+        },
       };
     });
 }
@@ -121,6 +128,7 @@ export function eventsFromMovies(
       followed: false,
       subtitle: translate(locale, "calendar.cinemaIt"),
       providers: m.providers,
+      reminder: { id: `movie-${m.tmdb_id}`, href: `/media/movie/${m.tmdb_id}` },
     }));
 }
 
@@ -150,11 +158,12 @@ export function groupCalendarEvents(
 
 export function filterCalendarByProvider(
   events: CalendarEvent[],
-  providerId?: number,
+  /** Chiave di `serviceKey`: con e senza pubblicità sono lo stesso servizio. */
+  service?: string,
 ): CalendarEvent[] {
-  if (!providerId) return events;
+  if (!service) return events;
   return events.filter(
-    ev => ev.mediaType === "movie" || ev.providers.some(p => p.id === providerId),
+    ev => ev.mediaType === "movie" || ev.providers.some(p => serviceKey(p.name) === service),
   );
 }
 

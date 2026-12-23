@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/lib/toast";
 import {
   clearLocalLegacy,
@@ -28,7 +35,6 @@ export function LocalMigrationDialog() {
   if (!open || !legacy) return null;
 
   const count = localLegacyMediaCount(legacy);
-  const xp = legacy.xp ?? 0;
 
   async function handleImport() {
     setBusy(true);
@@ -55,51 +61,41 @@ export function LocalMigrationDialog() {
       clearLocalLegacy();
       setOpen(false);
     } catch (e) {
-      toast.error(t("common.error"), { description: e instanceof Error ? e.message : t("common.retry") });
+      toast.error(t("common.error"), {
+        description: e instanceof Error ? e.message : t("common.retry"),
+      });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="glass max-w-sm rounded-3xl border border-border p-6 shadow-glow-pink">
-        <div className="mb-4 flex items-center gap-2">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-hero">
-            <Sparkles className="h-5 w-5 text-primary-foreground" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold">{t("localMigration.title")}</h2>
-            <p className="text-xs text-muted-foreground">{t("localMigration.once")}</p>
-          </div>
-        </div>
-
-        <p className="text-sm text-muted-foreground">
-          {xp > 0
-            ? t("localMigration.bodyWithXp", { count, xp })
-            : t("localMigration.body", { count })}
-        </p>
-
-        <div className="mt-6 flex flex-col gap-2">
+    <AlertDialog open>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("localMigration.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("localMigration.body", { count })}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="mt-2 grid gap-2.5">
           <button
             type="button"
             disabled={busy}
-            onClick={handleImport}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-hero py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"
+            onClick={() => void handleImport()}
+            className="btn-main"
           >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
             {t("localMigration.importBtn")}
           </button>
           <button
             type="button"
             disabled={busy}
-            onClick={handleSkip}
-            className="rounded-2xl py-2 text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => void handleSkip()}
+            className="btn-line"
           >
             {t("localMigration.skipBtn")}
           </button>
         </div>
-      </div>
-    </div>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -1,0 +1,203 @@
+// node scripts/test-nerdacolo.mjs — motore e handler TMDB reali, rete simulata.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+
+const bundle = await build({
+  stdin: {
+    contents: `
+      export * from "./src/lib/recommendation/nerdacoloEngine";
+      export * from "./src/lib/recommendation/duo";
+      export { fetchDubbioPool, verifyFirstSeasons } from "./src/lib/recommendation/dubbio-pool";
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "cjs",
+  packages: "external",
+  plugins: [{
+    name: "local-server-functions",
+    setup(builder) {
+      builder.onResolve({ filter: /^@tanstack\/react-start$/ }, () => ({ path: "transport", namespace: "test" }));
+      builder.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+        contents: `export const createServerFn = () => ({
+          inputValidator(validate) {
+            return { handler: fn => ({ data }) => fn({ data: validate(data) }) };
+          }
+        })`,
+      }));
+    },
+  }],
+});
+const mod = { exports: {} };
+new Function("require", "module", "exports", bundle.outputFiles[0].text)(
+  createRequire(import.meta.url), mod, mod.exports,
+);
+const { startNerdacoloSession, answerQuestion, generateFinalRecommendation, fetchDubbioPool, verifyFirstSeasons,
+  rememberPick, buildNerdacoloUserContext } = mod.exports;
+
+const profile = {
+  userId: "test", language: "it", country: "IT", favoriteGenres: ["Action"], excludedGenres: [],
+  seenIds: [], dismissedIds: [], watchlistIds: [], moodProfile: [], highlyRatedIds: [],
+};
+const film = (id, runtimeMin, genre = "Comedy") => ({
+  id: "movie-" + id, type: "movie", tmdb_id: id, title: "Test " + id, year: 2020, genreKeys: [genre],
+  genres: ["Genere tradotto"], moods: genre === "Comedy" ? ["funny"] : [], runtimeMin,
+  overview: "Una sinossi di prova abbastanza lunga.", rating: 7, popularity: 50,
+});
+const start = (catalogPool, mode = "movie", userProfile = profile) =>
+  startNerdacoloSession({ mode, catalogPool, userProfile }).sessionState;
+const answer = (s, q, a) => answerQuestion(s, q, a).updatedSessionState;
+
+test("Coppia: voti, veti, preferenze, parità e link WhatsApp", () => {
+  const { offlineMatches, whatsappInvite } = mod.exports;
+  assert.deepEqual(offlineMatches([1, 2, 0, 1, 2], [2, 2, 2, 1, 1]), [1, 0, 4]);
+  assert.deepEqual(offlineMatches([0, 1], [1, 0]), []);
+  const link = "https://example.test/invito#" + "a".repeat(48);
+  const url = new URL(whatsappInvite("Io & te 🍿", link));
+  assert.equal(url.origin, "https://wa.me");
+  assert.equal(url.searchParams.get("text"), "Io & te 🍿\n" + link);
+});
+
+test("Coppia: tempo per episodio, disponibilità e dati privati", () => {
+  const { duoCards, duoPool } = mod.exports;
+  const filter = { mode: "tv", mood: "laugh", minutes: 45 };
+  const items = [30, 45, 50, 0, 44, 44].map((rt, i) => ({
+    ...film(i + 1, rt, i === 4 ? "Drama" : "Comedy"), id: "tv-" + (i+1), type: "tv",
+    where: i === 5 ? [] : ["RaiPlay"], becauseOf: "Privato",
+  }));
+  const session = duoPool(items, { ...profile, dismissedIds: ["tv-1"] }, filter);
+  assert.deepEqual(duoCards(session).map(c => c.key), ["tv-2"]);
+  assert.equal("becauseOf" in duoCards(session)[0], false);
+  assert.equal(duoPool(items, profile, { ...filter, minutes: 10 }), null);
+});
+
+test("90, 120 e 180 sono limiti effettivi anche con un solo risultato", () => {
+  const films = [90, 91, 110, 120, 121, 180, 181, 0, undefined].map((m, i) => film(i, m));
+  const s = answer(start(films), "mood-night", "laugh");
+  for (const [limit, count] of [[90, 1], [120, 4], [180, 6]]) {
+    const r = answer(s, "time-movie", String(limit));
+    assert.equal(r.candidates.length, count);
+    assert.ok(r.candidates.every(c => c.runtimeMinutes > 0 && c.runtimeMinutes <= limit));
+  }
+});
+
+test("nessun riempimento con esempi o titoli incompatibili, si può cambiare risposta", () => {
+  assert.throws(() => start([]));
+  const s = start([film(1, 108)]);
+  assert.equal(s.candidates.length, 1);
+  const r = answerQuestion(s, "mood-night", "scare");
+  assert.equal(r.finalRecommendation, null);
+  assert.equal(r.updatedSessionState.candidates.length, 0);
+  const comedy = answerQuestion(s, "mood-night", "laugh");
+  assert.equal(comedy.nextQuestion.id, "time-movie");
+  assert.equal(answerQuestion(comedy.updatedSessionState, "time-movie", "90").finalRecommendation, null);
+  assert.equal(answerQuestion(comedy.updatedSessionState, "time-movie", "120").finalRecommendation.mainRecommendation.tmdbId, 1);
+});
+
+test("i due horror sopravvivono ai preferiti e alle traduzioni, anche per la seconda scelta", () => {
+  const items = [film(1, 80, "Horror"), film(2, 88, "Horror"), film(3, 70, "Action"), film(4, 80)];
+  for (const language of ["it", "en", "de", "fr", "es"]) {
+    const state = start(items, "movie", { ...profile, language, watchlistIds: ["movie-3"] });
+    const horror = answer(state, "mood-night", "scare");
+    const result = answerQuestion(horror, "time-movie", "90").finalRecommendation;
+    const picks = [result.mainRecommendation, ...result.alternativeRecommendations];
+    assert.deepEqual(picks.map(c => c.tmdbId).sort(), [1, 2]);
+    assert.equal(answer(state, "mood-night", "action").candidates[0].tmdbId, 3);
+    assert.equal(answer(state, "mood-night", "laugh").candidates[0].tmdbId, 4);
+  }
+});
+
+test("horror TV da parole chiave e limite di una stagione per la miniserie", () => {
+  const series = [1, 2, 5].map(i => ({
+    ...film(i, 45, "Mystery"), id: "tv-" + i, type: "tv", seasons: i, keywords: ["slasher"],
+  }));
+  const tv = answer(start(series, "tv"), "mood-night", "scare");
+  const only = answer(tv, "time-tv", "miniseries");
+  assert.deepEqual(only.candidates.map(c => c.mediaKey), ["tv-1"]);
+  const mixed = start([film(5, 85), ...series], "surprise");
+  assert.equal(answer(mixed, "time-tv", "miniseries").candidates.length, 2);
+});
+
+test("niente duplicati, visti, abbandonati, scartati o in corso", () => {
+  const user = buildNerdacoloUserContext({
+    ...profile, dismissed: ["movie-5"], media: {
+      "movie-1": { status: "completed" }, "movie-2": { status: "watching" },
+      "movie-3": { status: "dropped" }, "movie-4": { status: "paused" },
+    },
+  });
+  const items = [1, 2, 3, 4, 5, 6, 6].map(i => film(i, 80));
+  assert.deepEqual(start(items, "movie", user).candidates.map(c => c.tmdbId), [6]);
+});
+
+test("gli ultimi verdetti ruotano per profilo, senza rendere vuoto il catalogo", () => {
+  const memory = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true, value: { getItem: k => memory.get(k), setItem: (k, v) => memory.set(k, v) },
+  });
+  try {
+    const items = [1, 2, 3].map(i => film(i, 80));
+    const sequence = [];
+    for (let i = 0; i < 6; i++) {
+      const { mainRecommendation } = generateFinalRecommendation(start(items));
+      sequence.push(mainRecommendation.mediaKey);
+      rememberPick("test", mainRecommendation.mediaKey);
+    }
+    assert.equal(new Set(sequence.slice(0, 3)).size, 3);
+    assert.deepEqual(sequence.slice(3), sequence.slice(0, 3));
+    assert.deepEqual(start(items, "movie", { ...profile, userId: "altro" }).recentPicks, []);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test("Discover parte dal mood e verifica l'offerta IT anche se la lista provider fallisce", async () => {
+  const calls = [];
+  const fake = [
+    ["flatrate", "Amazon Prime Video"], ["rent", "Amazon Prime Video"], ["flatrate", "Paramount+ Amazon Channel"],
+    ["buy", "Amazon Prime Video"], ["free", "Rai Play"], ["ads", "Mediaset Infinity"],
+    ["flatrate", "Netflix"], ["flatrate", "Amazon Prime Video"], ["flatrate", "Amazon Prime Video"],
+  ];
+  const originalFetch = globalThis.fetch;
+  const token = process.env.TMDB_READ_ACCESS_TOKEN;
+  process.env.TMDB_READ_ACCESS_TOKEN = "test";
+  globalThis.fetch = async url => {
+    calls.push(url);
+    const path = url.pathname;
+    if (path.includes("/season/1/watch/providers")) {
+      const name = path.includes("/tv/2/") ? "Netflix" : "Amazon Prime Video";
+      return Response.json({ results: { IT: { flatrate: [{ provider_id: 1, provider_name: name }] } } });
+    }
+    if (path.includes("/watch/providers/")) return Response.json({}, { status: 503 });
+    if (path.includes("/discover/")) return Response.json({ results: fake.map((_, i) => ({ id: i + 1 })) });
+    if (!path.match(/\/movie\/\d+$/)) return Response.json({ results: [] });
+    const id = Number(path.split("/").at(-1));
+    const [kind, name] = fake[id - 1];
+    const offers = { [kind]: [{ provider_id: id, provider_name: name }] };
+    return Response.json({
+      id, title: "Test " + id, genres: [{ id: 27, name: "Horror" }],
+      release_date: id === 8 ? "2999-12-31" : "2020-03-01",
+      "watch/providers": { results: { [id === 9 ? "US" : "IT"]: offers } },
+    });
+  };
+  try {
+    const items = await fetchDubbioPool("movie", { ...profile, platforms: ["Prime Video", "RaiPlay", "Mediaset Infinity"] }, "scare", "en-US");
+    assert.deepEqual(items.map(i => i.tmdb_id), [1, 5, 6]);
+    assert.deepEqual(items[0].where, ["Amazon Prime Video"]);
+    assert.ok(calls.some(url => url.searchParams.get("with_genres") === "27"));
+    const empty = await fetchDubbioPool("movie", { ...profile, platforms: ["Disney+"] }, "scare");
+    assert.deepEqual(empty, []);
+    const tv = [1, 2].map(id => ({
+      ...film(id, 50), id: "tv-" + id, type: "tv", where: ["Netflix", "Rai Play"],
+    }));
+    const checked = await verifyFirstSeasons(start(tv, "tv"));
+    assert.deepEqual(checked.candidates.map(c => [c.tmdbId, c.where]), [[2, ["Netflix"]]]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;
+    else delete process.env.TMDB_READ_ACCESS_TOKEN;
+  }
+});

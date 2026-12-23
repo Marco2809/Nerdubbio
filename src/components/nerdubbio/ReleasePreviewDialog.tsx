@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Check, Loader2, Plus } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
+import { Poster } from "@/components/nerdubbio/Cards";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TrailerSection } from "@/components/nerdubbio/TrailerSection";
 import { useI18n } from "@/lib/i18n";
@@ -64,52 +65,48 @@ export function ReleasePreviewDialog({ item, onClose }: { item: ReleasePreviewIt
         {item && (
           <>
             <DialogHeader>
-              <div className="flex gap-3 text-left">
-                {item.posterUrl
-                  ? <img src={item.posterUrl} alt="" className="h-28 w-20 shrink-0 rounded-xl object-cover" />
-                  : <div className="h-28 w-20 shrink-0 rounded-xl bg-surface-2" />}
+              <div className="grid grid-cols-[92px_1fr] items-center gap-4 text-left">
+                <Poster src={item.posterUrl} title={item.title} />
                 <div className="min-w-0">
-                  <DialogTitle className="text-base leading-tight">{item.title}</DialogTitle>
-                  <DialogDescription className="mt-1 flex items-center gap-1 text-xs text-accent">
-                    <CalendarDays className="h-3 w-3 shrink-0" /> {item.when}
-                  </DialogDescription>
+                  <DialogTitle className="text-[1.9rem] leading-[0.95]">{item.title}</DialogTitle>
+                  <DialogDescription className="mt-2">{item.when}</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            {item.overview && <p className="text-sm text-foreground/80">{item.overview}</p>}
+            {item.overview && <p>{item.overview}</p>}
 
             {videosQuery.isLoading && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl bg-surface-2 py-3 text-xs text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> {t("prossimi.loadingTrailer")}
-              </div>
+              <p role="status" className="text-muted-foreground">
+                {t("prossimi.loadingTrailer")}
+              </p>
             )}
             {!videosQuery.isLoading && trailers.length > 0 && <TrailerSection key={id} trailers={trailers} />}
             {!videosQuery.isLoading && trailers.length === 0 && (
-              <p className="rounded-2xl bg-surface-2 py-3 text-center text-xs text-muted-foreground">{t("prossimi.noTrailer")}</p>
+              <p className="text-muted-foreground">{t("prossimi.noTrailer")}</p>
             )}
 
-            <div className="mt-1 flex gap-2">
+            <div className="mt-1 grid gap-2.5">
               {entry ? (
-                <span className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-accent/40 bg-accent/10 py-2.5 text-xs font-bold text-accent">
-                  <Check className="h-4 w-4" /> {t(`status.${entry.status}`)}
-                </span>
+                <p className="flex min-h-11 items-center justify-center gap-2 font-semibold text-neon">
+                  <Check className="size-5" aria-hidden /> {t(`status.${entry.status}`)}
+                </p>
               ) : (
                 <button
                   type="button"
                   onClick={() => void add()}
                   disabled={saving}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-hero py-2.5 text-xs font-bold text-primary-foreground disabled:opacity-60"
+                  className="btn-main"
                 >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  {t("status.plan_to_watch")}
+                  {saving && <Loader2 className="animate-spin" aria-hidden />}
+                  {t("search.addToWatchlist")}
                 </button>
               )}
               <Link
                 to="/media/$type/$id"
-                params={{ type: item.type, id }}
+                params={{ type: item.type, id: String(item.tmdbId) }}
                 onClick={onClose}
-                className="flex flex-1 items-center justify-center rounded-xl border border-border py-2.5 text-xs font-semibold text-foreground"
+                className="btn-line"
               >
                 {t("prossimi.openPage")}
               </Link>

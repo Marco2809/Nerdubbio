@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { getToken } from "@/lib/php/client";
 import { useAuth } from "@/lib/auth";
 import { LocalMigrationDialog } from "@/components/nerdubbio/LocalMigrationDialog";
@@ -18,13 +19,21 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { user, loading } = useAuth();
+  const { user, loading, unreachable, refreshUser } = useAuth();
   const { state } = useUserStore();
 
   if (loading) {
     return (
       <I18nProvider locale={normalizeLocale(state.language)}>
         <AuthLoadingScreen />
+      </I18nProvider>
+    );
+  }
+
+  if (!user && unreachable) {
+    return (
+      <I18nProvider locale={normalizeLocale(state.language)}>
+        <UnreachableScreen onRetry={() => void refreshUser()} />
       </I18nProvider>
     );
   }
@@ -40,6 +49,29 @@ function AuthenticatedLayout() {
       <CelebrationModal />
       <Outlet />
     </I18nProvider>
+  );
+}
+
+function UnreachableScreen({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n();
+  useEffect(() => {
+    window.addEventListener("online", onRetry);
+    return () => window.removeEventListener("online", onRetry);
+  }, [onRetry]);
+  return (
+    <div
+      role="alert"
+      className="min-h-screen grid place-content-center gap-4 bg-background px-safe text-center"
+    >
+      <p className="text-sm">{t("duo.error")}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-11 rounded-2xl border border-border bg-surface px-6 text-sm font-semibold"
+      >
+        {t("auth.retry").replace(/\.$/, "")}
+      </button>
+    </div>
   );
 }
 

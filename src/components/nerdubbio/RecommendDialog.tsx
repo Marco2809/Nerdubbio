@@ -1,13 +1,18 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Share2, Loader2 } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
 import {
-  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { recommendApi, type RecoFriend } from "@/lib/php/recommend-client";
+import "./tonight.css";
 
 export function RecommendDialog({
   mediaKey,
@@ -80,76 +85,86 @@ export function RecommendDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition active:bg-surface-1">
-          <Share2 className="h-4 w-4" />
-          {t("recommend.action")}
+        <button type="button" className="round" aria-label={t("recommend.action")}>
+          <Send aria-hidden />
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{t("recommend.title")}</DialogTitle>
-        </DialogHeader>
+      <DialogContent>
+        <DialogTitle className="pr-10">{t("recommend.title")}</DialogTitle>
+        <DialogDescription className="sr-only">{title}</DialogDescription>
 
         {q.isLoading ? (
-          <div className="grid place-items-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-accent" />
+          <Loader2 className="mx-auto my-8 size-7 animate-spin text-accent" aria-hidden />
+        ) : q.isError ? (
+          <div role="alert">
+            <p className="font-semibold">{t("recommend.loadError")}</p>
+            <button type="button" onClick={() => void q.refetch()} className="btn-line mt-3">
+              {t("media.retry")}
+            </button>
           </div>
         ) : friends.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t("recommend.noFriends")}</p>
+          <>
+            <p>{t("recommend.noFriends")}</p>
+            <Link to="/amici" className="btn-main">
+              {t("recommend.findFriends")}
+            </Link>
+          </>
         ) : (
-          <div className="max-h-[42vh] space-y-0.5 overflow-y-auto">
-            {friends.map((f) => {
-              const seen = f.state === "seen";
-              const name = f.display_name || `@${f.handle}`;
-              return (
-                <label
-                  key={f.id}
-                  className={`flex items-center gap-3 rounded-xl px-2 py-2 ${seen ? "opacity-50" : "cursor-pointer active:bg-surface-1"}`}
-                >
-                  <Checkbox
-                    checked={selected.has(f.id)}
-                    disabled={seen}
-                    onCheckedChange={() => !seen && toggle(f.id)}
-                  />
-                  <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-1 text-xs font-bold text-muted-foreground">
-                    {f.avatar_url ? (
-                      <img src={f.avatar_url} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      name.charAt(0).toUpperCase()
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{name}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{stateLabel(f)}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <>
+            <div className="entries max-h-[42dvh] overflow-y-auto">
+              {friends.map((f) => {
+                const seen = f.state === "seen";
+                const name = f.display_name || `@${f.handle}`;
+                return (
+                  <label key={f.id} className={seen ? "text-muted-foreground" : "cursor-pointer"}>
+                    <span
+                      aria-hidden
+                      className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 font-bold"
+                    >
+                      {f.avatar_url ? (
+                        <img src={f.avatar_url} alt="" className="size-full object-cover" />
+                      ) : (
+                        name.charAt(0).toUpperCase()
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{name}</span>
+                      <span className="block truncate text-[0.9375rem] font-normal text-muted-foreground">
+                        {stateLabel(f)}
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(f.id)}
+                      disabled={seen}
+                      onChange={() => toggle(f.id)}
+                      className="size-6 shrink-0 accent-primary"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              maxLength={500}
+              rows={2}
+              aria-label={t("recommend.messagePlaceholder")}
+              placeholder={t("recommend.messagePlaceholder")}
+              className="field"
+            />
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={selected.size === 0 || sending}
+              className="btn-main"
+            >
+              {sending && <Loader2 className="animate-spin" aria-hidden />}
+              {t("recommend.send")}
+              {selected.size > 1 ? ` (${selected.size})` : ""}
+            </button>
+          </>
         )}
-
-        {friends.length > 0 && (
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            maxLength={500}
-            rows={2}
-            placeholder={t("recommend.messagePlaceholder")}
-            className="w-full resize-none rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-        )}
-
-        <DialogFooter>
-          <button
-            onClick={send}
-            disabled={selected.size === 0 || sending}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-hero px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-glow-pink transition active:scale-[.98] disabled:opacity-50"
-          >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-            {t("recommend.send")}
-            {selected.size > 0 ? ` (${selected.size})` : ""}
-          </button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

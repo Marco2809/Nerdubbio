@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AppShell } from "@/components/nerdubbio/AppShell";
-import { BrandIcon } from "@/components/nerdubbio/BrandIcon";
+import { AppShell, BackButton } from "@/components/nerdubbio/AppShell";
+import { TmdbAttribution } from "@/components/nerdubbio/TmdbAttribution";
+import { CardBack, CardPair, Poster } from "@/components/nerdubbio/Cards";
 import { NerdacoloLoader } from "@/components/nerdubbio/NerdacoloLoader";
 import {
   clearNerdacoloSession,
@@ -8,52 +9,26 @@ import {
   loadNerdacoloResult,
   loadNerdacoloSession,
   recordNerdacoloFeedback,
+  rememberPick,
   saveNerdacoloResult,
   saveNerdacoloSession,
 } from "@/lib/recommendation/nerdacoloEngine";
-import type { NerdacoloCandidate, NerdacoloFinalResult } from "@/lib/recommendation/nerdacolo-types";
+import type {
+  NerdacoloCandidate,
+  NerdacoloFinalResult,
+  NerdacoloSessionState,
+} from "@/lib/recommendation/nerdacolo-types";
 import { useUserStore, type MediaMeta } from "@/lib/user-store";
-import { NERDACOLO, QUEST } from "@/lib/brand";
-import {
-  Check,
-  Film,
-  Plus,
-  RotateCcw,
-  Share2,
-  Sparkles,
-  ThumbsDown,
-  ThumbsUp,
-  Tv,
-  Zap,
-  Loader2,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { tmdbWatchProviders } from "@/lib/tmdb/tmdb.functions";
+import { saveTonightPick } from "@/lib/tonight-pick";
+import { ChevronRight, Loader2, RotateCcw, Share2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { nerdacoloApi } from "@/lib/php/nerdacolo-client";
-import { useI18n, pageTitle, type Locale } from "@/lib/i18n";
-
-const LOCALE_COUNTRY: Record<Locale, string> = { it: "IT", en: "US", es: "ES", fr: "FR", de: "DE" };
-
-// Match "Prime Video" (utente) vs "Amazon Prime Video" (TMDB), "Sky / NOW" vs "Now TV", ecc.
-// Stessa logica del filtro piattaforme lato server: niente parole generiche
-// ("video", "plus"…) e niente "channel" (abbonamenti extra dentro un'altra app).
-const PLATFORM_STOP = new Set(["video", "plus", "channel", "store"]);
-function providerMatchesUser(providerName: string, userPlatforms: string[]): boolean {
-  if (/channel/i.test(providerName)) return false;
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const p = norm(providerName);
-  return userPlatforms.some((u) => {
-    const whole = norm(u);
-    const tokens = u.split(/[\s/]+/).map(norm).filter((tk) => tk.length >= 3 && !PLATFORM_STOP.has(tk));
-    return p === whole || p.includes(whole) ||
-      tokens.some((tk) => (tk.length >= 4 ? p.includes(tk) : p === tk || p.startsWith(tk)));
-  });
-}
+import { localeToBcp47, useI18n, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dubbio/risultato")({
-  head: () => ({ meta: [{ title: pageTitle("dubbioResult", "it", { name: QUEST.name }) }] }),
+  head: () => ({ meta: [{ title: pageTitle("dubbioResult") }] }),
   component: ResultPage,
 });
 
@@ -77,8 +52,12 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Card 1080x1350 (4:5): poster + match% + brand. */
-async function buildShareCard(pick: NerdacoloCandidate, score: number): Promise<Blob | null> {
+/** Cartolina 1080x1350 (4:5): la carta pescata sul tavolo, con il marchio. */
+async function buildShareCard(
+  pick: NerdacoloCandidate,
+  brand: string,
+  line: string,
+): Promise<Blob | null> {
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement("canvas");
@@ -86,73 +65,66 @@ async function buildShareCard(pick: NerdacoloCandidate, score: number): Promise<
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  const display = (px: number) => `800 ${px}px "Sofia Sans Extra Condensed", sans-serif`;
+  await document.fonts?.load(display(120)).catch(() => undefined);
 
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#17102b");
-  bg.addColorStop(0.55, "#0c0a14");
-  bg.addColorStop(1, "#1a0f22");
-  ctx.fillStyle = bg;
+  ctx.fillStyle = "#1b1230";
   ctx.fillRect(0, 0, W, H);
 
-  // Poster centrale con angoli arrotondati
-  const pw = 560;
-  const ph = 840;
-  const px = (W - pw) / 2;
-  const py = 150;
-  if (pick.posterPath) {
-    try {
-      const img = await loadImage(pick.posterPath);
-      ctx.save();
-      roundRect(ctx, px, py, pw, ph, 36);
-      ctx.clip();
-      ctx.drawImage(img, px, py, pw, ph);
-      ctx.restore();
-    } catch {
-      /* senza poster: solo testo */
-    }
-  }
-  ctx.save();
-  roundRect(ctx, px, py, pw, ph, 36);
-  ctx.strokeStyle = "rgba(232,121,249,0.55)";
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.restore();
-
-  // Badge match
-  ctx.fillStyle = "#e879f9";
-  roundRect(ctx, W / 2 - 130, py + ph + 36, 260, 72, 36);
-  ctx.fill();
-  ctx.fillStyle = "#17102b";
-  ctx.font = "bold 40px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(`MATCH ${score}%`, W / 2, py + ph + 84);
-
-  // Titolo (max 2 righe)
-  ctx.fillStyle = "#f5f0ff";
-  ctx.font = "bold 58px system-ui, sans-serif";
-  const words = pick.title.split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > W - 160 && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  lines.slice(0, 2).forEach((l, i) => {
-    ctx.fillText(lines.length > 2 && i === 1 ? `${l}…` : l, W / 2, py + ph + 200 + i * 70);
+  const cardW = 500;
+  const cardH = 750;
+  const drawCard = (angle: number, paint: () => void) => {
+    ctx.save();
+    ctx.translate(W / 2, 500);
+    ctx.rotate((angle * Math.PI) / 180);
+    roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 40);
+    ctx.save();
+    ctx.clip();
+    paint();
+    ctx.restore();
+    ctx.restore();
+  };
+  const back = () => {
+    ctx.fillStyle = "#6b3fe0";
+    ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+    ctx.strokeStyle = "#ffd84d";
+    ctx.lineWidth = 6;
+    roundRect(ctx, -cardW / 2 + 28, -cardH / 2 + 28, cardW - 56, cardH - 56, 24);
+    ctx.stroke();
+  };
+  drawCard(-14, back);
+  drawCard(14, back);
+  let poster: HTMLImageElement | null = null;
+  if (pick.posterPath) poster = await loadImage(pick.posterPath).catch(() => null);
+  drawCard(0, () => {
+    if (poster) ctx.drawImage(poster, -cardW / 2, -cardH / 2, cardW, cardH);
+    else back();
   });
 
-  // Brand
-  ctx.fillStyle = "rgba(245,240,255,0.65)";
-  ctx.font = "600 34px system-ui, sans-serif";
-  ctx.fillText("Nerdubbio · Nerdacolo", W / 2, H - 70);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f6f1ff";
+  ctx.font = display(112);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of pick.title.split(" ")) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > W - 160 && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  lines.slice(0, 2).forEach((l, i) => {
+    ctx.fillText(lines.length > 2 && i === 1 ? `${l}…` : l, W / 2, 1040 + i * 104, W - 100);
+  });
 
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+  ctx.fillStyle = "#ffd84d";
+  ctx.font = display(58);
+  ctx.fillText(`${line} · ${brand}`, W / 2, H - 60, W - 100);
+
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
 }
 
 function toMeta(c: NerdacoloCandidate): MediaMeta {
@@ -165,30 +137,44 @@ function toMeta(c: NerdacoloCandidate): MediaMeta {
   };
 }
 
-function PosterHero({ pick, result }: { pick: NerdacoloCandidate; result: NerdacoloFinalResult }) {
+const SWIPE = 90;
+
+/** La carta che si gira. Trascinandola di lato se ne pesca un'altra. */
+function FlipCard({ pick, onSwipe }: { pick: NerdacoloCandidate; onSwipe: () => void }) {
   const { t } = useI18n();
+  const [dx, setDx] = useState(0);
+  const start = useRef<number | null>(null);
   return (
-    <div className="relative h-64 overflow-hidden rounded-3xl shadow-glow-pink">
-      {pick.posterPath ? (
-        <img src={pick.posterPath} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <div className="h-full w-full bg-gradient-to-br from-primary/40 to-surface" />
-      )}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-hero px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">
-            {t("dubbio.match", { n: result.compatibilityScore })}
-          </span>
-          {result.isBoldPick && (
-            <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] text-amber-300">
-              {t("dubbio.boldPick")}
-            </span>
-          )}
-          <span className="text-[10px] uppercase tracking-widest text-white/70">
-            {pick.mediaType === "tv" ? t("home.seriesShort") : t("home.movieShort")} · {pick.releaseYear}
-          </span>
-        </div>
-        <h2 className="mt-1 text-2xl font-extrabold text-white">{pick.title}</h2>
+    <div
+      className="flip"
+      onPointerDown={(e) => {
+        start.current = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (start.current != null) setDx(e.clientX - start.current);
+      }}
+      onPointerUp={() => {
+        start.current = null;
+        if (Math.abs(dx) > SWIPE) onSwipe();
+        setDx(0);
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+        setDx(0);
+      }}
+      style={{
+        transform: dx ? `translateX(${dx}px) rotate(${dx / 14}deg)` : undefined,
+        transition: dx ? undefined : "transform .25s",
+      }}
+    >
+      <div>
+        <Poster
+          src={pick.posterPath}
+          title={pick.title}
+          alt={t("dubbio.posterOf", { title: pick.title })}
+        />
+        <CardBack />
       </div>
     </div>
   );
@@ -202,55 +188,79 @@ type FeedbackAction =
   | "light"
   | "long"
   | "action"
-  | "niche"
-  | "watchlist";
+  | "niche";
 
 function ResultPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { state, addToList, dismiss, update } = useUserStore();
+  const { state, addToList, removeFromList, dismiss, update } = useUserStore();
   const [result, setResult] = useState<NerdacoloFinalResult | null>(null);
   const [ready, setReady] = useState(false);
   const [creatingVote, setCreatingVote] = useState(false);
+  const [deckEmpty, setDeckEmpty] = useState(false);
+  const [previous, setPrevious] = useState<
+    { result: NerdacoloFinalResult; session: NerdacoloSessionState }[]
+  >([]);
 
-  const pickForQuery = result?.mainRecommendation ?? null;
-  const providersQ = useQuery({
-    queryKey: ["tmdb", "providers", pickForQuery?.mediaType, pickForQuery?.tmdbId, locale],
-    queryFn: () =>
-      tmdbWatchProviders({
-        data: {
-          type: pickForQuery!.mediaType,
-          tmdbId: pickForQuery!.tmdbId,
-          region: LOCALE_COUNTRY[locale] ?? "IT",
-        },
-      }),
-    enabled: !!pickForQuery,
-    staleTime: 1000 * 60 * 60,
-  });
-  const flatrate = providersQ.data?.providers.flatrate ?? [];
-
+  const { user } = useAuth();
   useEffect(() => {
     setResult(loadNerdacoloResult());
     setReady(true);
   }, []);
 
+  // Si arriva qui da una risposta che non c'è più: il fuoco va sulla carta uscita.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (ready) heading.current?.focus({ preventScroll: true });
+  }, [ready]);
+
+  useEffect(() => {
+    if (!result || !user) return;
+    let scope = user.id;
+    try {
+      const group = JSON.parse(sessionStorage.getItem("nb_group_dubbio") ?? "null");
+      if (group?.id) scope += ":" + group.id;
+    } catch { /* Nessun gruppo valido. */ }
+    rememberPick(scope, result.mainRecommendation.mediaKey);
+  }, [result, user]);
+
+  function takeBack() {
+    const last = previous.at(-1);
+    if (!last) return;
+    saveNerdacoloSession(last.session);
+    saveNerdacoloResult(last.result);
+    setResult(last.result);
+    setPrevious(previous.slice(0, -1));
+    setDeckEmpty(false);
+    window.scrollTo(0, 0);
+  }
+
   if (!ready) {
     return (
-      <AppShell title={t("dubbio.computing", { name: NERDACOLO.name })}>
+      <AppShell hideNav>
         <NerdacoloLoader />
       </AppShell>
     );
   }
 
-  if (!result) {
+  if (!result || deckEmpty) {
     return (
-      <AppShell title={t("dubbio.noResult")}>
-        <p className="text-sm text-muted-foreground">
-          {t("dubbio.noResultHint", { name: NERDACOLO.name })}{" "}
-          <Link to="/dubbio" className="text-accent underline">
-            {t("dubbio.retryDubbio")}
-          </Link>
+      <AppShell back="/app">
+        <CardPair />
+        <h1 className="text-center text-[2.9rem]">
+          {t(deckEmpty ? "dubbio.deckEmpty" : "dubbio.noResult")}
+        </h1>
+        <p className="mx-auto mb-6 mt-3 max-w-[30ch] text-center text-muted-foreground">
+          {t(deckEmpty ? "dubbio.deckEmptyHint" : "dubbio.noResultHint")}
         </p>
+        <Link to="/dubbio" onClick={() => clearNerdacoloSession()} className="btn-main">
+          {t(deckEmpty ? "dubbio.reshuffle" : "duo.draw")}
+        </Link>
+        {previous.length > 0 && (
+          <button type="button" className="mt-2 min-h-11 w-full font-semibold text-accent" onClick={takeBack}>
+            {t("dubbio.prevCard")}
+          </button>
+        )}
       </AppShell>
     );
   }
@@ -267,18 +277,14 @@ function ResultPage() {
   };
 
   const share = async () => {
-    const text = t("dubbio.recommendShare", {
-      name: NERDACOLO.name,
-      title: pick.title,
-      score: result.compatibilityScore,
-    });
+    const text = t("dubbio.recommendShare", { title: pick.title });
     // Card immagine: su WhatsApp/IG un testo nudo non porta nessuno.
     try {
-      const blob = await buildShareCard(pick, result.compatibilityScore);
+      const blob = await buildShareCard(pick, t("brand.name"), t("dubbio.shareLine"));
       if (blob && navigator.canShare) {
         const file = new File([blob], "nerdubbio.png", { type: "image/png" });
         if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: QUEST.shareTitle, text, files: [file] });
+          await navigator.share({ title: pick.title, text, files: [file] });
           return;
         }
       }
@@ -287,7 +293,7 @@ function ResultPage() {
     }
     try {
       if (navigator.share) {
-        await navigator.share({ title: QUEST.shareTitle, text });
+        await navigator.share({ title: pick.title, text });
       } else {
         await navigator.clipboard.writeText(text);
         toast.success(t("dubbio.copied"));
@@ -297,16 +303,15 @@ function ResultPage() {
     }
   };
 
-  // "Un altro": scarta il titolo dai candidati della sessione e ricalcola il
-  // consiglio finale con il motore — istantaneo, senza rifare il quiz, e con
-  // la spiegazione corretta per il nuovo titolo.
+  // "Pesca un'altra": toglie il titolo dai candidati e ricalcola con il motore,
+  // subito e con la spiegazione giusta per il nuovo titolo.
   const nextPick = () => {
     const s = loadNerdacoloSession();
-    const remaining = s?.candidates.filter(c => c.mediaKey !== pick.mediaKey) ?? [];
+    const remaining = s?.candidates.filter((c) => c.mediaKey !== pick.mediaKey) ?? [];
+    if (s) setPrevious([...previous, { result, session: s }]);
+    window.scrollTo(0, 0);
     if (!s || remaining.length === 0) {
-      toast(t("dubbio.noMorePicks"));
-      clearNerdacoloSession();
-      navigate({ to: "/dubbio" });
+      setDeckEmpty(true);
       return;
     }
     const nextSession = { ...s, candidates: remaining };
@@ -314,12 +319,58 @@ function ResultPage() {
     saveNerdacoloSession(nextSession);
     saveNerdacoloResult(next);
     setResult(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Una serie scelta per stasera è iniziata; un film resta da vedere finché non lo segni.
+  const watchTonight = async () => {
+    const inLibrary = state.media[mediaId];
+    try {
+      if (pick.mediaType === "tv") await addToList(mediaId, "watching", meta);
+      else if (!inLibrary) await addToList(mediaId, "plan_to_watch", meta);
+    } catch {
+      toast.error(t("media.saveStatusError"));
+      return;
+    }
+    if (user) {
+      saveTonightPick(user.id, {
+        key: mediaId,
+        type: pick.mediaType,
+        tmdbId: pick.tmdbId,
+        title: pick.title,
+        posterUrl: pick.posterPath ?? null,
+      });
+    }
+    unlockAchievement();
+    toast.success(t("dubbio.watchTonightToast"), { description: pick.title });
+    void navigate({ to: "/app" });
   };
 
   // Ogni feedback aggiorna i gusti imparati e li salva anche sull'account.
   const learn = (kind: Parameters<typeof recordNerdacoloFeedback>[0]) =>
     update({ nerdacoloBias: recordNerdacoloFeedback(kind) });
+
+  const markSeen = async () => {
+    const before = state.media[mediaId];
+    try {
+      await addToList(mediaId, "completed", meta);
+    } catch {
+      toast.error(t("media.saveStatusError"));
+      return;
+    }
+    nextPick();
+    toast.success(t("dubbio.markedSeen"), {
+      description: pick.title,
+      action: {
+        label: t("common.undo"),
+        onClick: () => {
+          const undone = before
+            ? addToList(mediaId, before.status, meta)
+            : removeFromList(mediaId);
+          undone.catch(() => toast.error(t("media.saveStatusError")));
+        },
+      },
+    });
+  };
 
   const handleFeedback = (action: FeedbackAction) => {
     switch (action) {
@@ -329,9 +380,7 @@ function ResultPage() {
         unlockAchievement();
         break;
       case "seen":
-        addToList(mediaId, "completed", meta);
-        toast.success(t("dubbio.markedSeen"));
-        nextPick();
+        void markSeen();
         break;
       case "nope":
         dismiss(mediaId);
@@ -370,22 +419,17 @@ function ResultPage() {
         navigate({ to: "/dubbio" });
         toast(t("dubbio.nicheRetry"));
         break;
-      case "watchlist":
-        addToList(mediaId, "plan_to_watch", meta);
-        unlockAchievement();
-        toast.success(t("dubbio.addedWatchlist", { title: pick.title }));
-        break;
     }
   };
 
   const feedbackButtons = [
-    { id: "perfect" as const, label: t("dubbio.perfect"), icon: ThumbsUp },
-    { id: "heavy" as const, label: t("dubbio.tooHeavy"), icon: null },
-    { id: "light" as const, label: t("dubbio.tooLight"), icon: null },
-    { id: "long" as const, label: t("dubbio.tooLong"), icon: null },
-    { id: "action" as const, label: t("dubbio.moreAction"), icon: Zap },
-    { id: "niche" as const, label: t("dubbio.lessMainstream"), icon: null },
-  ];
+    { id: "perfect", label: t("dubbio.perfect") },
+    { id: "heavy", label: t("dubbio.tooHeavy") },
+    { id: "light", label: t("dubbio.tooLight") },
+    { id: "long", label: t("dubbio.tooLong") },
+    { id: "action", label: t("dubbio.moreAction") },
+    { id: "niche", label: t("dubbio.lessMainstream") },
+  ] as const;
 
   let groupBadge: { id?: string; name: string; count: number } | null = null;
   try {
@@ -395,7 +439,7 @@ function ResultPage() {
     /* ignore */
   }
 
-  // Gruppo: i migliori 6 candidati diventano una votazione 👍/👎 per tutti.
+  // Gruppo: i migliori 6 candidati diventano una votazione per tutti.
   const startGroupVote = async () => {
     if (!groupBadge?.id || creatingVote) return;
     setCreatingVote(true);
@@ -425,225 +469,174 @@ function ResultPage() {
     }
   };
 
+  const facts = [
+    t(pick.mediaType === "tv" ? "dubbio.seriesOf" : "dubbio.movieOf", {
+      year: pick.releaseYear ?? "",
+    }),
+    result.commitmentLabel,
+    pick.tmdbRating > 0 &&
+      t("dubbio.outOf", {
+        n: pick.tmdbRating.toLocaleString(localeToBcp47(locale), { maximumFractionDigits: 1 }),
+      }),
+  ].filter(Boolean);
+
   return (
-    <AppShell subtitle={t("dubbio.spoken", { name: NERDACOLO.name })} title={t("dubbio.tonightPick")}>
-      {groupBadge && (
-        <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-[11px] font-semibold text-cyan-200">
-          👥 {t("dubbio.groupResultBadge", { name: groupBadge.name, count: groupBadge.count })}
-        </p>
-      )}
-      {groupBadge?.id && (
-        <button
-          type="button"
-          onClick={() => void startGroupVote()}
-          disabled={creatingVote}
-          className="mb-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-hero py-3 text-sm font-bold text-primary-foreground shadow-glow disabled:opacity-60"
-        >
-          {creatingVote ? <Loader2 className="h-4 w-4 animate-spin" /> : "🗳️"} {t("vote.cta")}
-        </button>
-      )}
-      {session && (
-        <p className="mb-3 text-[10px] uppercase tracking-widest text-muted-foreground">
-          {t("dubbio.sessionStats", {
-            pool: session.initialPoolSize,
-            eliminated: session.eliminatedCount,
-            confidence: result.confidence,
-          })}
-        </p>
-      )}
-
-      <PosterHero pick={pick} result={result} />
-
-      <div className="glass mt-4 rounded-3xl p-4">
-        <div className="flex items-start gap-2">
-          <BrandIcon className="mt-0.5 h-8 w-8 shrink-0" compact />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">{t("dubbio.whyRecommend")}</p>
-            <p className="mt-1 text-sm leading-relaxed">{result.explanation}</p>
-          </div>
-        </div>
-        {result.matchedTraits.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1">
-            {result.matchedTraits.map(trait => (
-              <span
-                key={trait}
-                className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] text-accent"
-              >
-                {trait}
-              </span>
-            ))}
-          </div>
+    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-10">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <BackButton fallback="/app" />
+        {previous.length > 0 && (
+          <button
+            type="button"
+            className="min-h-11 text-right font-semibold leading-tight text-accent"
+            onClick={takeBack}
+          >
+            {t("dubbio.prevCard")}
+          </button>
         )}
-        {result.rejectedButRecoveredTraits.length > 0 && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            {t("dubbio.sphereWarning", { traits: result.rejectedButRecoveredTraits.join(", ") })}
+      </div>
+
+      <div className="bleed">
+        <FlipCard key={pick.mediaKey} pick={pick} onSwipe={nextPick} />
+      </div>
+
+      <div className="text-center" aria-live="polite">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-[2.75rem] leading-[0.95] break-words outline-none"
+        >
+          {pick.title}
+        </h1>
+        <p className="mt-2 flex flex-wrap justify-center gap-x-4 text-muted-foreground">
+          {facts.map((f) => (
+            <span key={String(f)}>{f}</span>
+          ))}
+        </p>
+        {!!pick.where?.length && (
+          <p className="mt-1">
+            {t("dubbio.whereToWatch")}: <b>{pick.where.join(", ")}</b>
+          </p>
+        )}
+        {groupBadge && (
+          <p className="mt-1 text-muted-foreground">
+            {t("dubbio.groupResultBadge", { name: groupBadge.name, count: groupBadge.count })}
           </p>
         )}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-2xl border border-border bg-surface/40 p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("dubbio.mood")}</p>
-          <p className="mt-0.5 font-semibold">{result.moodLabel}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-surface/40 p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("dubbio.commitment")}</p>
-          <p className="mt-0.5 font-semibold">{result.commitmentLabel}</p>
-        </div>
-      </div>
-
-      {/* Dove vederlo — la domanda che decide se il consiglio è usabile stasera */}
-      {flatrate.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-border bg-surface/40 p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("dubbio.whereToWatch")}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {flatrate.slice(0, 6).map((p) => {
-              const mine = (state.platforms?.length ?? 0) > 0 && providerMatchesUser(p.name, state.platforms!);
-              return (
-                <span
-                  key={p.id}
-                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                    mine ? "border-accent/60 bg-accent/15 text-accent" : "border-border bg-surface/60"
-                  }`}
-                >
-                  {p.logoUrl && <img src={p.logoUrl} alt="" className="h-4 w-4 rounded" />}
-                  {p.name}
-                  {mine && <Check className="h-3 w-3" />}
-                </span>
-              );
-            })}
-          </div>
-          {(state.platforms?.length ?? 0) > 0 &&
-            !flatrate.some((p) => providerMatchesUser(p.name, state.platforms!)) && (
-              <p className="mt-2 text-[11px] text-amber-400/90">{t("dubbio.notOnYourPlatforms")}</p>
-            )}
-        </div>
-      )}
-
-      {result.similarTo.length > 0 && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          <Sparkles className="mr-1 inline h-3 w-3 text-accent" />
-          {t("dubbio.similarTo")} {result.similarTo.join(", ")}
-        </p>
-      )}
-
-      {result.whyNotOthers.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-border/60 bg-surface/30 p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("dubbio.rejected")}
-          </p>
-          <ul className="mt-2 space-y-1">
-            {result.whyNotOthers.map((line, i) => (
-              <li key={i} className="text-xs text-muted-foreground">
-                · {line}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => handleFeedback("watchlist")}
-          className="rounded-2xl bg-hero py-3 text-sm font-bold text-primary-foreground shadow-glow"
-        >
-          <Plus className="mr-1 inline h-4 w-4" /> {t("dubbio.watchlist")}
-        </button>
-        <button
-          type="button"
-          onClick={() => handleFeedback("seen")}
-          className="rounded-2xl border border-border bg-surface/60 py-3 text-sm font-semibold"
-        >
-          <Check className="mr-1 inline h-4 w-4" /> {t("dubbio.alreadySeen")}
-        </button>
-        <button
-          type="button"
-          onClick={() => handleFeedback("nope")}
-          className="rounded-2xl border border-border bg-surface/60 py-3 text-sm font-semibold"
-        >
-          <ThumbsDown className="mr-1 inline h-4 w-4" /> {t("dubbio.notForMe")}
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        {groupBadge?.id && result.alternativeRecommendations.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => void startGroupVote()}
+            disabled={creatingVote}
+            className="btn-main col-span-2"
+          >
+            {creatingVote && <Loader2 className="animate-spin" />} {t("vote.cta")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-main col-span-2"
+            onClick={() => void watchTonight()}
+          >
+            {t("dubbio.watchTonight")}
+          </button>
+        )}
+        <button type="button" className="btn-line" onClick={nextPick}>
+          {t("dubbio.anotherPick")}
         </button>
         <Link
           to="/media/$type/$id"
           params={{ type: pick.mediaType, id: String(pick.tmdbId) }}
-          className="rounded-2xl border border-accent/40 bg-accent/10 py-3 text-center text-sm font-semibold text-accent"
+          state={{ from: "/dubbio/risultato" }}
+          className="btn-line"
         >
-          {pick.mediaType === "tv" ? <Tv className="mr-1 inline h-4 w-4" /> : <Film className="mr-1 inline h-4 w-4" />}
           {t("dubbio.openDetail")}
         </Link>
         <button
           type="button"
-          onClick={nextPick}
-          className="col-span-2 rounded-2xl border border-accent/40 bg-surface/60 py-3 text-sm font-bold text-accent"
+          className="min-h-11 font-semibold text-accent"
+          onClick={() => handleFeedback("seen")}
         >
-          <RotateCcw className="mr-1 inline h-4 w-4" /> {t("dubbio.anotherPick")}
+          {t("dubbio.alreadySeen")}
+        </button>
+        <button
+          type="button"
+          className="min-h-11 font-semibold text-accent"
+          onClick={() => handleFeedback("nope")}
+        >
+          {t("dubbio.notForMe")}
         </button>
       </div>
 
-      <div className="mt-4">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("dubbio.feedbackTitle")}
-        </p>
+      <section className="mt-6 rounded-2xl bg-surface p-4">
+        <h2 className="text-[1.6rem]">{t("dubbio.whyRecommend")}</h2>
+        <p className="mt-2">{result.explanation}</p>
+        {result.rejectedButRecoveredTraits.length > 0 && (
+          <p className="mt-2 text-muted-foreground">
+            {t("dubbio.sphereWarning", { traits: result.rejectedButRecoveredTraits.join(", ") })}
+          </p>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-[1.9rem]">{t("dubbio.feedbackTitle")}</h2>
         <div className="flex flex-wrap gap-2">
-          {feedbackButtons.map(f => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => handleFeedback(f.id)}
-              className="rounded-full border border-border bg-surface/50 px-3 py-1.5 text-[11px] font-medium hover:border-accent"
-            >
-              {f.icon && <f.icon className="mr-1 inline h-3 w-3" />}
+          {feedbackButtons.map((f) => (
+            <button key={f.id} type="button" onClick={() => handleFeedback(f.id)} className="pill">
               {f.label}
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
       {result.alternativeRecommendations.length > 0 && (
-        <div className="mt-6">
-          <h3 className="mb-2 text-sm font-bold uppercase tracking-wider">{t("dubbio.alternatives")}</h3>
-          <div className="space-y-2">
-            {result.alternativeRecommendations.map(alt => (
-              <Link
-                key={alt.mediaKey}
-                to="/media/$type/$id"
-                params={{ type: alt.mediaType, id: String(alt.tmdbId) }}
-                className="glass flex items-center gap-3 rounded-2xl p-3"
-              >
-                {alt.posterPath ? (
-                  <img src={alt.posterPath} alt="" className="h-16 w-12 shrink-0 rounded-xl object-cover" />
-                ) : (
-                  <div className="h-16 w-12 shrink-0 rounded-xl bg-surface-2" />
+        <section className="mt-8">
+          <h2 className="mb-1 text-[1.9rem]">{t("dubbio.alternatives")}</h2>
+          {result.alternativeRecommendations.map((alt) => (
+            <Link
+              key={alt.mediaKey}
+              to="/media/$type/$id"
+              params={{ type: alt.mediaType, id: String(alt.tmdbId) }}
+              state={{ from: "/dubbio/risultato" }}
+              className="grid grid-cols-[58px_1fr_auto] items-center gap-3.5 py-2.5"
+            >
+              <Poster src={alt.posterPath} title={alt.title} className="rounded-lg" />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-[1.0625rem] font-bold leading-tight">
+                  {alt.title}
+                </span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">
+                  {[alt.releaseYear, alt.runtimeMinutes && `${alt.runtimeMinutes} min`]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+                {!!alt.where?.length && (
+                  <span className="block text-sm text-muted-foreground">
+                    {alt.where.join(", ")}
+                  </span>
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{alt.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {alt.releaseYear} · {t("dubbio.match", { n: alt.score })}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
+              </span>
+              <ChevronRight className="size-5 text-accent" aria-hidden />
+            </Link>
+          ))}
+        </section>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-8 grid gap-2.5">
+        <button type="button" onClick={() => void share()} className="btn-line">
+          <Share2 aria-hidden /> {t("dubbio.share")}
+        </button>
         <Link
           to="/dubbio"
           onClick={() => clearNerdacoloSession()}
-          className="rounded-2xl border border-border bg-surface/60 py-3 text-center text-sm font-semibold"
+          className="flex min-h-11 items-center justify-center gap-2 font-semibold text-accent"
         >
-          <RotateCcw className="mr-1 inline h-4 w-4" /> {t("dubbio.retryDubbio")}
+          <RotateCcw className="size-4" aria-hidden /> {t("dubbio.retryDubbio")}
         </Link>
-        <button
-          type="button"
-          onClick={() => void share()}
-          className="rounded-2xl border border-accent/40 bg-accent/10 py-3 text-sm font-semibold text-accent"
-        >
-          <Share2 className="mr-1 inline h-4 w-4" /> {t("dubbio.share")}
-        </button>
       </div>
-    </AppShell>
+      <TmdbAttribution compact className="mt-9" />
+    </main>
   );
 }

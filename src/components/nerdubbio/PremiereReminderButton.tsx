@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, BellRing, CalendarPlus, Check } from "lucide-react";
+import { Bell, CalendarPlus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
   addReminder,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/reminders";
 import { syncReminderToServer, removeReminderFromServer } from "@/lib/push-client";
 import { useI18n } from "@/lib/i18n";
+import "./tonight.css";
 
 type Props = {
   id: string;
@@ -19,9 +20,11 @@ type Props = {
   label: string;
   airDate: string;
   href: string;
+  /** Solo la campanella tonda, per le righe. */
+  compact?: boolean;
 };
 
-export function PremiereReminderButton({ id, tmdbId, title, label, airDate, href }: Props) {
+export function PremiereReminderButton({ id, tmdbId, title, label, airDate, href, compact }: Props) {
   const { t } = useI18n();
   const [active, setActive] = useState(false);
 
@@ -76,35 +79,33 @@ export function PremiereReminderButton({ id, tmdbId, title, label, airDate, href
     downloadIcs(build());
   }
 
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+  if (compact) {
+    return (
       <button
         type="button"
         onClick={toggle}
         aria-pressed={active}
-        className={
-          active
-            ? "inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-3 py-1 text-[11px] font-semibold text-fuchsia-200 shadow-[0_0_18px_rgba(236,72,153,0.35)]"
-            : "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-foreground/90 hover:bg-white/[0.08]"
-        }
+        aria-label={`${t("reminder.remindMe")}: ${title}`}
+        className={`tick ${active ? "border-primary! text-primary" : ""}`}
       >
-        {active ? (
-          <>
-            <Check className="h-3.5 w-3.5" /> <BellRing className="h-3.5 w-3.5" /> {t("reminder.activeLabel")}
-          </>
-        ) : (
-          <>
-            <Bell className="h-3.5 w-3.5" /> {t("reminder.remindMe")}
-          </>
-        )}
+        <Bell className={`size-5 ${active ? "fill-current" : ""}`} aria-hidden />
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={toggle} aria-pressed={active} className="pill">
+        <Bell className={`size-5 ${active ? "fill-current" : ""}`} aria-hidden />
+        {t(active ? "reminder.activeLabel" : "reminder.remindMe")}
       </button>
       <button
         type="button"
         onClick={ics}
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-foreground/80 hover:bg-white/[0.08]"
+        className="pill"
         aria-label={t("reminder.calendarAria")}
       >
-        <CalendarPlus className="h-3.5 w-3.5" /> {t("reminder.calendar")}
+        <CalendarPlus className="size-5" aria-hidden /> {t("reminder.calendar")}
       </button>
     </div>
   );

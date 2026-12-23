@@ -3,22 +3,27 @@ import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useUserStore, type MediaMeta, type UserMediaEntry } from "@/lib/user-store";
 import {
-  buildNextUnwatchedPayload,
   HOME_NEXT_EPISODES_DISPLAY,
   HOME_NEXT_EPISODES_LIMIT,
   listTvShowsForNextEpisode,
-  localNextAfterFrontier,
-  nextEpisodeQueryKey,
-  NEXT_UNWATCHED_BATCH_KEY,
   tmdbIdFromMediaKey,
 } from "@/lib/next-episode";
-import { tmdbNextUnwatched, type NextUnwatchedInfo } from "@/lib/tmdb/tmdb.functions";
+import { nextEpisodeQuery } from "@/lib/next-episode-query";
+import type { NextUnwatchedInfo } from "@/lib/tmdb/tmdb.functions";
 import { PremiereReminderButton } from "@/components/nerdubbio/PremiereReminderButton";
 import { applyShowProgressAfterWatch } from "@/lib/check-show-after-watch";
 import { toast } from "@/lib/toast";
-import { CalendarDays, Check, ChevronRight } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { Check } from "lucide-react";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { localeToBcp47, useI18n } from "@/lib/i18n";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
+
+type Row = {
+  entry: UserMediaEntry;
+  tmdbId: number;
+  next: NextUnwatchedInfo;
+  fromLocal: boolean;
+};
 
 type Props = {
   media: Record<string, UserMediaEntry>;
@@ -26,10 +31,13 @@ type Props = {
 };
 
 export function HomeNextEpisodesSection({ media, from }: Props) {
-  const { t } = useI18n();
-  const { toggleEpisode, setStatus } = useUserStore();
+  const { t, locale: language } = useI18n();
+  const { toggleEpisode, unwatchEpisode, setStatus } = useUserStore();
   const locale = useTmdbLocale();
   const [expanded, setExpanded] = useState(false);
+  // Righe appena segnate: restano al loro posto, con la spunta, finché non arriva
+  // l'episodio dopo. La spunta è bloccata per titolo: un doppio tocco non segna due volte.
+  const [marked, setMarked] = useState<Record<string, Row>>({});
   // Ordinate per ultima visione: in cima le serie toccate di recente,
   // mai ripescaggi casuali di anni fa.
   const inProgress = useMemo(
@@ -37,7 +45,9 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
     [media],
   );
 
-  const markWatched = (entry: UserMediaEntry, next: NextUnwatchedInfo) => {
+  const markWatched = async (row: Row) => {
+    const { entry, next } = row;
+    setMarked((m) => ({ ...m, [entry.id]: row }));
     const meta: MediaMeta = {
       title: entry.title,
       type: "tv",
@@ -47,60 +57,54 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
     };
     // episodesPerSeason 999: da qui non conosciamo il totale stagione — nessun
     // falso bonus "+50 stagione completa" (si prende dalla scheda serie).
-    void toggleEpisode(entry.id, next.season, next.episode, 999, 1, meta).then(nextState => {
-      const updated = nextState.media[entry.id];
-      if (updated) {
-        void applyShowProgressAfterWatch({
-          entry: updated,
-          setStatus,
-          title: entry.title,
-          meta,
-        });
-      }
-    });
-    toast.reward(t("nextEpisodes.episodeWatchedToast", { s: next.season, e: next.episode }), 15, {
+    let updated: UserMediaEntry | undefined;
+    try {
+      updated = (await toggleEpisode(entry.id, next.season, next.episode, 999, 1, meta)).media[
+        entry.id
+      ];
+    } catch (err: unknown) {
+      toast.error(t("media.saveEpisodeError"), {
+        description: err instanceof Error ? err.message : undefined,
+      });
+      setMarked(({ [entry.id]: _failed, ...others }) => others);
+      return;
+    }
+    if (updated) {
+      void applyShowProgressAfterWatch({
+        entry: updated,
+        setStatus,
+        title: entry.title,
+        meta,
+        t,
+        locale: language,
+      });
+    }
+    toast.reward(t("media.episodeWatched", { s: next.season, e: next.episode }), 15, {
       description: entry.title ?? undefined,
       action: {
-        label: t("common.cancel"),
-        onClick: () => toggleEpisode(entry.id, next.season, next.episode, 999, 1, meta),
+        label: t("common.undo"),
+        onClick: () => {
+          setMarked(({ [entry.id]: _undone, ...others }) => others);
+          void unwatchEpisode(entry.id, next.season, next.episode, 999, 1, meta).catch(() =>
+            toast.error(t("media.saveEpisodeError")),
+          );
+        },
       },
-      duration: 4000,
+      duration: 6000,
     });
   };
 
   const nextQueries = useQueries({
-    queries: inProgress.map(entry => {
-      const payload = buildNextUnwatchedPayload(entry);
-      return {
-        queryKey: [...nextEpisodeQueryKey(entry), locale],
-        queryFn: async (): Promise<{ entry: UserMediaEntry; next: NextUnwatchedInfo; fromLocal: boolean } | null> => {
-          if (!payload) return null;
-          try {
-            const next = await tmdbNextUnwatched({ data: { ...payload, locale } });
-            // null = sei in pari con la serie: niente riga, NON inventare episodi.
-            return next ? { entry, next, fromLocal: false } : null;
-          } catch {
-            // Solo se TMDB è giù: stima locale frontier+1.
-            const local = localNextAfterFrontier(entry);
-            return local ? { entry, next: local, fromLocal: true } : null;
-          }
-        },
-        enabled: !!payload,
-        // La query key include già la frontiera (stagione/episodio visti): dopo
-        // un "visto" la chiave cambia e la fetch si rifà da sola. Quindi niente
-        // refetch forzato a ogni visita — teniamo in cache 30 min e la home
-        // non rispara 24 chiamate TMDB ogni volta che ci torni.
-        staleTime: 1000 * 60 * 30,
-      };
-    }),
+    queries: inProgress.map((entry) => nextEpisodeQuery(entry, locale)),
   });
 
-  const isLoading = nextQueries.some(q => q.isLoading);
+  const isLoading = nextQueries.some((q) => q.isLoading);
 
   const rows = useMemo(() => {
-    const out: { entry: UserMediaEntry; tmdbId: number; next: NextUnwatchedInfo; fromLocal: boolean }[] = [];
-    for (const q of nextQueries) {
-      const row = q.data;
+    const out: Row[] = [];
+    for (const [i, q] of nextQueries.entries()) {
+      const pending = marked[inProgress[i]!.id];
+      const row = q.data ?? (q.isLoading ? pending : undefined);
       if (!row) continue;
       const tmdbId = tmdbIdFromMediaKey(row.entry.id);
       if (!tmdbId) continue;
@@ -133,9 +137,9 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
       return a.next.aired ? recency(b) - recency(a) : airTime(a) - airTime(b);
     });
     return out;
-  }, [nextQueries]);
+  }, [nextQueries, marked, inProgress]);
 
-  const hasErrors = nextQueries.some(q => q.isError);
+  const hasErrors = nextQueries.some((q) => q.isError);
 
   if (inProgress.length === 0) return null;
 
@@ -143,49 +147,47 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
   const hiddenCount = rows.length - HOME_NEXT_EPISODES_DISPLAY;
 
   return (
-    <section className="mt-6">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wider">{t("nextEpisodes.title")}</h2>
+    <section className="mt-9">
+      <div className="mb-1 flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-[1.9rem]">{t("nextEpisodes.title")}</h2>
         <Link
-          to="/profilo/serie"
-          search={{ tab: "in_corso" }}
-          className="flex items-center gap-0.5 text-[11px] font-semibold text-accent"
+          to="/watchlist"
+          search={{ tab: "watching" }}
+          className="flex min-h-11 items-center font-semibold text-accent"
         >
-          {t("nextEpisodes.all")} <ChevronRight className="h-3.5 w-3.5" />
+          {t("nextEpisodes.all")}
         </Link>
       </div>
 
-      {isLoading && (
-        <div className="glass rounded-2xl p-4 text-xs text-muted-foreground">
+      {isLoading && rows.length === 0 && (
+        <p role="status" className="text-muted-foreground">
           {t("nextEpisodes.computing")}
-        </div>
+        </p>
       )}
 
       {!isLoading && rows.length === 0 && (
-        <div className="glass rounded-2xl p-4 text-xs text-muted-foreground">
-          {inProgress.length === 1 ? (
-            <>
-              {t("nextEpisodes.noneForShow", { title: inProgress[0]!.title ?? t("nextEpisodes.series") })}
-              {maxProgressLabel(inProgress[0]!, t)}
-            </>
-          ) : (
-            <>{t("nextEpisodes.none")}</>
-          )}
-          {hasErrors ? t("nextEpisodes.tmdbError") : null}
-          {t("nextEpisodes.checkShow")}
-        </div>
+        <p className="text-muted-foreground">
+          {hasErrors
+            ? t("nextEpisodes.tmdbError")
+            : inProgress.length === 1
+              ? t("nextEpisodes.noneForShow", {
+                  title: inProgress[0]!.title ?? t("nextEpisodes.series"),
+                })
+              : t("nextEpisodes.none")}
+        </p>
       )}
 
-      <div className="space-y-3">
-        {visibleRows.map(({ tmdbId, entry, next, fromLocal }) => (
+      <div>
+        {visibleRows.map((row) => (
           <NextEpisodeRow
-            key={entry.id}
-            entry={entry}
-            tmdbId={tmdbId}
-            next={next}
-            fromLocal={fromLocal}
+            key={row.entry.id}
+            row={row}
+            done={
+              marked[row.entry.id]?.next.season === row.next.season &&
+              marked[row.entry.id]?.next.episode === row.next.episode
+            }
             from={from}
-            onMark={() => markWatched(entry, next)}
+            onMark={() => void markWatched(row)}
           />
         ))}
       </div>
@@ -193,8 +195,8 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
       {hiddenCount > 0 && (
         <button
           type="button"
-          onClick={() => setExpanded(v => !v)}
-          className="mt-3 w-full rounded-xl border border-border bg-surface/60 py-2.5 text-xs font-semibold text-muted-foreground transition hover:border-accent hover:text-foreground"
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-1 min-h-11 w-full font-semibold text-accent"
         >
           {expanded ? t("common.showLess") : t("common.showMore", { count: hiddenCount })}
         </button>
@@ -203,107 +205,89 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
   );
 }
 
-function maxProgressLabel(entry: UserMediaEntry, t: (key: string, vars?: Record<string, string | number>) => string): string {
-  const n = entry.watchedEpisodes?.length ?? 0;
-  const cs = entry.currentSeason;
-  const ce = entry.currentEpisode;
-  if (cs && ce) return t("nextEpisodes.lastMarked", { s: cs, e: ce }) + (n ? t("nextEpisodes.episodesInLibrary", { n }) : ".");
-  if (n) return t("nextEpisodes.episodesMarked", { n });
-  return t("nextEpisodes.noEpisodesYet");
-}
-
 function NextEpisodeRow({
-  entry,
-  tmdbId,
-  next,
-  fromLocal,
+  row: { entry, tmdbId, next, fromLocal },
+  done,
   from,
   onMark,
 }: {
-  entry: UserMediaEntry;
-  tmdbId: number;
-  next: NextUnwatchedInfo;
-  fromLocal?: boolean;
+  row: Row;
+  done: boolean;
   from: string;
   onMark: () => void;
 }) {
-  const { t } = useI18n();
-  const label = `S${next.season} · E${next.episode}`;
-  // Il nome episodio è già nella riga sopra (S·E — nome): qui mostriamo la data
-  // di messa in onda invece di ripeterlo. Fallback "Da vedere" se TMDB non la ha.
-  const badge = next.kind === "premiere"
-    ? t("nextEpisodes.premiere")
-    : next.aired
-      ? (next.airDate ? t("nextEpisodes.airedOn", { date: formatShortDate(next.airDate) }) : t("nextEpisodes.toWatch"))
-      : next.airDate
-        ? t("nextEpisodes.releases", { date: formatShortDate(next.airDate) })
-        : t("nextEpisodes.upcoming");
+  const { t, locale } = useI18n();
+  const title = entry.title ?? t("nextEpisodes.series");
+  const label = t("nextEpisodes.episode", { s: next.season, e: next.episode });
   const isFuture = !next.aired && !!next.airDate;
-  const showDateIcon = isFuture || (next.aired && !!next.airDate);
+  const detail =
+    next.kind === "premiere"
+      ? t("nextEpisodes.premiere")
+      : isFuture
+        ? t("nextEpisodes.releases", { date: shortDate(next.airDate!, localeToBcp47(locale)) })
+        : !next.aired
+          ? t("nextEpisodes.upcoming")
+          : next.name && next.name !== "Prossimo episodio"
+            ? next.name
+            : null;
 
   return (
-    <div className="glass flex items-center gap-3 rounded-2xl p-3">
+    <div className="grid grid-cols-[58px_1fr_auto] items-center gap-3.5 py-2.5">
       <Link
         to="/media/$type/$id"
         params={{ type: "tv", id: String(tmdbId) }}
         state={{ from }}
-        className="h-20 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-2"
+        aria-hidden="true"
+        tabIndex={-1}
       >
-        {entry.posterUrl
-          ? <img src={entry.posterUrl} alt={entry.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
-          : <div className="h-full w-full bg-gradient-to-br from-primary/40 to-accent/40" />}
+        <Poster src={entry.posterUrl} title={title} className="rounded-lg" />
       </Link>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <Link
           to="/media/$type/$id"
           params={{ type: "tv", id: String(tmdbId) }}
           state={{ from }}
-          className="block truncate text-sm font-semibold hover:text-accent"
+          className="flex min-h-11 flex-col justify-center"
         >
-          {entry.title ?? t("nextEpisodes.series")}
-        </Link>
-        <p className="text-xs text-muted-foreground">
-          {label}
-          {next.name && next.aired && next.name !== "Prossimo episodio"
-            ? <span className="text-foreground/80"> — {next.name}</span>
-            : null}
-        </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-accent">
-          {showDateIcon && <CalendarDays className="h-3 w-3" />}
-          {badge}
-          {fromLocal && (
-            <span className="rounded-full border border-border px-1.5 text-[9px] text-muted-foreground">
-              {t("nextEpisodes.localEstimate")}
+          <span className="line-clamp-2 text-[1.0625rem] font-bold leading-tight">{title}</span>
+          <span className="mt-0.5 text-sm text-muted-foreground">{label}</span>
+          {detail && (
+            <span className="line-clamp-1 text-sm text-muted-foreground">
+              {detail}
+              {fromLocal ? ` (${t("nextEpisodes.localEstimate")})` : ""}
             </span>
           )}
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {next.aired && (
-            <button
-              type="button"
-              onClick={onMark}
-              className="flex items-center gap-1 rounded-full bg-hero px-3 py-1 text-[11px] font-bold text-primary-foreground shadow-glow-pink"
-            >
-              <Check className="h-3 w-3" /> {t("nextEpisodes.markWatched", { s: next.season, e: next.episode })}
-            </button>
-          )}
-          {isFuture && next.airDate && (
-            <PremiereReminderButton
-              id={`${tmdbId}:S${next.season}E${next.episode}`}
-              tmdbId={tmdbId}
-              title={entry.title ?? t("nextEpisodes.series")}
-              label={`${label}${next.kind === "premiere" ? ` — ${t("nextEpisodes.premiere")}` : ""}`}
-              airDate={next.airDate}
-              href={`/media/tv/${tmdbId}#ep-S${next.season}E${next.episode}`}
-            />
-          )}
-        </div>
+        </Link>
       </div>
+      {next.aired ? (
+        <button
+          type="button"
+          onClick={done ? undefined : onMark}
+          aria-disabled={done}
+          data-on={done}
+          className="tick"
+          aria-label={t("nextEpisodes.markAria", { title, s: next.season, e: next.episode })}
+        >
+          <Check className="size-6" aria-hidden />
+        </button>
+      ) : (
+        isFuture && (
+          <PremiereReminderButton
+            compact
+            id={`${tmdbId}:S${next.season}E${next.episode}`}
+            tmdbId={tmdbId}
+            title={title}
+            label={`S${next.season} E${next.episode}${next.kind === "premiere" ? `, ${t("nextEpisodes.premiere")}` : ""}`}
+            airDate={next.airDate!}
+            href={`/media/tv/${tmdbId}#ep-S${next.season}E${next.episode}`}
+          />
+        )
+      )}
     </div>
   );
 }
 
-function formatShortDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y?.slice(2)}`;
+function shortDate(iso: string, locale: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y!, m! - 1, d!).toLocaleDateString(locale, { day: "numeric", month: "long" });
 }

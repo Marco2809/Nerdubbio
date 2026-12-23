@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clapperboard, Loader2, MapPin, Settings2 } from "lucide-react";
+import { Check, ChevronRight, Loader2 } from "lucide-react";
+import { Poster } from "@/components/nerdubbio/Cards";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ReleasePreviewItem } from "@/components/nerdubbio/ReleasePreviewDialog";
 import { useI18n, localeToBcp47 } from "@/lib/i18n";
@@ -80,115 +81,116 @@ export function MyCinemasSection({ onOpen }: { onOpen: (item: ReleasePreviewItem
   const now = nowHHMM();
 
   return (
-    <section className="mb-6">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Clapperboard className="h-4 w-4 text-accent" />
-          <h2 className="text-sm font-bold uppercase tracking-wider">{t("cinemas.title")}</h2>
-        </div>
+    <section className="mb-9">
+      <div className="mb-1 flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-[1.9rem]">{t("cinemas.title")}</h2>
         {hasCinemas && (
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[10px] font-semibold text-foreground"
+            className="min-h-11 font-semibold text-accent"
           >
-            <Settings2 className="h-3 w-3" /> {t("cinemas.edit")}
+            {t("cinemas.edit")}
           </button>
         )}
       </div>
 
-      {mine.isLoading && <div className="glass h-20 animate-pulse rounded-2xl" />}
-      {mine.error && <div className="glass rounded-2xl p-4 text-sm text-destructive">{t("cinemas.loadError")}</div>}
+      {mine.isLoading && (
+        <p role="status" className="text-muted-foreground">
+          {t("common.loading")}
+        </p>
+      )}
+      {mine.error && (
+        <p role="alert" className="text-destructive">
+          {t("cinemas.loadError")}
+        </p>
+      )}
 
       {data && !hasCinemas && (
-        <div className="glass rounded-2xl p-4">
-          <p className="text-sm text-muted-foreground">{t("cinemas.empty", { max: data.max })}</p>
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            className="mt-3 flex items-center gap-1.5 rounded-xl bg-hero px-4 py-2 text-xs font-bold text-primary-foreground"
-          >
-            <MapPin className="h-4 w-4" /> {t("cinemas.choose")}
+        <>
+          <p className="mb-4 text-muted-foreground">{t("cinemas.empty", { max: data.max })}</p>
+          <button type="button" onClick={() => setPicking(true)} className="btn-line">
+            {t("cinemas.choose")}
           </button>
-        </div>
+        </>
       )}
 
       {data && hasCinemas && days.length === 0 && (
-        <div className="glass rounded-2xl p-4 text-sm text-muted-foreground">{t("cinemas.noShows")}</div>
+        <p className="text-muted-foreground">{t("cinemas.noShows")}</p>
       )}
 
       {current && (
         <>
-          <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {days.map(d => (
+          <div className="pills">
+            {days.map((d) => (
               <button
                 key={d.day}
                 type="button"
+                className="pill first-letter:uppercase"
+                aria-pressed={d.day === current.day}
                 onClick={() => setDay(d.day)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                  d.day === current.day ? "bg-hero text-primary-foreground" : "glass text-foreground/80"
-                }`}
               >
                 {dayLabel(d.day)}
               </button>
             ))}
           </div>
 
-          <div className="space-y-3">
-            {current.films.map(f => {
-              const m = matchOf.get(f.title);
-              const open = () => onOpen({
+          {current.films.map((f) => {
+            const m = matchOf.get(f.title);
+            const open = () =>
+              onOpen({
                 type: "movie",
                 tmdbId: m!.tmdb_id,
                 title: m!.title,
                 posterUrl: m!.posterUrl,
                 year: m!.year,
-                when: `${dayLabel(current.day)} · ${f.cinemas.map(c => c.name).join(", ")}`,
+                when: `${dayLabel(current.day)}: ${f.cinemas.map((c) => c.name).join(", ")}`,
                 overview: m!.overview || undefined,
               });
-              return (
-                <div key={f.title} className="glass rounded-2xl p-3">
-                  <button
-                    type="button"
-                    onClick={m ? open : undefined}
-                    disabled={!m}
-                    className="flex w-full items-center gap-3 text-left disabled:cursor-default"
-                  >
-                    {m?.posterUrl
-                      ? <img src={m.posterUrl} alt="" className="h-16 w-11 shrink-0 rounded-lg object-cover" />
-                      : <div className="h-16 w-11 shrink-0 rounded-lg bg-surface-2" />}
-                    <p className="min-w-0 flex-1 text-sm font-bold">{f.title}</p>
-                  </button>
-                  <div className="mt-2 space-y-2">
-                    {f.cinemas.map(c => (
-                      <div key={c.id} className="rounded-xl bg-surface-2/60 px-3 py-2">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="min-w-0 truncate text-xs font-semibold">{c.name}</p>
-                          {c.price && <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{c.price}</span>}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {c.times.map(time => {
-                            const past = isToday && time < now;
-                            return (
-                              <span
-                                key={time}
-                                className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
-                                  past ? "bg-surface-2 text-muted-foreground line-through" : "bg-accent/15 text-accent"
-                                }`}
-                              >
-                                {time}
-                              </span>
-                            );
-                          })}
-                        </div>
-                        {c.hall && <p className="mt-1 truncate text-[10px] text-muted-foreground">{c.hall}</p>}
-                      </div>
-                    ))}
-                  </div>
+            return (
+              <article key={f.title} className="py-2">
+                <button
+                  type="button"
+                  onClick={m ? open : undefined}
+                  disabled={!m}
+                  className="media-row"
+                >
+                  <Poster src={m?.posterUrl} title={f.title} />
+                  <h3 className="min-w-0 font-body text-[1.0625rem] leading-tight">{f.title}</h3>
+                  {m && <ChevronRight className="size-5 text-accent" aria-hidden />}
+                </button>
+                <div className="space-y-2">
+                  {f.cinemas.map((c) => (
+                    <div key={c.id} className="rounded-2xl bg-surface px-4 py-3">
+                      <p className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 font-semibold">{c.name}</span>
+                        {c.price && (
+                          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                            {c.price}
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-lg font-bold tabular-nums">
+                        {c.times.map((time) => (
+                          <span
+                            key={time}
+                            className={
+                              isToday && time < now
+                                ? "text-muted-foreground line-through"
+                                : "text-primary"
+                            }
+                          >
+                            {time}
+                          </span>
+                        ))}
+                      </p>
+                      {c.hall && <p className="mt-1 text-sm text-muted-foreground">{c.hall}</p>}
+                    </div>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
+              </article>
+            );
+          })}
         </>
       )}
 
@@ -245,21 +247,21 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
           <DialogDescription>{t("cinemas.count", { n: chosen.size, max })}</DialogDescription>
         </DialogHeader>
 
-        <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground" htmlFor="cinema-city">
+        <label className="text-xs font-bold text-muted-foreground" htmlFor="cinema-city">
           {t("cinemas.city")}
         </label>
         <select
           id="cinema-city"
           value={city}
           onChange={e => { setCity(e.target.value); setFilter(""); }}
-          className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
+          className="min-h-12 w-full rounded-xl bg-surface-2 px-3.5"
         >
           <option value="">{cities.isLoading ? t("cinemas.loading") : t("cinemas.cityPlaceholder")}</option>
           {(cities.data?.cities ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
 
         {elsewhere.length > 0 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("cinemas.alsoChosen")}: {elsewhere.map(c => c.name).join(", ")}
           </p>
         )}
@@ -270,7 +272,8 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
             value={filter}
             onChange={e => setFilter(e.target.value)}
             placeholder={t("cinemas.search")}
-            className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
+            aria-label={t("cinemas.search")}
+            className="min-h-12 w-full rounded-xl bg-surface-2 px-3.5"
           />
         )}
 
@@ -290,15 +293,16 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
                     type="button"
                     disabled={toggle.isPending || full}
                     onClick={() => toggle.mutate(c.id)}
-                    className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition disabled:opacity-50 ${
-                      on ? "bg-accent/15 font-semibold text-accent" : "hover:bg-surface-2"
+                    aria-pressed={on}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left disabled:opacity-50 ${
+                      on ? "font-bold" : ""
                     }`}
                   >
-                    <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${on ? "border-accent bg-accent text-primary-foreground" : "border-border"}`}>
+                    <span className={`grid size-6 shrink-0 place-items-center rounded-md border-2 ${on ? "border-neon bg-neon text-background" : "border-input"}`}>
                       {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : on ? <Check className="h-3 w-3" /> : null}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                    {pending && !on && <span className="shrink-0 text-[10px] text-muted-foreground">{t("cinemas.reading")}</span>}
+                    {pending && !on && <span className="shrink-0 text-xs text-muted-foreground">{t("cinemas.reading")}</span>}
                   </button>
                 </li>
               );
@@ -309,7 +313,7 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
         <button
           type="button"
           onClick={onClose}
-          className="rounded-xl bg-hero py-2.5 text-sm font-bold text-primary-foreground"
+          className="btn-main"
         >
           {t("cinemas.done")}
         </button>

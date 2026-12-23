@@ -3,7 +3,6 @@ import type { QuestionTextCatalog } from "./nerdacolo-question-texts";
 export const NERDACOLO_QUESTION_TEXTS_FR: QuestionTextCatalog = {
   "mood-night": {
     text: "Quel genre de soirée c'est ?",
-    subtitle: "Nerdacolo sniffe l'ambiance du canapé.",
     options: {
             scare: { label: "Je veux des frissons et une vraie peur", funnyReaction: "Lumières éteintes. La sphère décline toute responsabilité pour les bruits du couloir." },
 cozy: { label: "Canapé, couverture et zéro traumatisme", funnyReaction: "Ton canapé vient de pousser un soupir de soulagement." },

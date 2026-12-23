@@ -1,0 +1,124 @@
+{
+  "breve": "Frank Castle ha ucciso chi gli ha sterminato la famiglia, o così crede. In realtà l’ordine veniva dall’alto: un’operazione segreta della CIA in Afghanistan, che qualcuno voleva coprire. Con l’hacker David Lieberman risale a William Rawlins, dirigente della CIA, e scopre che il traditore è Billy Russo, il suo migliore amico. Frank uccide Rawlins e sfigura Billy, ma lo lascia vivo.",
+  "capitoli": [
+    {
+      "titolo": "Un uomo che risulta morto",
+      "episodi": "Episodi 1–3",
+      "testo": [
+        "Frank elimina gli ultimi criminali legati alla strage della sua famiglia, poi sparisce. Tutti lo credono morto. Sei mesi dopo fa il muratore a New York e parla solo con **Curtis Hoyle**, ex commilitone che guida un gruppo di sostegno per veterani.",
+        "Lo trova **David Lieberman**, detto Micro, ex analista dell’NSA. Anche David si finge morto. Aveva fatto arrivare all’agente **Dinah Madani** un video girato a Kandahar: l’unità di Frank tortura e uccide Ahmad Zubair, un poliziotto afghano. Per questo Carson Wolf, della Homeland Security, gli ha sparato e lo ha incastrato.",
+        "Frank tortura e uccide Wolf, che prima di morire gli dice la verità: la sua famiglia è stata colpita per quel video. L’unità si chiamava Cerberus e prendeva ordini da un uomo senza nome, «Agente Orange»."
+      ]
+    },
+    {
+      "titolo": "Due morti che si aiutano",
+      "episodi": "Episodi 4–6",
+      "testo": [
+        "Frank e David si alleano e rubano un carico d’armi sotto il naso di Madani. Intanto Frank si avvicina a **Sarah**, la moglie di David, e ai loro figli, mentre David li guarda dalle telecamere senza poter tornare.",
+        "Un ex compagno, Gunner Henderson, svela l’altro pezzo: i capi di Cerberus contrabbandavano eroina nei corpi dei soldati americani caduti. Gli uomini di Orange attaccano e Gunner muore. Orange è **William Rawlins**, dirigente della CIA, e ora sa che Frank è vivo.",
+        "Frank si confida con **Billy Russo**, l’amico fraterno che dirige la società di sicurezza Anvil. Billy gli offre una nuova vita all’estero. Lavora in segreto per Rawlins."
+      ]
+    },
+    {
+      "titolo": "Il traditore è Billy",
+      "episodi": "Episodi 7–8",
+      "testo": [
+        "Billy prova a uccidere Frank a volto coperto, poi elimina il colonnello Bennett, un complice che poteva parlare. Con Madani, che nel frattempo è diventata la sua amante, recita la parte dell’alleato.",
+        "Madani scopre una microspia nel suo ufficio e la usa per tendere una trappola. Ci cascano Billy e i suoi mercenari: muoiono tutti tranne lui, che scappa dopo aver ucciso **Sam Stein**, il collega di Madani. Poi va a consolarla."
+      ]
+    },
+    {
+      "titolo": "Le bombe di Lewis",
+      "episodi": "Episodi 9–10",
+      "testo": [
+        "È una storia parallela, non fa parte del complotto. **Lewis Wilson**, un giovane veterano del gruppo di Curtis, non riesce a tornare alla vita normale. Uccide un uomo e comincia a mettere bombe.",
+        "Attacca l’hotel dove la giornalista **Karen Page** intervista il senatore Ori e prende Karen in ostaggio. Frank la aiuta a liberarsi e Lewis si fa esplodere. In quelle ore Billy spara a Frank davanti a Madani: Frank capisce chi lo ha tradito, lei comincia a sospettare che abbia ucciso Stein. E tutta la città ora sa che il Punitore è vivo."
+      ]
+    },
+    {
+      "titolo": "La resa dei conti",
+      "episodi": "Episodi 11–13",
+      "testo": [
+        "Rawlins fa rapire Sarah e il figlio Zach. Frank si consegna in cambio della loro libertà. David viene dato per morto, in accordo con Madani, e può finalmente riabbracciare la famiglia.",
+        "Rawlins tortura Frank con le sue mani. Billy, che vuole chiudere in fretta, lo aiuta a liberarsi: Frank **uccide Rawlins**. Billy prova allora a uccidere Frank, ma arriva Madani."
+      ]
+    }
+  ],
+  "finale": [
+    "Billy prende in ostaggio due ragazzi e aspetta Frank alla **giostra di Central Park**, dove la famiglia Castle è stata uccisa. Madani li raggiunge e Billy le spara alla testa.",
+    "Frank ha la meglio. Potrebbe ucciderlo, invece gli spacca il viso contro gli specchi: deve vivere ricordandosi quello che ha fatto. Madani e Billy sopravvivono entrambi.",
+    "La CIA e la Homeland Security ripuliscono il passato di Frank e lo lasciano andare. Nell’ultima scena è seduto nel gruppo di Curtis e ammette di avere paura, ora che non ha più una guerra."
+  ],
+  "chi": [
+    {
+      "nome": "Frank Castle",
+      "personaggio": "Castle",
+      "chi": "Ex marine, il Punitore.",
+      "fine": "Libero, con un’identità pulita."
+    },
+    {
+      "nome": "Billy Russo",
+      "personaggio": "Russo",
+      "chi": "Il migliore amico di Frank. Lo tradisce per Rawlins.",
+      "fine": "Vivo, sfigurato, in ospedale."
+    },
+    {
+      "nome": "David Lieberman, Micro",
+      "personaggio": "Lieberman",
+      "chi": "L’hacker che ha diffuso il video.",
+      "fine": "Torna a casa da Sarah e dai figli."
+    },
+    {
+      "nome": "Dinah Madani",
+      "personaggio": "Madani",
+      "chi": "Agente della Homeland Security, indaga su Kandahar.",
+      "fine": "Colpita alla testa, sopravvive."
+    },
+    {
+      "nome": "William Rawlins",
+      "personaggio": "Rawlins",
+      "chi": "«Agente Orange», il capo di Cerberus alla CIA.",
+      "fine": "Ucciso da Frank."
+    },
+    {
+      "nome": "Curtis Hoyle",
+      "personaggio": "Curtis",
+      "chi": "Guida il gruppo dei veterani, conosce il segreto di Frank.",
+      "fine": "Vivo, accanto a Frank."
+    },
+    {
+      "nome": "Lewis Wilson",
+      "personaggio": "Lewis",
+      "chi": "Il veterano che mette le bombe.",
+      "fine": "Si fa esplodere."
+    },
+    {
+      "nome": "Sam Stein",
+      "personaggio": "Stein",
+      "chi": "Il collega di Madani.",
+      "fine": "Ucciso da Billy."
+    }
+  ],
+  "ricorda": [
+    {
+      "titolo": "Billy è vivo",
+      "testo": "Ha il volto distrutto ed è ricoverato. Il conto con Frank non è chiuso."
+    },
+    {
+      "titolo": "Madani sa tutto",
+      "testo": "Billy l’ha ingannata, ha ucciso Stein e ha quasi ucciso lei."
+    },
+    {
+      "titolo": "Frank è libero",
+      "testo": "Per la prima volta non lo cerca nessuno. Deve capire chi è senza una guerra."
+    },
+    {
+      "titolo": "La famiglia Lieberman è di nuovo unita",
+      "testo": "David può smettere di nascondersi."
+    }
+  ],
+  "fonte": {
+    "nome": "Wikipedia, The Punisher season 1",
+    "url": "https://en.wikipedia.org/wiki/The_Punisher_season_1"
+  }
+}

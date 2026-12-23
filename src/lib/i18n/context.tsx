@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import catalogDe from "./catalog.de";
 import catalogEn from "./catalog.en";
 import catalogEs from "./catalog.es";
@@ -61,6 +61,10 @@ export function I18nProvider({
     }),
     [locale],
   );
+  // Lettori di schermo, sillabazione e promemoria leggono la lingua da <html>.
+  useEffect(() => {
+    document.documentElement.lang = value.locale;
+  }, [value.locale]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

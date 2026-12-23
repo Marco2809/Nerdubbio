@@ -67,7 +67,7 @@ export function buildNerdacoloUserContext(
   // Le serie che stai già guardando NON sono "watchlist": proporle come cosa
   // guardare stasera è inutile (lo sai già). Le escludiamo dal pool.
   const watchingIds = Object.entries(state.media)
-    .filter(([, m]) => m.status === "watching")
+    .filter(([, m]) => m.status === "watching" || m.status === "paused")
     .map(([k]) => k);
   const watchlistIds = Object.entries(state.media)
     .filter(([, m]) => m.status !== "watching" && (m.favorite || m.status === "plan_to_watch"))
@@ -158,7 +158,7 @@ function applyFeedbackBias(c: NerdacoloCandidate, bias: NerdacoloFeedbackBias): 
   let delta = 0;
   if (bias.lighter) {
     delta += traitToNumber("comedyLevel", c.traits.comedyLevel) * bias.lighter * 2;
-    delta -= traitToNumber("emotionalImpact", c.traits.emotionalImpact) === -1 ? bias.lighter * 3 : 0;
+    if (c.traits.emotionalImpact === "heavy") delta -= bias.lighter * 3;
     if (c.traits.horrorLevel === "high") delta -= bias.lighter * 3;
   }
   if (bias.heavier) {
@@ -188,7 +188,9 @@ function filterPoolByMode(
   const seen = new Set([...profile.seenIds, ...profile.dismissedIds, ...(profile.watchingIds ?? [])]);
   let pool = items.filter(c => {
     const key = `${c.type}-${c.tmdb_id}`;
-    return !seen.has(c.id) && !seen.has(key);
+    if (seen.has(c.id) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
   if (mode === "movie") pool = pool.filter(c => c.type === "movie");
   if (mode === "tv") pool = pool.filter(c => c.type === "tv");
@@ -240,6 +242,7 @@ function passesHardFilters(
   if (filters.minPace && !levelAtLeast(c.traits.pace, filters.minPace)) return false;
   if (filters.minMainstream === "balanced" && c.traits.mainstreamLevel === "hidden_gem") return false;
   if (filters.maxSubtitleEffort && !levelAtMost(c.traits.subtitleEffort, filters.maxSubtitleEffort)) return false;
+  if (filters.requireMoods?.length && !filters.requireMoods.some(m => c.traits.mood.includes(m))) return false;
   if (filters.requireGenres?.length) {
     const all = [...c.genres, ...(c.genreKeys ?? [])];
     const hit = filters.requireGenres.some(g =>
@@ -331,20 +334,14 @@ function applyEffectsToCandidate(
   return { score, reasons, penalties, eliminated };
 }
 
-/** Quota di pool che sopravvive a ogni risposta (taglio relativo). */
-const SURVIVOR_RATIO = 0.72;
-const PRUNE_FLOOR = MIN_CANDIDATES + 3;
-
 function applyAnswerToCandidates(
   candidates: NerdacoloCandidate[],
   answer: NerdacoloAnswer,
   mode: NerdacoloMode,
   prevEliminated: number,
-  opts: { prune?: boolean } = {},
 ): { candidates: NerdacoloCandidate[]; eliminatedCount: number } {
-  const prune = opts.prune ?? true;
   let eliminatedCount = prevEliminated;
-  let updated = candidates
+  const updated = candidates
     .map(c => {
       const r = applyEffectsToCandidate(c, answer.effects, mode);
       if (r.eliminated) eliminatedCount++;
@@ -357,23 +354,6 @@ function applyAnswerToCandidates(
     })
     .filter(c => c.score >= ELIMINATION_THRESHOLD)
     .sort((a, b) => b.score - a.score);
-
-  // Una richiesta troppo stretta per questo pool non deve svuotarlo.
-  if (prune && updated.length < 3) {
-    return { candidates, eliminatedCount: prevEliminated };
-  }
-
-  // Taglio relativo: anche con risposte "morbide" ogni domanda elimina la coda
-  // della classifica (~28%), così il restringimento si percepisce sempre.
-  // Disattivato nelle simulazioni di calculateQuestionValue, che devono
-  // misurare quanto elimina la risposta in sé, non il taglio forzato.
-  if (prune) {
-    const keepCount = Math.max(PRUNE_FLOOR, Math.ceil(updated.length * SURVIVOR_RATIO));
-    if (updated.length > keepCount) {
-      eliminatedCount += updated.length - keepCount;
-      updated = updated.slice(0, keepCount);
-    }
-  }
 
   return { candidates: updated, eliminatedCount };
 }
@@ -418,7 +398,7 @@ export function calculateQuestionValue(
   const survivorFractions: number[] = [];
   const leaders = new Set<string>();
   for (const opt of question.options) {
-    const sim = applyAnswerToCandidates(sample, opt, session.mode, 0, { prune: false });
+    const sim = applyAnswerToCandidates(sample, opt, session.mode, 0);
     survivorFractions.push(sim.candidates.length / Math.max(sample.length, 1));
     leaders.add(sim.candidates[0]?.mediaKey ?? "none");
   }
@@ -493,7 +473,7 @@ export function chooseNextQuestion(
   sessionState: NerdacoloSessionState,
 ): NerdacoloQuestion | null {
   if (sessionState.questionCount >= MAX_QUESTIONS) return null;
-  if (sessionState.candidates.length <= MIN_CANDIDATES) return null;
+  if (!sessionState.candidates.length) return null;
 
   const pool = questionsAvailable(sessionState);
 
@@ -501,6 +481,7 @@ export function chooseNextQuestion(
 
   const scripted = scriptedQuestion(sessionState, pool);
   if (scripted) return scripted;
+  if (sessionState.candidates.length <= MIN_CANDIDATES) return null;
 
   let best: NerdacoloQuestion | null = null;
   let bestVal = -Infinity;
@@ -528,11 +509,21 @@ function computeConfidence(candidates: NerdacoloCandidate[]): number {
 
 function questionsAvailable(session: NerdacoloSessionState): NerdacoloQuestion[] {
   return questionsForMode(session.mode, session.language).filter(q => {
+    // Il voto TMDB non dice se il servizio offre il doppiaggio.
+    if (q.category === "language") return false;
+    if (session.mode === "surprise" && q.appliesTo !== "both") return false;
     if (session.askedQuestionIds.includes(q.id)) return false;
     if (q.appliesTo === "movie" && session.mode === "tv") return false;
     if (q.appliesTo === "tv" && session.mode === "movie") return false;
     return true;
-  });
+  }).map(q => {
+    if (q.category === "time" || q.id === "mood-night") return q;
+    const options = q.options.filter(opt => {
+      if (opt.id === "no-laugh" && session.acceptedTraits.mood === "laugh") return false;
+      return !opt.effects.hardFilters || session.candidates.some(c => passesHardFilters(c, opt.effects.hardFilters));
+    });
+    return { ...q, options };
+  }).filter(q => q.options.length >= 2);
 }
 
 function shouldStopSession(session: NerdacoloSessionState): boolean {
@@ -541,19 +532,17 @@ function shouldStopSession(session: NerdacoloSessionState): boolean {
   const sorted = [...session.candidates].sort((a, b) => b.score - a.score);
   const gap = sorted.length >= 2 ? sorted[0]!.score - sorted[1]!.score : sorted[0]?.score ?? 0;
   if (session.questionCount >= MAX_QUESTIONS) return true;
+  if (session.questionCount === 1 && session.mode !== "surprise") return false;
   if (session.candidates.length <= MIN_CANDIDATES) return true;
-  if (questionsAvailable(session).length === 0) return true;
   // Confidence/gap chiudono solo dopo un minimo di domande: il distacco
   // iniziale arriva dallo scoring del pool, non dalle risposte dell'utente.
   if (session.questionCount < MIN_QUESTIONS) return false;
   return conf >= CONFIDENCE_STOP || gap >= SCORE_GAP_STOP;
 }
 
-export function startNerdacoloSession(params: NerdacoloStartParams): NerdacoloStartResult {
+export function initialNerdacoloState(params: NerdacoloStartParams): NerdacoloSessionState {
   const lang = normalizeLocale(params.language ?? params.userProfile.language ?? "it");
-  const catalog = params.catalogPool.length > 0 ? params.catalogPool : CATALOG;
-
-  const filtered = filterPoolByMode(catalog, params.mode, params.userProfile);
+  const filtered = filterPoolByMode(params.catalogPool, params.mode, params.userProfile);
   let candidates = buildInitialCandidates(filtered, params.userProfile);
 
   // Il feedback delle sessioni passate ("troppo pesante", "meno mainstream"…)
@@ -565,23 +554,11 @@ export function startNerdacoloSession(params: NerdacoloStartParams): NerdacoloSt
       .sort((a, b) => b.score - a.score);
   }
 
-  if (candidates.length < 20) {
-    const fallback = filterPoolByMode(CATALOG, params.mode, params.userProfile);
-    const fb = buildInitialCandidates(fallback, params.userProfile);
-    const keys = new Set(candidates.map(c => c.mediaKey));
-    for (const c of fb) {
-      if (!keys.has(c.mediaKey)) {
-        candidates.push(c);
-        keys.add(c.mediaKey);
-      }
-    }
-    candidates.sort((a, b) => b.score - a.score);
-  }
-
   const sessionState: NerdacoloSessionState = {
     sessionId: randomId(),
     mode: params.mode,
-    candidates: candidates.slice(0, 150),
+    candidates,
+    recentPicks: recentPicks(params.userProfile.userId),
     ratedTitles: (params.userProfile.highlyRatedTitles ?? []).slice(0, 3),
     initialPoolSize: candidates.length,
     eliminatedCount: 0,
@@ -595,6 +572,12 @@ export function startNerdacoloSession(params: NerdacoloStartParams): NerdacoloSt
     country: params.country ?? params.userProfile.country ?? "IT",
   };
 
+  return sessionState;
+}
+
+export function startNerdacoloSession(params: NerdacoloStartParams): NerdacoloStartResult {
+  const sessionState = initialNerdacoloState(params);
+  const lang = sessionState.language;
   const firstQuestion = chooseNextQuestion(sessionState);
   if (!firstQuestion) {
     throw new Error("Nerdacolo: nessuna domanda disponibile");
@@ -626,18 +609,7 @@ export function answerQuestion(
     sessionState.mode,
     sessionState.eliminatedCount,
   );
-  let survivors = applied.candidates;
-  // Se la risposta elimina tutti sotto soglia, tieni i migliori 5 già scored
-  // (non ripristinare il pool pre-risposta, che annullava l'effetto e bloccava il quiz).
-  if (!survivors.length) {
-    survivors = [...sessionState.candidates]
-      .map(c => {
-        const r = applyEffectsToCandidate(c, answer.effects, sessionState.mode);
-        return { ...c, score: r.score, reasons: r.reasons, penalties: r.penalties };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MIN_CANDIDATES);
-  }
+  const survivors = applied.candidates;
 
   const kept = survivors.length;
   const eliminatedCount = Math.min(applied.eliminatedCount, Math.max(0, sessionState.initialPoolSize - kept));
@@ -660,6 +632,9 @@ export function answerQuestion(
     confidence: computeConfidence(survivors),
   };
 
+  if (!survivors.length) {
+    return { updatedSessionState: updated, nextQuestion: null, finalRecommendation: null, oracleLine: "", shouldStop: true };
+  }
   if (shouldStopSession(updated)) {
     return {
       updatedSessionState: updated,
@@ -681,11 +656,7 @@ export function answerQuestion(
     };
   }
 
-  const remaining = updated.candidates.length;
-  const oracleLine = pickOracleLine(
-    updated.language,
-    `${ncTexts(updated.language).remaining(remaining)} ${answer.funnyReaction}`,
-  );
+  const oracleLine = answer.funnyReaction;
 
   return {
     updatedSessionState: { ...updated, lastOracleLine: oracleLine },
@@ -709,7 +680,7 @@ function keyDifference(main: NerdacoloCandidate, alt: NerdacoloCandidate, lang: 
   return k.generic;
 }
 
-/** Per le scelte audaci: 3 alternative massimamente diverse tra loro (greedy sui generi). */
+/** Fino a tre alternative, privilegiando generi diversi a parità di pertinenza. */
 function diverseAlternatives(sorted: NerdacoloCandidate[], main: NerdacoloCandidate): NerdacoloCandidate[] {
   const pool = sorted.slice(1, 15);
   const picked: NerdacoloCandidate[] = [];
@@ -754,12 +725,19 @@ function recoveredTraits(session: NerdacoloSessionState, main: NerdacoloCandidat
 export function generateFinalRecommendation(
   sessionState: NerdacoloSessionState,
 ): NerdacoloFinalResult {
-  const sorted = [...sessionState.candidates].sort((a, b) => b.score - a.score);
+  const recent = sessionState.recentPicks ?? [];
+  // Prima gli inediti, poi i verdetti più lontani se il catalogo è esaurito.
+  const rank = (key: string) => {
+    const i = recent.indexOf(key);
+    return i < 0 ? 0 : recent.length - i;
+  };
+  const sorted = [...sessionState.candidates].sort((a, b) =>
+    rank(a.mediaKey) - rank(b.mediaKey) || b.score - a.score);
+  if (!sorted.length) throw new Error("Nessun titolo compatibile");
   const main = sorted[0]!;
-  const confidence = computeConfidence(sorted);
+  const confidence = computeConfidence(sorted.filter(c => rank(c.mediaKey) === rank(main.mediaKey)));
   const isBoldPick = confidence < 55;
-  // Scelta audace → alternative volutamente diverse tra loro, non 3 cloni del main.
-  const rawAlternatives = isBoldPick ? diverseAlternatives(sorted, main) : sorted.slice(1, 4);
+  const rawAlternatives = diverseAlternatives(sorted, main);
 
   // % di match per la UI: derivata da confidence (main) e dal rapporto tra gli
   // score grezzi (alternative) — mai un piatto "100% ovunque".
@@ -837,6 +815,28 @@ export function startMockNerdacoloSession(mode: NerdacoloMode = "surprise"): Ner
 
 export const NERDACOLO_SESSION_KEY = "nerdubbio:nerdacolo-session:v2";
 export const NERDACOLO_RESULT_KEY = "nerdubbio:nerdacolo-result:v2";
+
+const RECENT_KEY = "nerdubbio:nerdacolo-recent:";
+
+function recentPicks(userId?: string): string[] {
+  if (!userId || typeof localStorage === "undefined") return [];
+  try {
+    const keys = JSON.parse(localStorage.getItem(RECENT_KEY + userId) ?? "[]");
+    return Array.isArray(keys) ? keys.filter(k => typeof k === "string").slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberPick(userId: string | undefined, key: string) {
+  if (!userId || typeof localStorage === "undefined") return;
+  try {
+    const keys = [key, ...recentPicks(userId).filter(k => k !== key)].slice(0, 5);
+    localStorage.setItem(RECENT_KEY + userId, JSON.stringify(keys));
+  } catch {
+    // La cronologia locale è facoltativa.
+  }
+}
 
 export function saveNerdacoloSession(state: NerdacoloSessionState) {
   if (typeof sessionStorage === "undefined") return;

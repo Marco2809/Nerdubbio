@@ -1,95 +1,203 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, EyeOff } from "lucide-react";
-import { OverlayBackButton } from "@/components/nerdubbio/OverlayBackButton";
+import { Check, ChevronRight, Loader2 } from "lucide-react";
+import { Cover } from "@/components/nerdubbio/Cover";
 import { EpisodeCommentsSection } from "@/components/nerdubbio/EpisodeCommentsSection";
-import { tmdbSeason } from "@/lib/tmdb/tmdb.functions";
-import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
+import { isAired } from "@/components/nerdubbio/media/Episodes";
+import { useEpisodeActions } from "@/components/nerdubbio/media/use-episode-actions";
+import { localeToBcp47, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useSmartBack } from "@/lib/media-nav";
-import { useUserStore } from "@/lib/user-store";
-import { useI18n, pageTitle } from "@/lib/i18n";
+import { tmdbDetail, tmdbSeason } from "@/lib/tmdb/tmdb.functions";
+import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
+import { getEpisodeWatchCount } from "@/lib/user-store";
 
 export const Route = createFileRoute("/_authenticated/episode/$id/$season/$episode")({
   head: () => ({ meta: [{ title: pageTitle("media") }] }),
-  component: EpisodePage,
+  component: EpisodeRoute,
 });
 
-function EpisodePage() {
-  const { t } = useI18n();
+const HOUR = 1000 * 60 * 60;
+
+// Da un episodio al successivo la pagina riparte da zero: niente trama già scoperta.
+function EpisodeRoute() {
   const { id, season, episode } = Route.useParams();
-  const tmdbId = Number(id);
-  const seasonN = Number(season);
-  const episodeN = Number(episode);
+  return <EpisodePage key={`${id}-${season}-${episode}`} />;
+}
+
+function EpisodePage() {
+  const { t, locale: language } = useI18n();
+  const params = Route.useParams();
+  const tmdbId = Number(params.id);
+  const season = Number(params.season);
+  const number = Number(params.episode);
+  const valid = [tmdbId, season, number].every((n) => Number.isInteger(n) && n > 0);
   const locale = useTmdbLocale();
-  const goBack = useSmartBack("/app");
-  const { state } = useUserStore();
-  const [spoilerRevealed, setSpoilerRevealed] = useState(false);
+  const goBack = useSmartBack(`/media/tv/${params.id}`);
+  const [revealed, setRevealed] = useState(false);
 
-  // Spoiler protection: trama in chiaro solo se l'episodio è già stato visto.
-  const entry = state.media[`tv-${tmdbId}`];
-  const isWatched = !!entry?.watchedEpisodes?.includes(`S${seasonN}E${episodeN}`);
-  const showOverview = isWatched || spoilerRevealed;
-
-  const q = useQuery({
-    queryKey: ["tmdb", "season", tmdbId, seasonN, locale],
-    queryFn: () => tmdbSeason({ data: { tmdbId, seasonNumber: seasonN, locale } }),
-    enabled: Number.isFinite(tmdbId) && tmdbId > 0 && Number.isFinite(seasonN),
-    staleTime: 1000 * 60 * 60,
+  // Stesse letture della scheda della serie: arrivando da lì sono già pronte.
+  const show = useQuery({
+    queryKey: ["tmdb", "detail", "tv", tmdbId, locale],
+    queryFn: () => tmdbDetail({ data: { type: "tv", tmdbId, locale } }),
+    enabled: valid,
+    staleTime: HOUR,
   });
-  const ep = q.data?.episodes.find((e) => e.episodeNumber === episodeN);
+  const q = useQuery({
+    queryKey: ["tmdb", "season", tmdbId, season, locale],
+    queryFn: () => tmdbSeason({ data: { tmdbId, seasonNumber: season, locale } }),
+    enabled: valid,
+    staleTime: HOUR,
+  });
+  const item = show.data?.item;
+  const { entry, saving, watch, unwatch } = useEpisodeActions(
+    `tv-${tmdbId}`,
+    {
+      title: item?.title,
+      type: "tv",
+      year: item?.year,
+      posterUrl: item?.posterUrl ?? null,
+      backdropUrl: item?.backdropUrl ?? null,
+    },
+    item?.seasons ?? 1,
+  );
 
-  if (q.isLoading) {
-    return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-accent" />
-      </div>
-    );
-  }
-
-  const epLabel = `${t("recap.season", { n: seasonN })} · ${t("episode.label")} ${episodeN}`;
-  const epName = ep?.name || `${t("episode.label")} ${episodeN}`;
+  const episodes = q.data?.episodes ?? [];
+  const ep = episodes.find((e) => e.episodeNumber === number);
+  const after = episodes.find((e) => e.episodeNumber > number);
+  const next = after
+    ? { season, episode: after.episodeNumber, name: after.name }
+    : ep && item?.seasons && season < item.seasons
+      ? { season: season + 1, episode: 1, name: "" }
+      : null;
+  useDocumentTitle(ep?.name || undefined);
+  const times = getEpisodeWatchCount(entry, season, number);
+  const busy = saving.has(`S${season}E${number}`) || !item;
+  const date = ep?.airDate
+    ? new Date(ep.airDate).toLocaleDateString(localeToBcp47(language), {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : null;
 
   return (
-    <div className="pb-16">
-      <div className="relative h-56 w-full overflow-hidden bg-surface-2">
-        {ep?.stillUrl ? (
-          <img src={ep.stillUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-        <OverlayBackButton onClick={goBack} label={t("common.back")} />
-        <div className="absolute inset-x-0 bottom-0 p-4">
-          <p className="text-xs uppercase tracking-widest text-white/80 [text-shadow:0_1px_8px_rgb(0_0_0_/_0.7)]">{epLabel}</p>
-          <h1 className="mt-1 text-2xl font-extrabold text-white [text-shadow:0_2px_12px_rgb(0_0_0_/_0.7)]">{epName}</h1>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-md px-4">
-        {ep?.overview ? (
-          showOverview ? (
-            <p className="mt-4 text-sm leading-relaxed text-foreground/90">{ep.overview}</p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSpoilerRevealed(true)}
-              className="relative mt-4 block w-full text-left"
-            >
-              <p className="select-none text-sm leading-relaxed text-foreground/90 blur-sm" aria-hidden>
-                {ep.overview}
-              </p>
-              <span className="absolute inset-0 grid place-items-center">
-                <span className="flex items-center gap-1.5 rounded-full border border-border bg-surface-0/90 px-3 py-1.5 text-xs font-semibold">
-                  <EyeOff className="h-3.5 w-3.5" /> {t("episode.showSpoiler")}
-                </span>
-              </span>
-            </button>
-          )
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">{t("episode.noOverview")}</p>
+    <main className="mx-auto min-h-dvh max-w-md pb-16">
+      <Cover src={ep?.stillUrl ?? item?.backdropUrl} onBack={goBack} />
+      <div className="px-safe">
+        <h1 className="relative -mt-9 text-[2.9rem] leading-[0.95] break-words">
+          {ep?.name || t("nextEpisodes.episode", { s: season, e: number })}
+        </h1>
+        <p className="facts mt-2">
+          <span>{t("nextEpisodes.episode", { s: season, e: number })}</span>
+          {ep && date && <span>{isAired(ep) ? date : t("media.airsOn", { date })}</span>}
+          {ep?.runtime ? <span>{t("media.runtime", { n: ep.runtime })}</span> : null}
+        </p>
+        {item && (
+          <Link
+            to="/media/$type/$id"
+            params={{ type: "tv", id: params.id }}
+            className="inline-flex min-h-11 items-center font-semibold text-accent"
+          >
+            {item.title}
+          </Link>
         )}
 
-        <EpisodeCommentsSection type="tv" tmdbId={tmdbId} season={seasonN} episode={episodeN} />
+        {(q.isError || (q.data && !ep)) && (
+          <div className="panel" role="alert">
+            <p className="font-semibold">{t("media.loadEpisodesError")}</p>
+            <button
+              type="button"
+              onClick={() => void q.refetch()}
+              className="min-h-11 font-semibold text-accent"
+            >
+              {t("media.retry")}
+            </button>
+          </div>
+        )}
+        {q.isLoading && (
+          <p className="mt-4 flex items-center gap-2 text-muted-foreground" role="status">
+            <Loader2 className="size-5 animate-spin" aria-hidden /> {t("common.loading")}
+          </p>
+        )}
+
+        {ep && (
+          <>
+            {times > 0 ? (
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  className="btn-line"
+                  disabled={busy}
+                  onClick={() => void watch(season, number, episodes.length)}
+                >
+                  {t("episode.rewatch")}
+                </button>
+                <button
+                  type="button"
+                  className="btn-line"
+                  disabled={busy}
+                  onClick={() => void unwatch(season, number, episodes.length)}
+                >
+                  {t(times > 1 ? "episode.removeView" : "episode.unwatch")}
+                </button>
+              </div>
+            ) : (
+              isAired(ep) && (
+                <button
+                  type="button"
+                  className="btn-main mt-3"
+                  disabled={busy}
+                  onClick={() => void watch(season, number, episodes.length)}
+                >
+                  <Check aria-hidden /> {t("episode.watched")}
+                </button>
+              )
+            )}
+            {times > 0 && (
+              <p className="mt-2 text-muted-foreground">
+                {t(times > 1 ? "media.viewCount" : "media.viewOnce", { n: times })}
+              </p>
+            )}
+
+            {next && (
+              <Link
+                to="/episode/$id/$season/$episode"
+                params={{
+                  id: params.id,
+                  season: String(next.season),
+                  episode: String(next.episode),
+                }}
+                replace
+                className="mt-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm text-muted-foreground">{t("episode.next")}</span>
+                  <span className="line-clamp-2 font-semibold">
+                    {next.name || t("nextEpisodes.episode", { s: next.season, e: next.episode })}
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-accent" aria-hidden />
+              </Link>
+            )}
+
+            {!ep.overview ? (
+              <p className="mt-6 text-muted-foreground">{t("episode.noOverview")}</p>
+            ) : times > 0 || revealed ? (
+              <p className="mt-6 leading-relaxed">{ep.overview}</p>
+            ) : (
+              <div className="mt-6">
+                <p className="text-muted-foreground">{t("episode.hiddenPlot")}</p>
+                <button type="button" onClick={() => setRevealed(true)} className="pill mt-2">
+                  {t("episode.showSpoiler")}
+                </button>
+              </div>
+            )}
+
+            <EpisodeCommentsSection type="tv" tmdbId={tmdbId} season={season} episode={number} />
+          </>
+        )}
       </div>
-    </div>
+    </main>
   );
 }

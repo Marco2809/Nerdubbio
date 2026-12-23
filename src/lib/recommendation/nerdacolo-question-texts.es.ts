@@ -3,7 +3,6 @@ import type { QuestionTextCatalog } from "./nerdacolo-question-texts";
 export const NERDACOLO_QUESTION_TEXTS_ES: QuestionTextCatalog = {
   "mood-night": {
     text: "¿Qué tipo de noche es?",
-    subtitle: "Nerdacolo olfatea el ambiente del sofá.",
     options: {
             scare: { label: "Quiero escalofríos y miedo de verdad", funnyReaction: "Luces apagadas. La esfera no responde de los ruidos del pasillo." },
 cozy: { label: "Sofá, manta y cero traumas", funnyReaction: "Tu sofá acaba de suspirar aliviado." },

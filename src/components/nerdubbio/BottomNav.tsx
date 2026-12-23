@@ -1,65 +1,41 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { NERDACOLO } from "@/lib/brand";
-import { useFriendRequestCount } from "@/hooks/use-friend-requests-count";
+import { CalendarDays, GalleryHorizontalEnd, Search } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { Home, Search, Sparkles, CalendarDays, User } from "lucide-react";
+import { BrandIcon } from "./BrandIcon";
 
-function NavBadge({ count }: { count: number }) {
-  const { t } = useI18n();
-  if (count <= 0) return null;
-  return (
-    <span
-      className="absolute -right-2 -top-1.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full border border-background bg-destructive px-1 text-[9px] font-bold leading-none text-white shadow-sm"
-      aria-label={t("nav.friendRequests", { count })}
-    >
-      {count > 9 ? "9+" : count}
-    </span>
-  );
-}
+const ITEMS = [
+  { to: "/app", key: "nav.tonight", icon: BrandIcon },
+  { to: "/watchlist", key: "nav.library", icon: GalleryHorizontalEnd },
+  { to: "/prossimi", key: "nav.upcoming", icon: CalendarDays },
+  { to: "/search", key: "nav.search", icon: Search },
+] as const;
 
 export function BottomNav() {
   const { pathname } = useLocation();
-  const friendRequests = useFriendRequestCount();
   const { t } = useI18n();
 
-  const items = [
-    { to: "/app", label: t("nav.home"), icon: Home },
-    { to: "/search", label: t("nav.search"), icon: Search },
-    { to: "/dubbio", label: NERDACOLO.short, icon: Sparkles, primary: true },
-    { to: "/prossimi", label: t("nav.upcoming"), icon: CalendarDays },
-    { to: "/profile", label: t("nav.profile"), icon: User, badge: true },
-  ] as const;
-
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-50 pb-safe">
-      <div className="mx-auto max-w-md px-safe pb-3">
-        <div className="glass rounded-3xl shadow-glow flex items-end justify-between px-2 py-2">
-          {items.map(it => {
-            const Icon = it.icon;
-            const active = pathname === it.to || (it.to !== "/app" && pathname.startsWith(it.to));
-            const badgeCount = "badge" in it && it.badge ? friendRequests : 0;
-            if ("primary" in it && it.primary) {
-              return (
-                <Link key={it.to} to={it.to as never} className="-mt-8 flex flex-col items-center gap-1">
-                  <span className="grid h-16 w-16 place-items-center rounded-full bg-hero shadow-glow-pink text-primary-foreground">
-                    <Icon className="h-7 w-7" />
-                  </span>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground/80">{it.label}</span>
-                </Link>
-              );
-            }
-            return (
-              <Link key={it.to} to={it.to as never}
-                className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-2 py-2 transition-colors ${active ? "text-accent" : "text-muted-foreground hover:text-foreground"}`}>
-                <span className="relative">
-                  <Icon className="h-5 w-5" />
-                  <NavBadge count={badgeCount} />
-                </span>
-                <span className="text-[11px] font-medium">{it.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+    <nav
+      aria-label={t("nav.main")}
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[var(--bar)]"
+    >
+      <div className="pb-safe mx-auto grid max-w-md grid-cols-4 px-2 pt-2">
+        {ITEMS.map(({ to, key, icon: Icon }) => {
+          const active = pathname === to;
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-current={active ? "page" : undefined}
+              className={`grid min-h-[52px] content-center justify-items-center gap-1 text-center text-sm font-semibold leading-tight ${
+                active ? "text-primary" : "text-muted-foreground"
+              }`}
+            >
+              <Icon className="size-6 text-current" />
+              {t(key)}
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );

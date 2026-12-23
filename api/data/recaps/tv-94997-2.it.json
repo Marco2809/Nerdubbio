@@ -1,0 +1,64 @@
+{
+  "breve": "Dopo la morte di Luke la guerra tra Rhaenyra e Aegon II diventa inevitabile. Un bambino viene ucciso per vendetta, Rhaenys muore in battaglia e Aegon resta ustionato: al suo posto governa il fratello Aemond. Rhaenyra ribalta le forze affidando tre draghi a persone senza titolo. Alla fine Alicent le offre la capitale, ma il prezzo è la vita di suo figlio Aegon.",
+  "capitoli": [
+    {
+      "titolo": "Un figlio per un figlio",
+      "episodi": "Episodi 1–2",
+      "testo": [
+        "**Rhaenyra** ha la conferma che suo figlio Luke è morto e vuole la testa di **Aemond**. **Daemon** si infila ad Approdo del Re e paga due sicari, Sangue e Formaggio. Non trovano Aemond, così uccidono il piccolo **Jaehaerys**, il figlio di re **Aegon II**, davanti alla madre Helaena.",
+        "Otto Hightower trasforma il funerale in propaganda: il corteo proclama Rhaenyra «la Crudele». Lei capisce che Daemon ha superato il limite e gli dice che non si fida più. Lui vola ad Harrenhal per conto suo.",
+        "**Criston Cole** manda Arryk a uccidere Rhaenyra fingendosi il gemello Erryk. I due fratelli si affrontano: Erryk uccide Arryk e poi si toglie la vita. Aegon fa impiccare tutti gli acchiappatopi della città, litiga con Otto, lo caccia e nomina Criston Primo Cavaliere."
+      ]
+    },
+    {
+      "titolo": "L’equivoco che ha fatto la guerra",
+      "episodi": "Episodio 3",
+      "testo": [
+        "Rhaenyra entra di nascosto ad Approdo del Re e parla con **Alicent**. Scopre che tutto nasce da un malinteso: morendo, Viserys parlava del sogno di Aegon il Conquistatore, non del figlio di Alicent. Alicent però non può più fermare la guerra.",
+        "Intanto Daemon si prende Harrenhal senza combattere. Il castello lo tormenta con visioni della giovane Rhaenyra e **Alys Rivers** gli predice che morirà lì."
+      ]
+    },
+    {
+      "titolo": "Rook’s Rest",
+      "episodi": "Episodi 4–5",
+      "testo": [
+        "**Rhaenys** attacca le truppe di Criston in sella a Meleys. È una trappola: Aemond aspetta nascosto con Vhagar. Aegon, ubriaco e umiliato dalla madre, arriva a sorpresa sul suo drago Sunfyre. Aemond aspetta a intervenire, poi fa bruciare a Vhagar entrambi i draghi.",
+        "Aegon precipita. Rhaenys continua a combattere, ma Vhagar uccide Meleys e lei cade nel vuoto. Aegon sopravvive, in coma e coperto di ustioni. Il Concilio scarta Alicent e affida la reggenza ad **Aemond**, che chiude le porte della città."
+      ]
+    },
+    {
+      "titolo": "Draghi in cerca di cavaliere",
+      "episodi": "Episodi 6–7",
+      "testo": [
+        "A Rhaenyra mancano cavalieri per i draghi più grandi. Seasmoke ne sceglie uno da solo: **Addam di Hull**, figlio illegittimo di **Corlys Velaryon**. Allora **Mysaria** suggerisce di cercare tra i bastardi con sangue Targaryen.",
+        "La prova è un massacro: Vermithor ne uccide molti prima di accettare il fabbro **Hugh**. **Ulf**, uno spaccone da taverna, conquista Silverwing. Jace è furioso: se anche un bastardo può cavalcare un drago, la sua stessa posizione di erede vacilla.",
+        "Aemond insegue Ulf fin quasi a Roccia del Drago, vede tre draghi schierati contro di lui e scappa."
+      ]
+    }
+  ],
+  "finale": [
+    "Aemond sfoga la rabbia distruggendo Sharp Point e pretende che Helaena combatta con il suo drago. Lei rifiuta e gli predice che morirà in guerra e che Aegon tornerà sul trono. **Larys** convince Aegon a fuggire a Braavos.",
+    "Ad Harrenhal Daemon tocca un albero sacro e vede il futuro, fino agli Estranei e a Daenerys. Capisce di essere una parte di una storia più grande e **giura fedeltà a Rhaenyra**.",
+    "Alicent va in segreto a Roccia del Drago: consegnerà Approdo del Re in cambio della salvezza sua e della famiglia. Rhaenyra accetta solo se **Aegon muore**. Mentre le due donne si parlano, tutti gli eserciti e le flotte si mettono in marcia."
+  ],
+  "chi": [
+    { "nome": "Rhaenyra Targaryen", "chi": "La regina dei Neri, erede scelta da Viserys.", "fine": "Ha tre nuovi draghi e l’offerta di resa di Alicent." },
+    { "nome": "Daemon Targaryen", "chi": "Suo marito. Manda i sicari e poi raccoglie un esercito ad Harrenhal.", "fine": "Dopo la visione torna fedele a Rhaenyra." },
+    { "nome": "Alicent Hightower", "chi": "La madre di Aegon e Aemond, esclusa dal potere dai suoi stessi figli.", "fine": "Tratta in segreto la resa della capitale." },
+    { "nome": "Aegon II Targaryen", "personaggio": "Aegon", "chi": "Il re dei Verdi, impulsivo e poco ascoltato.", "fine": "Ustionato, in fuga con Larys." },
+    { "nome": "Aemond Targaryen", "chi": "Suo fratello, cavaliere di Vhagar. Lo colpisce a Rook’s Rest.", "fine": "Reggente, sempre più isolato e violento." },
+    { "nome": "Rhaenys Targaryen", "chi": "Cavaliera di Meleys e moglie di Corlys.", "fine": "Morta a Rook’s Rest." },
+    { "nome": "Criston Cole", "chi": "Il nuovo Primo Cavaliere di Aegon.", "fine": "Vivo, ma ormai pentito della guerra." },
+    { "nome": "Addam di Hull", "personaggio": "Addam", "chi": "Figlio illegittimo di Corlys, scelto da Seasmoke.", "fine": "Combatte per Rhaenyra." },
+    { "nome": "Hugh", "personaggio": "Hugh", "chi": "Il fabbro che ha domato Vermithor.", "fine": "Combatte per Rhaenyra." },
+    { "nome": "Ulf", "personaggio": "Ulf", "chi": "Il cavaliere di Silverwing.", "fine": "Dalla parte di Rhaenyra, ma già ingestibile." }
+  ],
+  "ricorda": [
+    { "titolo": "Il patto tra Alicent e Rhaenyra", "testo": "La capitale in cambio della vita di Aegon. Non lo sa nessun altro dei Verdi." },
+    { "titolo": "Aegon non è dove Alicent crede", "testo": "Sta scappando con Larys: consegnarlo non sarà possibile." },
+    { "titolo": "Otto è prigioniero", "testo": "Lo si vede per un attimo in una cella. Non si sa chi lo tenga lì." },
+    { "titolo": "La flotta della Triarchia", "testo": "Si è alleata con i Verdi per rompere il blocco navale dei Velaryon." },
+    { "titolo": "Rhaena ha trovato il drago selvaggio", "testo": "Ha lasciato i fratellini in viaggio per inseguirlo." }
+  ],
+  "fonte": { "nome": "Wikipedia, House of the Dragon season 2", "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_2" }
+}

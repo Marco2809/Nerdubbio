@@ -1,21 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Check, Languages, Loader2 } from "lucide-react";
 import { useI18n, localeToBcp47 } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { itaApi, type ItaLang, type ItaState } from "@/lib/php/ita-client";
 import { arrivingText } from "@/lib/ita-format";
+import "./tonight.css";
 
-const BORDER: Record<ItaState, string> = {
-  completa: "border-l-emerald-500",
-  in_corso: "border-l-amber-400",
-  inedita: "border-l-rose-500",
-  ignoto: "border-l-border",
+const SEASON_STATE: Record<string, string> = {
+  si: "ita.inItalian",
+  in_corso: "ita.partly",
+  no: "ita.notItalian",
 };
-const MARK: Record<string, { sign: string; cls: string }> = {
-  si: { sign: "✓", cls: "text-emerald-500" },
-  in_corso: { sign: "…", cls: "text-amber-400" },
-  no: { sign: "✗", cls: "text-rose-500" },
-};
+
 
 /**
  * L'edizione italiana del titolo: è uscito in italiano, stagione per stagione,
@@ -37,20 +32,15 @@ export function ItaSection({ type, tmdbId }: { type: "movie" | "tv"; tmdbId: num
     onError: (e) => toast.error(e instanceof Error ? e.message : t("ita.loadError")),
   });
 
-  if (q.isLoading) {
-    return (
-      <section className="glass mt-4 flex items-center gap-2 rounded-2xl p-4 text-xs text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> {t("ita.loading")}
-      </section>
-    );
-  }
-  if (q.error || !q.data) return null;
+  if (q.isLoading || q.error || !q.data) return null;
   const { ita, lang, arriving } = q.data;
   if (!ita && !arriving) return null;
+  const bcp47 = localeToBcp47(locale);
   if (!ita) {
     return (
-      <section className="glass mt-4 flex items-center gap-2 rounded-2xl p-4 text-sm">
-        <CalendarDays className="h-4 w-4 shrink-0 text-accent" /> {arrivingText(arriving!, t, localeToBcp47(locale))}
+      <section className="mt-9">
+        <h2 className="text-[1.9rem]">{t("ita.arriving.title")}</h2>
+        <p className="mt-2">{arrivingText(arriving!, t, bcp47)}</p>
       </section>
     );
   }
@@ -60,77 +50,81 @@ export function ItaSection({ type, tmdbId }: { type: "movie" | "tv"; tmdbId: num
   const showSeasons = seasons.length > 1 && seasons.some((s) => s.ita !== "?");
   const fmt = (iso: string) => {
     const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y!, m! - 1, d!).toLocaleDateString(localeToBcp47(locale), { day: "numeric", month: "long", year: "numeric" });
+    return new Date(y!, m! - 1, d!).toLocaleDateString(bcp47, { day: "numeric", month: "long", year: "numeric" });
   };
 
   return (
-    <section className={`glass mt-4 rounded-2xl border-l-4 p-4 ${BORDER[state]}`}>
-      <div className="flex items-center gap-2">
-        <Languages className="h-4 w-4 text-accent" />
-        <h2 className="text-sm font-bold uppercase tracking-wider">{t(`ita.state.${state}`)}</h2>
-      </div>
+    <section className="mt-9">
+      <h2 className="text-[1.9rem]">{t(`ita.state.${state}`)}</h2>
       {arriving && (
-        <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-surface-2/70 px-3 py-2 text-sm">
-          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-          <span>
-            <strong>{t("ita.arriving.title")}</strong> {arrivingText(arriving, t, localeToBcp47(locale))}
-            {!arriving.italy && <span className="block text-[11px] text-muted-foreground">{t("ita.arriving.originalOnly")}</span>}
-          </span>
+        <p className="mt-2 font-semibold">
+          {t("ita.arriving.title")}: {arrivingText(arriving, t, bcp47)}
+          {!arriving.italy && (
+            <span className="block font-normal text-muted-foreground">
+              {t("ita.arriving.originalOnly")}
+            </span>
+          )}
         </p>
       )}
-      <p className="mt-2 text-sm">{ita.text}</p>
+      <p className="mt-2 leading-relaxed">{ita.text}</p>
       {ita.next && (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-muted-foreground">
           {ita.next.text || t("ita.next")}: {fmt(ita.next.date)}
-        </p>
-      )}
-      {lang && (
-        <p className="mt-1 text-xs">
-          <strong>{t(lang === "sub" ? "ita.langSub" : "ita.langDub")}</strong> · {t("ita.langYours")}
         </p>
       )}
 
       {showSeasons && (
-        <ul className="mt-3 space-y-1.5">
-          {seasons.map((s) => (
-            <li key={s.n} className="grid grid-cols-[1rem_1fr] gap-2 text-xs">
-              <span className={`text-center font-bold ${MARK[s.ita]?.cls ?? "text-muted-foreground"}`} aria-hidden="true">{MARK[s.ita]?.sign ?? "?"}</span>
-              <span>
-                <strong>{t("ita.season", { n: s.n })}</strong> ·{" "}
-                {s.aired < s.episodes ? t("ita.episodesAired", { aired: s.aired, total: s.episodes }) : t("ita.episodes", { total: s.episodes })}
-                {s.note && <span className="block text-[11px] text-muted-foreground">{s.note}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <details className="mt-1">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-accent">
+            {t("ita.bySeason")}
+          </summary>
+          <ul className="divide-y divide-border">
+            {seasons.map((s) => (
+              <li key={s.n} className="py-2.5">
+                <span className="flex flex-wrap justify-between gap-x-4">
+                  <b>{t("ita.season", { n: s.n })}</b>
+                  <span className={s.ita === "si" ? "text-neon" : "text-muted-foreground"}>
+                    {t(SEASON_STATE[s.ita] ?? "ita.unknown")}
+                  </span>
+                </span>
+                <span className="block text-muted-foreground">
+                  {s.aired < s.episodes
+                    ? t("ita.episodesAired", { aired: s.aired, total: s.episodes })
+                    : t("ita.episodes", { total: s.episodes })}
+                </span>
+                {s.note && <span className="block text-muted-foreground">{s.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{t("ita.yourChoice")}</span>
-        {(["dub", "sub"] as ItaLang[]).map((l) => {
-          const on = lang === l;
-          return (
-            <button
-              key={l}
-              type="button"
-              disabled={setLang.isPending}
-              aria-pressed={on}
-              onClick={() => setLang.mutate(on ? null : l)}
-              className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-60 ${
-                on ? "border-accent bg-accent/15 text-accent" : "border-border text-muted-foreground"
-              }`}
-            >
-              {on && <Check className="h-3 w-3" />}
-              {t(l === "dub" ? "ita.langDub" : "ita.langSub")}
-            </button>
-          );
-        })}
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("ita.yourChoice")}>
+        <span className="mr-1 text-muted-foreground">{t("ita.yourChoice")}</span>
+        {(["dub", "sub"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            className="pill"
+            disabled={setLang.isPending}
+            aria-pressed={lang === l}
+            onClick={() => setLang.mutate(lang === l ? null : l)}
+          >
+            {t(l === "dub" ? "ita.langDub" : "ita.langSub")}
+          </button>
+        ))}
       </div>
 
-      <p className="mt-3 text-[10px] text-muted-foreground">
+      <p className="mt-3 text-[0.9375rem] text-muted-foreground">
         {t("ita.source")}:{" "}
-        {ita.source ? <a href={ita.source} target="_blank" rel="noreferrer" className="underline">Wikipedia</a> : "TMDB"}
-        {" · "}{t("ita.updated", { date: ita.read_at.slice(8, 10) + "/" + ita.read_at.slice(5, 7) })}
+        {ita.source ? (
+          <a href={ita.source} target="_blank" rel="noreferrer" className="underline">
+            Wikipedia
+          </a>
+        ) : (
+          "TMDB"
+        )}
+        , {t("ita.updated", { date: fmt(ita.read_at.slice(0, 10)) })}
       </p>
     </section>
   );

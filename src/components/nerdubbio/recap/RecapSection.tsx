@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Play } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Loader2, Play } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
 import { tmdbSeason, tmdbCredits, type SeasonSummary, type CastMember } from "@/lib/tmdb/tmdb.functions";
-import { recapApi, type RecapScene, type RecapEpisodeInput } from "@/lib/php/recap-client";
+import { recapApi, storyQuery, type RecapScene, type RecapEpisodeInput } from "@/lib/php/recap-client";
 import { commentsApi } from "@/lib/php/comments-client";
 import { RecapReel } from "./RecapReel";
 import { moodFromGenres } from "./recapMusic";
@@ -44,6 +46,12 @@ export function RecapSection({
 
   const [selected, setSelected] = useState<number | null>(null);
   const effective = selected ?? lastSeason;
+
+  // Il racconto scritto c'è solo per alcune stagioni: se manca resta il video.
+  const story = useQuery({
+    ...storyQuery(tmdbId, effective ?? 0, locale),
+    enabled: isTv && effective != null && tmdbId > 0,
+  });
 
   const [byKey, setByKey] = useState<Record<string, RecapScene[]>>({});
   const [loading, setLoading] = useState(false);
@@ -189,73 +197,46 @@ export function RecapSection({
     : null;
 
   return (
-    <div className="mt-6">
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface-2 p-3">
-        <button
-          onClick={run}
-          disabled={loading}
-          aria-label={tileTitle}
-          className="flex items-center gap-4 text-left transition active:opacity-80 disabled:opacity-90"
-        >
-          <div
-            className="relative grid h-32 w-[72px] shrink-0 place-items-center overflow-hidden rounded-xl"
-            style={{
-              background: "#15140f",
-              backgroundImage: "radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px)",
-              backgroundSize: "4px 4px",
-            }}
+    <section className="mt-9">
+      <h2 className="mb-3 text-[1.9rem]">{t("recap.title")}</h2>
+      {isTv && realSeasons.length > 1 && (
+        <div className="pills mb-2">
+          {realSeasons.map((s) => (
+            <button
+              key={s.seasonNumber}
+              type="button"
+              className="pill"
+              aria-pressed={s.seasonNumber === effective}
+              onClick={() => setSelected(s.seasonNumber)}
+            >
+              {t("recap.season", { n: s.seasonNumber })}
+            </button>
+          ))}
+        </div>
+      )}
+      {nextSeason != null && effective === lastSeason && (
+        <p className="mb-3">{t("recap.refreshHint", { next: nextSeason })}</p>
+      )}
+      {story.data && effective != null && (
+        <>
+          <p className="mb-3 line-clamp-3 text-muted-foreground">{t("recap.storyHint")}</p>
+          <Link
+            to="/racconto/$id/$season"
+            params={{ id: String(tmdbId), season: String(effective) }}
+            className="btn-main mb-2.5"
           >
-            {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#e0a52e" }} />
-            ) : (
-              <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "#e0a52e" }}>
-                <Play className="h-4 w-4" style={{ color: "#20241b", fill: "#20241b" }} />
-              </span>
-            )}
-            {isTv && effective != null && !loading && (
-              <span
-                className="absolute bottom-1.5 left-1.5 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold"
-                style={{ color: "#e8e2d0" }}
-              >
-                S{effective}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "#c98f14" }}>
-              {t("recap.title")}
-            </p>
-            <p className="mt-1 text-sm font-semibold leading-snug text-foreground">
-              {loading ? t("recap.generating") : tileTitle}
-            </p>
-            {!loading && nextSeason != null && lastSeason != null && effective === lastSeason && (
-              <p className="mt-1 text-[11px] leading-snug" style={{ color: "#e0a52e" }}>
-                {t("recap.refreshHint", { s: lastSeason, next: nextSeason })}
-              </p>
-            )}
-          </div>
-        </button>
-
-        {isTv && realSeasons.length > 1 && (
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1">
-            {realSeasons.map((s) => {
-              const active = s.seasonNumber === effective;
-              return (
-                <button
-                  key={s.seasonNumber}
-                  onClick={() => setSelected(s.seasonNumber)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    active ? "" : "border border-border text-muted-foreground active:bg-surface-1"
-                  }`}
-                  style={active ? { background: "#e0a52e", color: "#20241b" } : undefined}
-                >
-                  {t("recap.season", { n: s.seasonNumber })}
-                </button>
-              );
-            })}
-          </div>
+            <BookOpen aria-hidden /> {t("recap.storyOpen")}
+          </Link>
+        </>
+      )}
+      <button type="button" onClick={() => void run()} disabled={loading} className="btn-line">
+        {loading ? (
+          <Loader2 className="animate-spin" aria-hidden />
+        ) : (
+          <Play className="fill-current" aria-hidden />
         )}
-      </div>
+        {loading ? t("recap.generating") : tileTitle}
+      </button>
 
       {scenes && (
         <RecapReel
@@ -269,6 +250,6 @@ export function RecapSection({
             .map((c) => ({ character: c.character, photo: c.profileUrl }))}
         />
       )}
-    </div>
+    </section>
   );
 }

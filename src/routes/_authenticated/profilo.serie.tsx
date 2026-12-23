@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/nerdubbio/AppShell";
@@ -13,7 +13,6 @@ import {
   filterByQuery,
 } from "@/lib/library-display";
 import { useUserStore } from "@/lib/user-store";
-import { ArrowLeft } from "lucide-react";
 import { useI18n, pageTitle } from "@/lib/i18n";
 
 const tabSchema = z.enum(["in_corso", "da_vedere", "viste"]).default("in_corso");
@@ -56,32 +55,28 @@ function ProfiloSeriePage() {
     }),
     [state.media],
   );
-  const tabs = (["in_corso", "da_vedere", "viste"] as const).map(id => ({
+  const tabs = (["in_corso", "da_vedere", "viste"] as const).map((id) => ({
     id,
     label: tabLabels[id]!,
     count: counts[id],
   }));
 
   return (
-    <AppShell subtitle={t("library.yourLibrary")} title={t("library.seriesTitle")}>
-      <Link to="/profile" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3 w-3" /> {t("library.backProfile")}
-      </Link>
-
+    <AppShell back="/profile" title={t("library.seriesTitle")}>
       <StatusTabs
         tabs={tabs}
         active={tab}
-        buildTo={id => ({ to: "/profilo/serie", search: { tab: id } })}
+        buildTo={(id) => ({ to: "/profilo/serie", search: { tab: id } })}
       />
 
       <LibrarySearch value={query} onChange={setQuery} />
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">{t("library.titlesCount", { count: items.length })}</p>
+        <p className="text-muted-foreground">{t("library.titlesCount", { count: items.length })}</p>
         <LibrarySortSelect value={sort} onChange={setSort} />
       </div>
 
-      <LibraryGrid items={items} emptyEmoji="📺" emptyText={query ? t("library.noMatch") : emptyLabels[tab]!} />
+      <LibraryGrid items={items} emptyText={query ? t("library.noMatch") : emptyLabels[tab]!} />
     </AppShell>
   );
 }

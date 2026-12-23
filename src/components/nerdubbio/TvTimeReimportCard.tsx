@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Upload, Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, Upload } from "lucide-react";
 import { useUserStore } from "@/lib/user-store";
 import { LIBRARY_QUERY_KEY } from "@/lib/php/library-client";
 import {
@@ -112,7 +112,7 @@ export function TvTimeReimportCard() {
           addedEps > 0 ? t("reimport.successEpisodes", { count: addedEps }) : t("reimport.successRewatches"),
         ]
           .filter(Boolean)
-          .join(" · "),
+          .join(". "),
       });
       setPreview(null);
       setPendingFile(null);
@@ -128,37 +128,33 @@ export function TvTimeReimportCard() {
 
   return (
     <>
-      <div className="glass rounded-2xl p-4">
-        <div className="flex items-start gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
-            <RefreshCw className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{t("reimport.title")}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">{t("reimport.hint")}</p>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".zip,.csv"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleFile(f);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface/60 py-2.5 text-xs font-semibold transition hover:border-accent disabled:opacity-60"
-            >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {busy ? (progress ?? t("reimport.processing")) : t("reimport.selectFile")}
-            </button>
-          </div>
-        </div>
-      </div>
+      <button type="button" disabled={busy} onClick={() => inputRef.current?.click()}>
+        <span className="min-w-0 flex-1 py-1.5">
+          {t("reimport.title")}
+          <span
+            role="status"
+            className="block text-[0.9375rem] leading-snug font-normal text-muted-foreground"
+          >
+            {busy ? (progress ?? t("reimport.processing")) : t("reimport.hint")}
+          </span>
+        </span>
+        {busy ? (
+          <Loader2 className="size-5 animate-spin text-accent" aria-hidden />
+        ) : (
+          <Upload className="size-5 text-accent" aria-hidden />
+        )}
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".zip,.csv"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleFile(f);
+          e.target.value = "";
+        }}
+      />
 
       <AlertDialog
         open={!!preview}
@@ -173,7 +169,7 @@ export function TvTimeReimportCard() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("reimport.confirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription asChild>
-              <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="space-y-3 text-left">
                 <p>
                   {t("reimport.confirmFile")}{" "}
                   <strong className="text-foreground">{preview?.fileName}</strong>
@@ -193,18 +189,16 @@ export function TvTimeReimportCard() {
                   </li>
                   <li>{t("reimport.confirmEpisodes", { episodes: preview?.episodes ?? 0 })}</li>
                 </ul>
-                <p className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-3 text-xs text-foreground">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <p>
                   {t("reimport.confirmMergeHint")}
                 </p>
-                <p className="flex items-start gap-2 rounded-xl border border-neon/30 bg-neon/10 p-3 text-xs text-foreground">
-                  <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-neon" />
+                <p>
                   {t("reimport.repairHint")}
                 </p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
+          <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
@@ -212,7 +206,7 @@ export function TvTimeReimportCard() {
                 e.preventDefault();
                 void runUpdate("repair");
               }}
-              className="border border-neon/40 bg-surface-2 text-foreground hover:bg-neon/15"
+              className="border-2 border-input bg-transparent text-foreground"
             >
               {busy ? t("reimport.repairing") : t("reimport.repairAction")}
             </AlertDialogAction>
@@ -222,7 +216,6 @@ export function TvTimeReimportCard() {
                 e.preventDefault();
                 void runUpdate("merge");
               }}
-              className="bg-hero text-primary-foreground hover:opacity-90"
             >
               {busy ? t("reimport.updating") : t("reimport.confirmAction")}
             </AlertDialogAction>

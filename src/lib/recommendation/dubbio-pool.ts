@@ -1,9 +1,8 @@
 import type { CatalogItem } from "@/lib/mock-catalog";
 import type { LibraryState } from "@/lib/php/library-client";
-import { tmdbDubbioCandidates } from "@/lib/tmdb/tmdb.functions";
+import { tmdbDubbioCandidates, tmdbFirstSeasonStreaming } from "@/lib/tmdb/tmdb.functions";
+import type { NerdacoloSessionState } from "./nerdacolo-types";
 import type { DoubtMode, QuizAnswers, UserProfile } from "./engine";
-import { aggregateAnswers } from "./engine";
-import { genresFromMoodTags } from "./genre-map";
 import { serializePool } from "./tmdb-catalog";
 
 export const DUBBIO_POOL_KEY = "nerdubbio:dubbio-pool:v1";
@@ -87,28 +86,29 @@ export function clearDubbioPool() {
   sessionStorage.removeItem(DUBBIO_POOL_KEY);
 }
 
+const MOOD_GENRES: Record<string, string[]> = {
+  cozy: ["Comedy", "Animation"],
+  laugh: ["Comedy"],
+  mystery: ["Mystery", "Thriller", "Crime"],
+  action: ["Action"],
+  scare: ["Horror"],
+  cry: ["Drama", "Romance"],
+  weird: ["Sci-Fi", "Fantasy", "Mystery"],
+};
+
 export async function fetchDubbioPool(
   mode: DoubtMode,
   profile: UserProfile,
-  answers?: QuizAnswers,
+  mood?: string,
   locale?: string,
   seedKey?: string,
 ): Promise<CatalogItem[]> {
-  let moodGenres: string[] | undefined;
-  if (answers) {
-    const { moodBoosts } = aggregateAnswers(answers);
-    const topMoods = Object.entries(moodBoosts)
-      .sort((a, b) => b[1]! - a[1]!)
-      .slice(0, 4)
-      .map(([m]) => m);
-    moodGenres = genresFromMoodTags(topMoods);
-  }
-
   const { items } = await tmdbDubbioCandidates({
     data: {
       mode,
       favoriteGenres: profile.favoriteGenres,
-      moodGenres,
+      moodGenres: mood ? MOOD_GENRES[mood] : undefined,
+      streamingOnly: !!mood,
       watchlistIds: profile.watchlistIds,
       highlyRatedIds: profile.highlyRatedIds,
       excludeIds: [
@@ -122,6 +122,23 @@ export async function fetchDubbioPool(
     },
   });
 
-  saveDubbioPool(items);
+  if (!mood) saveDubbioPool(items);
   return items;
+}
+
+export async function verifyFirstSeasons(session: NerdacoloSessionState): Promise<NerdacoloSessionState> {
+  const series = session.candidates.filter(c => c.mediaType === "tv");
+  if (!series.length) return session;
+
+  const checked = new Map<number, string[]>();
+  const ids = series.slice(0, 12).map(c => c.tmdbId);
+  const rows = await tmdbFirstSeasonStreaming({ data: ids });
+  for (const { id, services } of rows) checked.set(id, services);
+  const candidates = session.candidates.flatMap(c => {
+    if (c.mediaType === "movie") return [c];
+    const first = checked.get(c.tmdbId);
+    const where = c.where?.filter(name => first?.includes(name));
+    return where?.length ? [{ ...c, where }] : [];
+  });
+  return { ...session, candidates };
 }

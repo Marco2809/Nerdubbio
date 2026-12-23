@@ -1,35 +1,51 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { AppShell } from "@/components/nerdubbio/AppShell";
-import { useUserStore, type UserStatus, type UserMediaEntry } from "@/lib/user-store";
-import { useState, useMemo } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownUp, CalendarDays, Captions, MessageSquareCheck, MessageSquareMore, MessageSquareOff } from "lucide-react";
+import {
+  CalendarDays,
+  Captions,
+  MessageSquareCheck,
+  MessageSquareMore,
+  MessageSquareOff,
+} from "lucide-react";
+import { AppShell } from "@/components/nerdubbio/AppShell";
+import { LibraryGrid } from "@/components/nerdubbio/LibraryGrid";
+import { LibrarySearch } from "@/components/nerdubbio/LibrarySearch";
+import { useUserStore, type UserMediaEntry } from "@/lib/user-store";
+import { entryToDisplayItem, filterByQuery, type LibraryDisplayItem } from "@/lib/library-display";
 import { itaApi, itaBadge, type ItaKind, type ItaState } from "@/lib/php/ita-client";
 import { arrivingShort, arrivingText } from "@/lib/ita-format";
-import { useReturnPath } from "@/lib/media-nav";
 import { useI18n, pageTitle, localeToBcp47 } from "@/lib/i18n";
 
-const TAB_VALUES = ["plan_to_watch", "watching", "all", "completed", "favorite", "paused", "dropped"] as const;
+const TAB_VALUES = [
+  "plan_to_watch",
+  "watching",
+  "all",
+  "completed",
+  "favorite",
+  "paused",
+  "dropped",
+] as const;
 
 export const Route = createFileRoute("/_authenticated/watchlist")({
   head: () => ({ meta: [{ title: pageTitle("watchlist") }] }),
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: (typeof TAB_VALUES)[number] } => ({
     tab: (TAB_VALUES as readonly string[]).includes(s.tab as string)
       ? (s.tab as (typeof TAB_VALUES)[number])
       : undefined,
   }),
-  component: WatchlistPage,
+  component: LibraryPage,
 });
 
 type SortKey = "recent" | "added" | "title" | "mine";
 type KindFilter = "all" | ItaKind;
 
-// le icone sulla locandina (Marco, 12/11: le scritte si accavallavano); il nome nel tooltip
+// Doppiaggio italiano: icona sulla locandina, nome per i lettori di schermo.
 const ITA_BADGE_CLASS: Record<string, string> = {
-  completa: "bg-emerald-500 text-white",
-  in_corso: "bg-amber-400 text-black",
-  inedita: "bg-rose-500 text-white",
-  ignoto: "bg-black/70 text-white",
+  completa: "bg-neon text-background",
+  in_corso: "bg-primary text-background",
+  inedita: "bg-destructive text-background",
+  ignoto: "bg-background text-foreground",
 };
 const ITA_ICON: Record<ItaState, typeof MessageSquareCheck> = {
   completa: MessageSquareCheck,
@@ -38,214 +54,153 @@ const ITA_ICON: Record<ItaState, typeof MessageSquareCheck> = {
   ignoto: MessageSquareCheck,
 };
 
-type Card = {
-  entry: UserMediaEntry;
-  type: "movie" | "tv";
-  tmdbId: string;
-  title: string;
-};
+const MAIN_TABS = ["watching", "plan_to_watch", "completed"] as const;
+const OTHER_TABS = ["favorite", "paused", "dropped", "all"] as const;
+type Tab = (typeof TAB_VALUES)[number];
 
-function toCard(e: UserMediaEntry): Card | null {
-  const m = /^(movie|tv)-(\d+)$/.exec(e.id);
-  if (!m) return null;
-  return {
-    entry: e,
-    type: m[1] as "movie" | "tv",
-    tmdbId: m[2]!,
-    title: e.title || "?",
-  };
+function inTab(entry: UserMediaEntry, tab: Tab) {
+  return tab === "all" || (tab === "favorite" ? !!entry.favorite : entry.status === tab);
 }
 
-function WatchlistPage() {
+function LibraryPage() {
   const { t, locale } = useI18n();
   const bcp47 = localeToBcp47(locale);
-  const statusLabel = (s: string) => {
-    const key = `status.${s}`;
-    const label = t(key);
-    return label === key ? s : label;
-  };
   const { state } = useUserStore();
-  const from = useReturnPath();
-  const initialTab = Route.useSearch().tab;
-  const [tab, setTab] = useState<UserStatus | "all" | "favorite">(initialTab ?? "plan_to_watch");
+  const navigate = useNavigate({ from: "/watchlist" });
+  const all = useMemo(
+    () =>
+      Object.values(state.media)
+        .map(entryToDisplayItem)
+        .filter((x): x is LibraryDisplayItem => !!x),
+    [state.media],
+  );
+  const count = (tab: Tab) => all.filter((i) => inTab(i.entry, tab)).length;
+  // La scheda sta nell'indirizzo: tornando da un titolo si ritrova quella di prima.
+  const tab = Route.useSearch().tab ?? (count("watching") > 0 ? "watching" : "plan_to_watch");
+  const setTab = (next: Tab) => void navigate({ search: { tab: next }, replace: true });
   const [sort, setSort] = useState<SortKey>("recent");
   const [kind, setKind] = useState<KindFilter>("all");
+  const [query, setQuery] = useState("");
   // tipo (film/serie/anime) ed edizione italiana dei titoli: dalla cache del server, una volta
-  const itaQuery = useQuery({ queryKey: ["ita", "map"], queryFn: () => itaApi.map(), staleTime: 1000 * 60 * 30 });
-  const ita = itaQuery.data?.items ?? {};
-  const kindOf = (c: Card): ItaKind => ita[c.entry.id]?.kind ?? (c.type === "movie" ? "film" : "serie");
-
-  const tabs: { s: UserStatus | "all" | "favorite"; label: string }[] = useMemo(
-    () => [
-      { s: "plan_to_watch", label: statusLabel("plan_to_watch") },
-      { s: "watching", label: statusLabel("watching") },
-      { s: "all", label: t("watchlist.tabAll") },
-      { s: "completed", label: statusLabel("completed") },
-      { s: "favorite", label: statusLabel("favorite") },
-      { s: "paused", label: t("watchlist.tabCourage") },
-      { s: "dropped", label: statusLabel("dropped") },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
-  );
-
-  const sorts: { k: SortKey; label: string }[] = useMemo(
-    () => [
-      { k: "recent", label: t("watchlist.sortRecent") },
-      { k: "added", label: t("watchlist.sortAdded") },
-      { k: "title", label: t("watchlist.sortTitle") },
-      { k: "mine", label: t("watchlist.sortMine") },
-    ],
-    [t],
-  );
-
-  const inTab = useMemo(
-    () => Object.values(state.media)
-      .filter((m) => tab === "all" || (tab === "favorite" ? !!m.favorite : m.status === tab))
-      .map(toCard)
-      .filter((c): c is Card => !!c),
-    [state.media, tab],
-  );
-  const kindCount = (k: KindFilter) => (k === "all" ? inTab.length : inTab.filter((c) => kindOf(c) === k).length);
+  const itaQuery = useQuery({
+    queryKey: ["ita", "map"],
+    queryFn: () => itaApi.map(),
+    staleTime: 1000 * 60 * 30,
+  });
+  const ita = itaQuery.data?.items;
 
   const list = useMemo(() => {
-    const arr = inTab.filter((c) => kind === "all" || kindOf(c) === kind);
-    const cmp = (a: Card, b: Card) => {
-      switch (sort) {
-        case "title":
-          return a.title.localeCompare(b.title);
-        case "mine":
-          return (b.entry.rating ?? 0) - (a.entry.rating ?? 0);
-        case "added":
-          return (b.entry.addedAt ?? "").localeCompare(a.entry.addedAt ?? "");
-        case "recent":
-        default:
-          return (b.entry.lastWatchedAt ?? b.entry.updatedAt ?? b.entry.addedAt ?? "").localeCompare(
-            a.entry.lastWatchedAt ?? a.entry.updatedAt ?? a.entry.addedAt ?? "",
-          );
-      }
+    const kindOf = (i: LibraryDisplayItem): ItaKind =>
+      ita?.[i.id]?.kind ?? (i.type === "movie" ? "film" : "serie");
+    const recent = (e: UserMediaEntry) => e.lastWatchedAt ?? e.updatedAt ?? e.addedAt ?? "";
+    const compare: Record<SortKey, (a: LibraryDisplayItem, b: LibraryDisplayItem) => number> = {
+      title: (a, b) => a.title.localeCompare(b.title),
+      mine: (a, b) => (b.entry.rating ?? 0) - (a.entry.rating ?? 0),
+      added: (a, b) => (b.entry.addedAt ?? "").localeCompare(a.entry.addedAt ?? ""),
+      recent: (a, b) => recent(b.entry).localeCompare(recent(a.entry)),
     };
-    return arr.sort(cmp);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inTab, sort, kind, itaQuery.data]);
+    const items = all.filter((i) => inTab(i.entry, tab) && (kind === "all" || kindOf(i) === kind));
+    return filterByQuery(items, query).sort(compare[sort]);
+  }, [all, tab, kind, sort, query, ita]);
 
-  return (
-    <AppShell subtitle={t("watchlist.subtitle")} title={t("watchlist.title")}>
-      <div className="-mx-4 overflow-x-auto">
-        <div className="flex gap-2 px-4 pb-2">
-          {tabs.map((tabItem) => (
-            <button
-              key={tabItem.s}
-              onClick={() => setTab(tabItem.s)}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                tab === tabItem.s ? "bg-hero text-primary-foreground shadow-glow" : "bg-surface-2 text-muted-foreground"
-              }`}
-            >
-              {tabItem.label}
-            </button>
-          ))}
-        </div>
-      </div>
+  const label = (id: Tab) =>
+    id === "all"
+      ? t("watchlist.tabAll")
+      : id === "completed"
+        ? t("library.tabMoviesWatched")
+        : t(`status.${id}`);
 
-      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("watchlist.kindLabel")}>
-        {(["all", "film", "serie", "anime"] as KindFilter[]).filter((k) => k === "all" || kindCount(k) > 0).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            aria-pressed={kind === k}
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-              kind === k ? "border-accent bg-accent/15 text-accent" : "border-border text-muted-foreground"
+  const itaMark = (item: LibraryDisplayItem) => {
+    const info = ita?.[item.id];
+    const b = itaBadge(info);
+    const arr = info?.arriving;
+    if (!b && !arr) return null;
+    const sub = !!b && /SUB/.test(b.text) && b.state !== "inedita";
+    const Icon = sub ? Captions : b ? ITA_ICON[b.state] : null;
+    const arrText = arr
+      ? arrivingText(arr, t, bcp47) + (arr.italy ? "" : ` (${t("ita.arriving.originalOnly")})`)
+      : "";
+    return (
+      <span className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
+        {b && Icon && (
+          <span
+            role="img"
+            aria-label={t(`ita.state.${b.state}`) + (sub ? `, ${t("ita.langSub")}` : "")}
+            className={`grid size-6 place-items-center rounded-full ${ITA_BADGE_CLASS[b.state]}`}
+          >
+            <Icon className="size-3.5" aria-hidden />
+          </span>
+        )}
+        {arr && (
+          <span
+            role="img"
+            aria-label={arrText}
+            className={`flex h-6 items-center gap-1 rounded-full px-2 text-xs font-bold ${
+              arr.italy ? "bg-foreground text-background" : "bg-background text-foreground"
             }`}
           >
-            {t(`watchlist.kind.${k}`)} · {kindCount(k)}
+            <CalendarDays className="size-3" aria-hidden /> {arrivingShort(arr, bcp47)}
+          </span>
+        )}
+      </span>
+    );
+  };
+
+  return (
+    <AppShell title={t("watchlist.title")}>
+      <div className="segments">
+        {MAIN_TABS.map((id) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {label(id)}
+            <small className="tabular-nums">{count(id)}</small>
           </button>
         ))}
       </div>
 
-      <div className="mt-2 flex items-center gap-2">
-        <ArrowDownUp className="h-3.5 w-3.5 text-muted-foreground" />
+      <LibrarySearch value={query} onChange={setQuery} />
+
+      <div className="pills mt-2">
         <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as SortKey)}
-          className="glass rounded-full bg-transparent px-3 py-1 text-xs font-semibold outline-none"
+          className="pill"
+          value={kind}
+          aria-label={t("watchlist.kindLabel")}
+          onChange={(e) => setKind(e.target.value as KindFilter)}
         >
-          {sorts.map((s) => (
-            <option key={s.k} value={s.k} className="bg-background">
-              {s.label}
+          {(["all", "film", "serie", "anime"] as const).map((k) => (
+            <option key={k} value={k}>
+              {t(k === "all" ? "watchlist.kindAll" : `watchlist.kind.${k}`)}
             </option>
           ))}
         </select>
-        <span className="text-xs text-muted-foreground">· {t("watchlist.titlesCount", { count: list.length })}</span>
+        <select
+          className="pill"
+          value={sort}
+          aria-label={t("library.sortBy")}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+        >
+          <option value="recent">{t("watchlist.sortRecent")}</option>
+          <option value="added">{t("watchlist.sortAdded")}</option>
+          <option value="title">{t("watchlist.sortTitle")}</option>
+          <option value="mine">{t("watchlist.sortMine")}</option>
+        </select>
+        {OTHER_TABS.filter((id) => id === tab || count(id) > 0).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="pill"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+          >
+            {label(id)}
+          </button>
+        ))}
       </div>
 
-      {list.length === 0 ? (
-        <div className="mt-16 text-center">
-          <p className="text-4xl">🍿</p>
-          <p className="mt-3 text-sm text-muted-foreground">{t("watchlist.empty")}</p>
-        </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {list.map(({ entry, type, tmdbId, title }) => (
-            <Link
-              key={entry.id}
-              to="/media/$type/$id"
-              params={{ type, id: tmdbId }}
-              state={{ from }}
-              className="relative block"
-            >
-              <div className="relative h-52 overflow-hidden rounded-2xl bg-surface-2 shadow-glow">
-                {entry.posterUrl ? (
-                  <img src={entry.posterUrl} alt={title} className="h-full w-full object-cover" loading="lazy" />
-                ) : (
-                  <div className="grid h-full w-full place-items-center bg-gradient-to-br from-primary/40 to-accent/40 p-3 text-center text-sm font-bold">
-                    {title}
-                  </div>
-                )}
-                {entry.rating != null && (
-                  <span className="absolute left-2 top-2 rounded-full bg-hero px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow-glow-pink">
-                    {entry.rating}/10
-                  </span>
-                )}
-                {(() => {
-                  const item = ita[entry.id];
-                  const b = itaBadge(item);
-                  const arr = item?.arriving;
-                  if (!b && !arr) return null;
-                  const sub = !!b && /SUB/.test(b.text) && b.state !== "inedita";
-                  const Icon = sub ? Captions : b ? ITA_ICON[b.state] : null;
-                  const label = b ? t(`ita.state.${b.state}`) + (sub ? ` · ${t("ita.langSub")}` : "") : "";
-                  const arrText = arr ? arrivingText(arr, t, bcp47) + (arr.italy ? "" : ` · ${t("ita.arriving.originalOnly")}`) : "";
-                  return (
-                    <span className="absolute right-2 top-2 flex flex-col items-end gap-1">
-                      {b && Icon && (
-                        <span role="img" aria-label={label} title={label}
-                          className={`grid h-6 w-6 place-items-center rounded-full shadow ${ITA_BADGE_CLASS[b.state]}`}>
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
-                      )}
-                      {arr && (
-                        <span role="img" aria-label={arrText} title={arrText}
-                          className={`flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold shadow ${
-                            arr.italy ? "bg-foreground text-background" : "bg-black/60 text-white/70"
-                          }`}>
-                          <CalendarDays className="h-3 w-3" /> {arrivingShort(arr, bcp47)}
-                        </span>
-                      )}
-                    </span>
-                  );
-                })()}
-                {entry.source === "tvtime" && (
-                  <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest text-white/80">
-                    {t("watchlist.fromTvTime")}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs font-semibold">{title}</p>
-            </Link>
-          ))}
-        </div>
-      )}
+      <LibraryGrid
+        items={list}
+        badge={itaMark}
+        emptyText={query || kind !== "all" ? t("library.noMatch") : t("watchlist.empty")}
+      />
     </AppShell>
   );
 }

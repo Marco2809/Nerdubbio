@@ -30,8 +30,8 @@ export function SentRecommendationsNotice() {
       {items.map((f) => {
         const name = f.to.display_name || `@${f.to.handle}`;
         return (
-          <div key={f.id} className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-500">
+          <div key={f.id} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neon/15 text-neon">
               <Check className="h-4 w-4" />
             </span>
             <p className="min-w-0 flex-1 text-sm leading-snug">
@@ -40,9 +40,9 @@ export function SentRecommendationsNotice() {
             <button
               onClick={() => void ack(f.id)}
               aria-label={t("common.close")}
-              className="shrink-0 rounded-full p-1 text-muted-foreground active:bg-surface-1"
+              className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground"
             >
-              <X className="h-4 w-4" />
+              <X className="size-5" />
             </button>
           </div>
         );

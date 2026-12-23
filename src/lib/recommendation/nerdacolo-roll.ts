@@ -110,11 +110,3 @@ export function pickByRoll(pool: CatalogItem[], roll: number): CatalogItem {
   const idx = Math.max(0, Math.min(pool.length - 1, roll - 1));
   return pool[idx]!;
 }
-
-export function rollFlavor(roll: number): string {
-  if (roll === 20) return "Critico naturale! Il fato è dalla tua parte.";
-  if (roll === 1) return "Fallimento critico… ma il binge non si ferma mai.";
-  if (roll >= 15) return "Tiro alto — Nerdacolo approva.";
-  if (roll <= 5) return "Tiro basso, ma la sfera ha comunque deciso.";
-  return "Il d20 ha parlato. Nessun ripensamento.";
-}

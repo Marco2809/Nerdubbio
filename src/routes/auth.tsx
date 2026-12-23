@@ -1,17 +1,18 @@
-import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { Wordmark } from "@/components/nerdubbio/Wordmark";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { toast } from "@/lib/toast";
-import { useAuth } from "@/lib/auth";
-import { auth as phpAuth } from "@/lib/php/client";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
-import { I18nProvider, normalizeLocale, useI18n, pageTitle, translate } from "@/lib/i18n";
-import { useUserStore } from "@/lib/user-store";
+import { CardPair } from "@/components/nerdubbio/Cards";
+import { Wordmark } from "@/components/nerdubbio/Wordmark";
+import { useAuth } from "@/lib/auth";
+import { I18nProvider, pageTitle, translate, useI18n } from "@/lib/i18n";
+import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
+import { auth as phpAuth } from "@/lib/php/client";
 
 const searchSchema = z.object({
   redirect: z.string().optional(),
+  mode: z.enum(["login", "signup"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/auth")({
@@ -22,26 +23,14 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   validateSearch: searchSchema,
-  component: AuthPageWrapper,
+  component: AuthPage,
 });
 
-function AuthPageWrapper() {
-  const { state } = useUserStore();
-  const [locale, setLocale] = useState(() => normalizeLocale(state.language));
-
-  useEffect(() => {
-    if (state.language) {
-      setLocale(normalizeLocale(state.language));
-      return;
-    }
-    if (typeof navigator !== "undefined") {
-      setLocale(normalizeLocale(navigator.language.slice(0, 2)));
-    }
-  }, [state.language]);
-
+function AuthPage() {
+  const [locale] = useGuestLocale();
   return (
     <I18nProvider locale={locale}>
-      <AuthPage />
+      <AuthForm />
     </I18nProvider>
   );
 }
@@ -52,120 +41,151 @@ function safeRedirect(input: string | undefined): string {
     if (input.startsWith("/") && !input.startsWith("//")) return input;
     const u = new URL(input, window.location.origin);
     if (u.origin === window.location.origin) return u.pathname + u.search + u.hash;
-  } catch { /* ignore */ }
+  } catch {
+    /* indirizzo non valido: si va alla pagina iniziale */
+  }
   return "/app";
 }
 
-function AuthPage() {
+type Notice = { kind: "error" | "info"; title: string; text?: string };
+
+function AuthForm() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const search = useSearch({ from: "/auth" });
+  const { redirect, mode: asked } = Route.useSearch();
   const { user, loading: authLoading, signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const signup = asked === "signup";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const redirectTo = safeRedirect(search.redirect);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const redirectTo = safeRedirect(redirect);
+  const enter = useCallback(
+    () => void navigate({ to: redirectTo, replace: true }),
+    [navigate, redirectTo],
+  );
 
   useEffect(() => {
-    if (!authLoading && user) {
-      navigate({ to: redirectTo, replace: true });
-    }
-  }, [authLoading, user, navigate, redirectTo]);
+    if (!authLoading && user) enter();
+  }, [authLoading, user, enter]);
 
-  async function handleEmail(e: React.FormEvent) {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setBusy(true);
+    setNotice(null);
     try {
-      if (mode === "signup") {
-        const { error } = await signUp(email, password, email.split("@")[0]);
-        if (error) throw new Error(error);
-        toast.success(t("auth.accountCreated"), { description: t("auth.signingIn") });
-      } else {
-        const { error } = await signIn(email, password);
-        if (error) throw new Error(error);
-      }
-      navigate({ to: redirectTo, replace: true });
-    } catch (err: unknown) {
-      toast.error(t("auth.oops"), { description: err instanceof Error ? err.message : t("auth.retry") });
+      const { error } = signup
+        ? await signUp(email, password, email.split("@")[0])
+        : await signIn(email, password);
+      if (error) setNotice({ kind: "error", title: t("auth.oops"), text: error });
+      else enter();
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        title: t("auth.oops"),
+        text: err instanceof Error ? err.message : t("auth.retry"),
+      });
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }
+  };
 
-  async function handleForgot() {
+  const forgot = async () => {
     if (!email) {
-      toast.error(t("auth.enterEmail"));
+      setNotice({ kind: "error", title: t("auth.enterEmail") });
       return;
     }
     try {
       await phpAuth.forgotPassword(email);
-      toast.success(t("auth.checkEmail"), { description: t("auth.resetSent") });
+      setNotice({ kind: "info", title: t("auth.checkEmail"), text: t("auth.resetSent") });
     } catch (err) {
-      toast.error(t("common.error"), { description: err instanceof Error ? err.message : t("auth.retry") });
+      setNotice({
+        kind: "error",
+        title: t("auth.oops"),
+        text: err instanceof Error ? err.message : t("auth.retry"),
+      });
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen">
-      <div className="mx-auto flex max-w-sm flex-col px-safe pb-16 pt-safe">
-        <Link to="/" className="mb-6 flex items-center justify-center text-foreground">
-          <Wordmark withIcon className="h-12 drop-shadow-[0_0_24px_rgba(168,85,247,0.4)]" />
-        </Link>
+    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md overflow-x-clip pb-10">
+      <Link to="/" className="inline-flex min-h-11 items-center">
+        <Wordmark withIcon />
+      </Link>
+      <CardPair />
+      <h1 className="text-[3.1rem] leading-[0.95]">
+        {t(signup ? "auth.titleSignup" : "auth.titleLogin")}
+      </h1>
+      <p className="mt-2 mb-5 text-accent">
+        {t(signup ? "auth.subtitleSignup" : "auth.subtitleLogin")}
+      </p>
 
-        <h1 className="text-3xl font-extrabold">
-          {mode === "login" ? t("auth.titleLogin") : t("auth.titleSignup")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {mode === "login" ? t("auth.subtitleLogin") : t("auth.subtitleSignup")}
-        </p>
+      <GoogleSignInButton onSuccess={enter} />
 
-        <div className="mt-6">
-          <GoogleSignInButton onSuccess={() => navigate({ to: redirectTo, replace: true })} />
-        </div>
-
-        <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-widest text-muted-foreground">
-          <span className="h-px flex-1 bg-border" /> {t("auth.or")} <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <form onSubmit={handleEmail} className="space-y-3">
-          <input
-            type="email"
-            required
-            placeholder={t("auth.email")}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-2xl border border-border bg-surface/60 px-4 py-3 text-sm outline-none focus:border-accent"
-          />
-          <input
-            type="password"
-            required
-            minLength={6}
-            placeholder={t("auth.password")}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-2xl border border-border bg-surface/60 px-4 py-3 text-sm outline-none focus:border-accent"
-          />
-          <button
-            type="submit"
-            disabled={loading || authLoading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-hero py-3 text-sm font-bold text-primary-foreground shadow-glow-pink disabled:opacity-50"
+      <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-3">
+        <label className="grid gap-1.5 font-semibold">
+          {t("auth.email")}
+          <span className="field font-normal">
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </span>
+        </label>
+        <label className="grid gap-1.5 font-semibold">
+          <span className="flex flex-wrap justify-between gap-x-3">
+            {t("auth.password")}
+            {signup && (
+              <span className="font-normal text-muted-foreground">{t("auth.passwordHint")}</span>
+            )}
+          </span>
+          <span className="field font-normal">
+            <input
+              type="password"
+              required
+              minLength={6}
+              autoComplete={signup ? "new-password" : "current-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </span>
+        </label>
+        {notice && (
+          <div
+            role={notice.kind === "error" ? "alert" : "status"}
+            className="rounded-2xl bg-foreground p-4 text-background"
           >
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === "login" ? t("auth.signIn") : t("auth.signUp")}
-          </button>
-        </form>
+            <p className="font-bold">{notice.title}</p>
+            {notice.text && <p>{notice.text}</p>}
+          </div>
+        )}
+        <button type="submit" disabled={busy || authLoading} className="btn-main mt-1">
+          {busy && <Loader2 className="animate-spin" aria-hidden />}
+          {t(signup ? "auth.signUp" : "auth.signIn")}
+        </button>
+      </form>
 
-        <div className="mt-4 flex items-center justify-between text-xs">
-          <button onClick={() => setMode(mode === "login" ? "signup" : "login")} className="text-muted-foreground hover:text-foreground">
-            {mode === "login" ? t("auth.noAccount") : t("auth.hasAccount")}
-          </button>
-          {mode === "login" && (
-            <button onClick={handleForgot} className="text-accent">{t("auth.forgotPassword")}</button>
-          )}
-        </div>
-      </div>
-    </div>
+      <Link
+        to="/auth"
+        search={{ redirect, mode: signup ? undefined : "signup" }}
+        replace
+        onClick={() => setNotice(null)}
+        className="btn-line mt-2.5"
+      >
+        {t(signup ? "auth.hasAccount" : "auth.noAccount")}
+      </Link>
+      {!signup && (
+        <button
+          type="button"
+          onClick={() => void forgot()}
+          className="mt-2 min-h-11 w-full font-semibold text-accent"
+        >
+          {t("auth.forgotPassword")}
+        </button>
+      )}
+    </main>
   );
 }

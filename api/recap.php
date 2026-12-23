@@ -14,4 +14,9 @@ if ($action === 'get') {
     json_out(recap_get_or_generate($pdo, $body, $userId));
 }
 
+// Racconto scritto della stagione, già pronto in api/data/recaps: nessuna chiamata AI.
+if ($action === 'story') {
+    json_out(['story' => recap_story($body)]);
+}
+
 api_err('invalid_action', 400);

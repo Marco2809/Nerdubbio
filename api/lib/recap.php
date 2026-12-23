@@ -319,6 +319,22 @@ function recap_parse_scenes(string $text): ?array {
     return count($scenes) >= RECAP_MIN_SCENES ? $scenes : null;
 }
 
+/** Racconto completo di una stagione, o null se non è ancora stato scritto in quella lingua. */
+function recap_story(array $body): ?array {
+    $tmdbId = (int) ($body['tmdbId'] ?? 0);
+    $season = (int) ($body['season'] ?? 0);
+    if ($tmdbId <= 0 || $season <= 0) api_err('recap_bad_id', 400);
+    // Nome del file composto solo da interi e lingua ammessa: niente percorsi dal client.
+    $file = dirname(__DIR__) . "/data/recaps/tv-$tmdbId-$season." . normalize_locale($body['lang'] ?? 'it') . '.json';
+    if (!is_file($file)) return null;
+    $story = json_decode((string) file_get_contents($file), true);
+    if (!is_array($story)) {
+        error_log("recap_story: file non valido tv-$tmdbId-$season");
+        return null;
+    }
+    return $story;
+}
+
 function recap_get_or_generate(PDO $pdo, array $body, ?string $userId): array {
     $type   = ($body['type'] ?? '') === 'movie' ? 'movie' : 'tv';
     $tmdbId = (int) ($body['tmdbId'] ?? 0);

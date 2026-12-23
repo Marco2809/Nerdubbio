@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tmdbGenreIds, genreNamesFromIds } from "@/lib/recommendation/genre-map";
 import { tmdbToCatalogItem } from "@/lib/recommendation/tmdb-catalog";
+import { providerMatchesUser, streamingOffers, uniqueServices } from "@/lib/platforms";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const IMG_BASE = "https://image.tmdb.org/t/p";
@@ -656,6 +657,9 @@ export interface PersonCredit {
   year: number;
   posterUrl: string | null;
   popularity: number;
+  voteCount: number;
+  /** "crew": regia, sceneggiatura o ideazione; "guest": ospite nei panni di sé. */
+  role: "cast" | "crew" | "guest";
 }
 export interface PersonDetail {
   id: number;
@@ -667,6 +671,8 @@ export interface PersonDetail {
   knownFor: string;
   profileUrl: string | null;
   credits: PersonCredit[];
+  knownForCredits: PersonCredit[];
+  guestCredits: PersonCredit[];
 }
 export const tmdbPerson = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ personId: z.number().int().positive(), locale: z.string().optional() }).parse(data))
@@ -683,7 +689,13 @@ export const tmdbPerson = createServerFn({ method: "GET" })
         if (r.ok) { const j = await r.json(); biography = j.biography ?? ""; }
       } catch { /* ignore */ }
     }
-    const list: PersonCredit[] = (credits.cast ?? [])
+    const authored = (credits.crew ?? []).filter((c: any) =>
+      ["Director", "Creator", "Writer", "Screenplay"].includes(c.job));
+    // Chi dirige o scrive ha prima le sue opere: altrimenti di un regista restano solo le ospitate.
+    const all = ["Directing", "Writing"].includes(p.known_for_department)
+      ? [...authored, ...(credits.cast ?? [])]
+      : [...(credits.cast ?? []), ...authored];
+    const list: PersonCredit[] = all
       .filter((c: any) => c.media_type === "movie" || c.media_type === "tv")
       .map((c: any) => {
         const type: "movie" | "tv" = c.media_type;
@@ -697,6 +709,8 @@ export const tmdbPerson = createServerFn({ method: "GET" })
           year: dateStr ? Number(String(dateStr).slice(0, 4)) : 0,
           posterUrl: c.poster_path ? `${IMG_BASE}/w185${c.poster_path}` : null,
           popularity: Number(c.popularity ?? 0),
+          voteCount: Number(c.vote_count ?? 0),
+          role: c.job ? "crew" : /^(self|himself|herself|themselves)\b/i.test(c.character ?? "") ? "guest" : "cast",
         };
       });
     // Dedup su id+type, poi ordina per anno desc (0 in fondo) e popolarità
@@ -712,6 +726,20 @@ export const tmdbPerson = createServerFn({ method: "GET" })
       if (a.year !== b.year) return b.year - a.year;
       return b.popularity - a.popularity;
     });
+    // Una sola lettura in inglese per tutti i titoli non in alfabeto latino.
+    if (dedup.some((c) => !readable(c.title))) {
+      try {
+        const res = await tmdbFetch(`/person/${data.personId}/combined_credits`, "en-US");
+        const en = res.ok ? await res.json() : {};
+        const titles = new Map<string, string>(
+          [...(en.cast ?? []), ...(en.crew ?? [])].map((c: { media_type?: string; id: number; title?: string; name?: string }) => [`${c.media_type}-${c.id}`, c.title ?? c.name ?? ""]),
+        );
+        for (const c of dedup) {
+          const english = titles.get(`${c.type}-${c.id}`);
+          if (!readable(c.title) && english && readable(english)) c.title = english;
+        }
+      } catch { /* resta il titolo originale */ }
+    }
     const detail: PersonDetail = {
       id: p.id,
       name: p.name ?? "",
@@ -721,7 +749,12 @@ export const tmdbPerson = createServerFn({ method: "GET" })
       placeOfBirth: p.place_of_birth ?? null,
       knownFor: p.known_for_department ?? "",
       profileUrl: p.profile_path ? `${IMG_BASE}/w342${p.profile_path}` : null,
-      credits: dedup.slice(0, 60),
+      knownForCredits: dedup
+        .filter((c) => c.role !== "guest" && c.voteCount > 0)
+        .sort((a, b) => b.voteCount - a.voteCount)
+        .slice(0, 6),
+      credits: dedup.filter((c) => c.role !== "guest").slice(0, 60),
+      guestCredits: dedup.filter((c) => c.role === "guest").slice(0, 30),
     };
     return { person: detail };
   }));
@@ -904,6 +937,25 @@ async function regionalReleaseDate(movieId: number, region: string): Promise<str
     return null;
   }
 }
+const readable = (s: string) => !!s && (!/\p{L}/u.test(s) || /\p{Script=Latin}/u.test(s));
+
+/**
+ * TMDB dà il titolo originale quando manca la traduzione. Se non è in alfabeto latino
+ * si prova quello inglese; null se non c'è neanche quello.
+ */
+async function readableTitle(type: "movie" | "tv", id: number, title: string): Promise<string | null> {
+  if (readable(title)) return title;
+  try {
+    const res = await tmdbFetch(`/${type}/${id}`, "en-US");
+    if (!res.ok) return null;
+    const en = await res.json();
+    const english = String((type === "movie" ? en.title : en.name) ?? "");
+    return readable(english) ? english : null;
+  } catch {
+    return null;
+  }
+}
+
 export const tmdbUpcomingMovies = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ region: z.string().length(2).default("IT"), locale: z.string().optional() }).parse(data ?? {}))
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
@@ -937,12 +989,14 @@ export const tmdbUpcomingMovies = createServerFn({ method: "GET" })
       const releaseDate = await regionalReleaseDate(r.id, data.region);
       if (!releaseDate || releaseDate < from || releaseDate > to) return null;
       const base = mapMulti({ ...r, media_type: "movie" })!;
+      const title = await readableTitle("movie", r.id, base.title);
+      if (!title) return null;
       let providers: ProviderInfo[] = [];
       try {
         const wp = await fetchProviders("movie", r.id, data.region);
         providers = wp.flatrate.length ? wp.flatrate : wp.rent.length ? wp.rent : wp.buy;
       } catch { /* ignore */ }
-      return { ...base, releaseDate, providers };
+      return { ...base, title, releaseDate, providers };
     }));
     const items = found.filter((x): x is UpcomingMovie => x !== null);
     // Ordine cronologico ascendente (prima le uscite più vicine).
@@ -1092,7 +1146,11 @@ export const tmdbUpcomingTv = createServerFn({ method: "GET" })
         return d >= today && d <= fmt(later);
       });
     items.sort((a, b) => a.nextEpisode!.airDate.localeCompare(b.nextEpisode!.airDate));
-    return { items: items.slice(0, 20) };
+    const titled = await Promise.all(items.map(async (i) => {
+      const title = await readableTitle("tv", i.tmdb_id, i.title);
+      return title ? { ...i, title } : null;
+    }));
+    return { items: titled.filter((i): i is NextEpisodeInfo => i !== null).slice(0, 20) };
   }));
 
 // ============================================================
@@ -1441,44 +1499,34 @@ function parseMediaKey(key: string): { type: "movie" | "tv"; tmdbId: number } | 
 const NERDACOLO_APPEND = "watch/providers,keywords,translations";
 
 /** Disponibilità IT (flatrate/free/ads) dei titoli arricchiti dal Nerdacolo. */
-const providersOf = new WeakMap<object, number[]>();
+const providersOf = new WeakMap<object, string[]>();
 
-function itProviderIds(det: any): number[] {
-  const it = det?.["watch/providers"]?.results?.IT;
-  if (!it) return [];
-  return [...(it.flatrate ?? []), ...(it.free ?? []), ...(it.ads ?? [])]
-    .map((p: any) => Number(p.provider_id))
-    .filter((n: number) => Number.isFinite(n));
+function itServices(det: any, type: "movie" | "tv"): string[] {
+  const date = type === "movie" ? det.release_date : det.first_air_date;
+  if (!date || date > new Date().toISOString().slice(0, 10)) return [];
+  return streamingOffers(det["watch/providers"]?.results?.IT).map(p => p.provider_name);
 }
+
+/** Un servizio può avere solo le ultime stagioni. Verifichiamo la prima
+ * sui finalisti, per evitare una richiesta extra per ogni serie del catalogo. */
+export const tmdbFirstSeasonStreaming = createServerFn({ method: "POST" })
+  .inputValidator(data => z.array(z.number().int().positive()).max(12).parse(data))
+  .handler(async ({ data }) => Promise.all(data.map(async id => {
+    const offers = await tmdb<any>(`/tv/${id}/season/1/watch/providers`).catch(() => null);
+    return { id, services: streamingOffers(offers?.results?.IT).map(p => p.provider_name) };
+  })));
 
 /**
  * Nomi piattaforme dell'utente ("Prime Video", "Sky / NOW"…) → ID provider
  * TMDB in Italia, confrontando con l'elenco ufficiale (niente ID a mano).
  */
 async function resolveProviderIds(names: string[]): Promise<Set<number>> {
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-  // Parole troppo generiche per identificare un servizio ("Prime Video" non
-  // deve prendere "Raro Video Amazon Channel").
-  const STOP = new Set(["video", "plus", "channel", "store"]);
-  const wanted = names.map(n => ({
-    whole: norm(n),
-    tokens: n.split(/[\s/]+/).map(norm).filter(t => t.length >= 3 && !STOP.has(t)),
-  }));
-  const matches = (providerName: string) => {
-    // I "channel" sono abbonamenti aggiuntivi dentro un'altra piattaforma:
-    // averne una non significa vederli.
-    if (/channel/i.test(providerName)) return false;
-    const p = norm(providerName);
-    return wanted.some(w =>
-      p === w.whole || p.includes(w.whole) ||
-      w.tokens.some(t => (t.length >= 4 ? p.includes(t) : p === t || p.startsWith(t))));
-  };
   const ids = new Set<number>();
   const lists = await Promise.all((["movie", "tv"] as const).map(t =>
     tmdb<any>(`/watch/providers/${t}`, { watch_region: "IT" }).catch(() => ({ results: [] }))));
   for (const list of lists) {
     for (const p of list.results ?? []) {
-      if (matches(String(p.provider_name ?? ""))) ids.add(Number(p.provider_id));
+      if (providerMatchesUser(String(p.provider_name ?? ""), names)) ids.add(Number(p.provider_id));
     }
   }
   return ids;
@@ -1530,7 +1578,7 @@ async function enrichDiscoverRow(r: any, type: "movie" | "tv"): Promise<TmdbItem
   try {
     const det = await tmdb<any>(`/${type}/${r.id}`, { append_to_response: NERDACOLO_APPEND });
     const item = mapDetail(det, type);
-    if (item) providersOf.set(item, itProviderIds(det));
+    if (item) providersOf.set(item, itServices(det, type));
     return item;
   } catch {
     const base = mapMulti({ ...r, media_type: type });
@@ -1585,6 +1633,7 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
         mode: z.enum(["movie", "tv", "surprise"]),
         favoriteGenres: z.array(z.string()).optional(),
         moodGenres: z.array(z.string()).optional(),
+        streamingOnly: z.boolean().optional(),
         watchlistIds: z.array(z.string()).optional(),
         highlyRatedIds: z.array(z.string()).optional(),
         excludeIds: z.array(z.string()).optional(),
@@ -1598,7 +1647,7 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
     const exclude = new Set(data.excludeIds ?? []);
-    const genreNames = [...new Set([...(data.favoriteGenres ?? []), ...(data.moodGenres ?? [])])];
+    const genreNames = data.moodGenres?.length ? data.moodGenres : data.favoriteGenres ?? [];
 
     const types: ("movie" | "tv")[] =
       data.mode === "movie" ? ["movie"] : data.mode === "tv" ? ["tv"] : ["movie", "tv"];
@@ -1606,34 +1655,18 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
     const byKey = new Map<string, ReturnType<typeof tmdbToCatalogItem>>();
 
     // "Solo cosa puoi vedere stasera": se l'utente ha indicato le piattaforme,
-    // scartiamo i titoli non disponibili lì (gli scartati restano di riserva).
+    // verifichiamo il dettaglio anche per watchlist, simili e trending.
     const providerIds = data.platforms?.length ? await resolveProviderIds(data.platforms) : undefined;
-    const notAvailable: { t: TmdbItem; becauseOf?: string }[] = [];
-    const isAvailable = (t: TmdbItem) => {
-      if (!providerIds?.size) return true;
-      const p = providersOf.get(t);
-      return !!p && p.some(id => providerIds.has(id));
-    };
-
-    const add = (t: TmdbItem | null, becauseOf?: string, force = false) => {
+    const add = (t: TmdbItem | null, becauseOf?: string) => {
       if (!t) return;
       const key = `${t.type}-${t.tmdb_id}`;
-      if (exclude.has(key)) return;
-      if (!force && !isAvailable(t)) {
-        notAvailable.push({ t, becauseOf });
-        return;
-      }
+      if (exclude.has(key) || key === data.seedKey || !types.includes(t.type)) return;
+      const where = uniqueServices(providersOf.get(t) ?? []).filter(name =>
+        !data.platforms?.length || providerMatchesUser(name, data.platforms));
+      if ((data.streamingOnly || data.platforms?.length) && !where.length) return;
       // "Perché hai amato X" non si perde se il titolo ricompare da un'altra fonte.
       const because = becauseOf ?? byKey.get(key)?.becauseOf;
-      byKey.set(key, tmdbToCatalogItem(t, { becauseOf: because }));
-    };
-    // Se il filtro piattaforme lascia troppo poco, meglio un consiglio da
-    // noleggiare che nessun consiglio: si riempie con gli scartati.
-    const refillIfThin = (min: number) => {
-      for (const { t, becauseOf } of notAvailable) {
-        if (byKey.size >= min) break;
-        add(t, becauseOf, true);
-      }
+      byKey.set(key, { ...tmdbToCatalogItem(t, { becauseOf: because }), where });
     };
 
     // Modalità seed ("Nerdacolo su questo titolo"): il pool sono i parenti
@@ -1649,25 +1682,20 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       Promise.all(rows.map(({ r, type }) => enrichDiscoverRow(r, type)));
 
     if (seed) {
-      try {
-        const [rec, sim] = await Promise.all([
-          recommendationItems(seed.type, seed.tmdbId, 20),
-          similarItems(seed.type, seed.tmdbId, 20),
-        ]);
-        rec.forEach(s => add(s));
-        sim.forEach(s => add(s));
-      } catch {
-        /* fallback sul pool normale */
-      }
-      refillIfThin(8);
-      if (byKey.size >= 8) return { items: [...byKey.values()] };
-      // Troppo pochi parenti: prosegui col pool standard per riempire.
+      const [rec, sim] = await Promise.all([
+        recommendationItems(seed.type, seed.tmdbId, 20),
+        similarItems(seed.type, seed.tmdbId, 20),
+      ]);
+      rec.forEach(s => add(s));
+      sim.forEach(s => add(s));
+      return { items: [...byKey.values()] };
     }
 
     // Watchlist utente (priorità)
-    const wl = (data.watchlistIds ?? []).slice(0, 12)
+    const wl = (data.watchlistIds ?? [])
       .map(parseMediaKey)
-      .filter((p): p is NonNullable<typeof p> => !!p && inMode(p.type));
+      .filter((p): p is NonNullable<typeof p> => !!p && inMode(p.type))
+      .slice(0, 12);
     const wlResults = await Promise.all(wl.map(async (parsed) => {
       try {
         const [det, sim, rec] = await Promise.all([
@@ -1676,7 +1704,7 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
           recommendationItems(parsed.type, parsed.tmdbId, 5),
         ]);
         const main = mapDetail(det, parsed.type);
-        if (main) providersOf.set(main, itProviderIds(det));
+        if (main) providersOf.set(main, itServices(det, parsed.type));
         return { main, sim, rec };
       } catch {
         return null; // come prima: se il dettaglio fallisce si salta il titolo
@@ -1709,8 +1737,7 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       sim.forEach(s => add(s, seed));
     }
 
-    // Trending dopo i gusti: il pool si taglia a 150 e i popolari del momento
-    // non devono togliere posto a ciò che è vicino all'utente.
+    // Trending dopo i gusti per privilegiare i titoli vicini all'utente.
     try {
       const trend = await tmdb<any>("/trending/all/week");
       const rows = (trend.results ?? []).slice(0, 25)
@@ -1738,9 +1765,8 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       }));
       return pages.flat();
     };
-    // Copertura per mood: il pool nasce prima delle risposte, quindi deve avere
-    // materiale per ogni richiesta, anche fuori dai generi preferiti.
-    const coverJobs = types.flatMap(type =>
+    // Il dado non conosce il mood. Nel quiz Discover è già mirato.
+    const coverJobs = data.moodGenres?.length ? [] : types.flatMap(type =>
       (type === "movie" ? [27, 35, 53, 10749] : [35, 9648, 18, 10759]).map(id => ({
         type, load: () => discoverPageByGenre(type, id, providerIds),
       })));
@@ -1760,9 +1786,15 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
         [1, 2, 3].map(page => ({ type, load: () => discoverPage(type, [], page, providerIds) })));
       (await enrichRows(await pageRows(fallbackJobs))).forEach(t => add(t));
     }
-    refillIfThin(20);
-
-    const items = [...byKey.values()].slice(0, 220);
+    // Il limite non deve tagliare proprio le pagine del genere richiesto.
+    const items = [...byKey.values()];
+    if (data.moodGenres?.length) {
+      const ids = { movie: tmdbGenreIds(genreNames, "movie"), tv: tmdbGenreIds(genreNames, "tv") };
+      const matches = (item: typeof items[number]) =>
+        Number(item.genreIds?.some(id => ids[item.type].includes(id)) ?? false);
+      items.sort((a, b) => matches(b) - matches(a));
+    }
+    items.splice(220);
     return { items, count: items.length };
   }));
 

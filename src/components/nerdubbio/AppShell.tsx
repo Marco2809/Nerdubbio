@@ -1,120 +1,117 @@
-import type { ReactNode } from "react";
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { LogOut, User as UserIcon, Users, Loader2, Settings2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import { scheduleAllReminders } from "@/lib/reminders";
+import { useAuthUser } from "@/hooks/use-auth-user";
+import { useFriendRequestCount } from "@/hooks/use-friend-requests-count";
+import { useDocumentTitle, useI18n } from "@/lib/i18n";
+import { useSmartBack } from "@/lib/media-nav";
 import { BottomNav } from "./BottomNav";
 import { Wordmark } from "./Wordmark";
-import { useAuthUser } from "@/hooks/use-auth-user";
-import { useI18n, useDocumentTitle } from "@/lib/i18n";
-import { useAuth } from "@/lib/auth";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/lib/toast";
 
-export function AppShell({ children, title, subtitle, right }: {
-  children: ReactNode; title?: string; subtitle?: string; right?: ReactNode;
-}) {
+type Props = {
+  children: ReactNode;
+  title?: string;
+  /** Riga informativa sotto il titolo: solo se dice qualcosa. */
+  subtitle?: string;
+  right?: ReactNode;
+  hideNav?: boolean;
+  /** Pagina interna: al posto del marchio c'è «Indietro», con questa pagina di ripiego. */
+  back?: string;
+};
+
+export function AppShell({ children, title, subtitle, right, hideNav, back }: Props) {
   const { t } = useI18n();
   useDocumentTitle(title);
-  useEffect(() => { scheduleAllReminders(); }, []);
+  useEffect(() => {
+    scheduleAllReminders();
+  }, []);
   return (
-    <div className="min-h-screen pb-32">
-      <div className="mx-auto max-w-md px-safe pt-safe">
-        <div className="mb-4 flex min-h-12 items-center justify-between py-1">
-          <Link
-            to="/app"
-            aria-label={`${t("brand.name")} home`}
-            className="inline-flex items-center rounded-lg transition-opacity hover:opacity-80 active:opacity-70 text-foreground"
-          >
-            <Wordmark
-              withIcon
-              className="h-10 sm:h-11 drop-shadow-[0_0_14px_rgba(168,85,247,0.4)]"
-            />
-          </Link>
-          <AccountMenu />
+    <div className={hideNav ? "min-h-dvh pb-8" : "min-h-dvh pb-32"}>
+      <main className="px-safe pt-safe mx-auto max-w-md">
+        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+          {back ? (
+            <BackButton fallback={back} />
+          ) : (
+            <Link
+              to="/app"
+              aria-label={`${t("brand.name")} home`}
+              className="inline-flex min-h-11 items-center"
+            >
+              <Wordmark withIcon />
+            </Link>
+          )}
+          {!back && <AccountLink />}
         </div>
-        {(title || subtitle || right) && (
-          <header className="mb-5 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              {subtitle && <p className="text-xs uppercase tracking-widest text-muted-foreground">{subtitle}</p>}
-              {title && <h1 className="text-2xl font-bold text-foreground truncate">{title}</h1>}
+        {(title || right) && (
+          <header className="mb-4 mt-2">
+            <div className="flex items-center justify-between gap-3">
+              {title && (
+                <h1 className="min-w-0 text-[2.9rem] leading-[0.95] break-words">{title}</h1>
+              )}
+              {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
             </div>
-            {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+            {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
           </header>
         )}
         {children}
-      </div>
-      <BottomNav />
+      </main>
+      {!hideNav && <BottomNav />}
     </div>
   );
 }
 
-function AccountMenu() {
+export function BackButton({
+  fallback = "/app",
+  onClick,
+}: {
+  fallback?: string;
+  onClick?: () => void;
+}) {
+  const { t } = useI18n();
+  const goBack = useSmartBack(fallback);
+  return (
+    <button
+      type="button"
+      onClick={onClick ?? goBack}
+      className="-ml-1 inline-flex min-h-11 items-center gap-1 pr-3 font-semibold"
+    >
+      <ChevronLeft className="size-6" aria-hidden />
+      {t("common.back")}
+    </button>
+  );
+}
+
+function AccountLink() {
   const { t } = useI18n();
   const { user, profile } = useAuthUser();
-  const { signOut } = useAuth();
-  const navigate = useNavigate();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-
+  const requests = useFriendRequestCount();
   if (!user) return null;
 
-  const initial = (profile?.display_name || profile?.handle || user.email || "N").charAt(0).toUpperCase();
-  const avatar = profile?.avatar_url;
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await signOut();
-    setSigningOut(false);
-    setOpen(false);
-    toast.success(t("account.signOutToast"));
-    await router.invalidate();
-    navigate({ to: "/auth", replace: true });
-  }
+  const initial = (profile?.display_name || profile?.handle || user.email || "N")
+    .charAt(0)
+    .toUpperCase();
+  const label =
+    t("account.profile") +
+    (requests > 0 ? `, ${t("nav.friendRequests", { count: requests })}` : "");
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-border bg-surface/60 text-sm font-bold"
-        aria-label={t("account.aria")}
-      >
-        {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : initial}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="glass absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-2xl border border-border p-1 shadow-xl">
-            <div className="border-b border-border px-3 py-2">
-              <p className="truncate text-sm font-semibold">{profile?.display_name ?? "Nerd"}</p>
-              <p className="truncate text-[11px] text-muted-foreground">@{profile?.handle ?? "..."}</p>
-            </div>
-            <Link to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-surface-2">
-              <UserIcon className="h-4 w-4" /> {t("account.profile")}
-            </Link>
-            <Link to="/amici" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-surface-2">
-              <Users className="h-4 w-4" /> {t("account.friends")}
-            </Link>
-            <Link to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-surface-2">
-              <Settings2 className="h-4 w-4" /> {t("account.settings")}
-            </Link>
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={handleSignOut}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-destructive hover:bg-surface-2 disabled:opacity-50"
-            >
-              {signingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-              {t("account.signOut")}
-            </button>
-          </div>
-        </>
+    <Link to="/profile" aria-label={label} className="relative block size-11 shrink-0">
+      <span className="grid size-full place-items-center overflow-hidden rounded-full bg-surface-2 font-bold">
+        {profile?.avatar_url ? (
+          <img src={profile.avatar_url} alt="" className="size-full object-cover" />
+        ) : (
+          initial
+        )}
+      </span>
+      {requests > 0 && (
+        <span
+          aria-hidden
+          className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-background bg-destructive px-1 text-xs font-bold leading-none text-destructive-foreground"
+        >
+          {requests > 9 ? "9+" : requests}
+        </span>
       )}
-    </div>
+    </Link>
   );
 }

@@ -51,8 +51,8 @@ export function AvailabilityBadge({ info }: { info?: AvailabilityInfo }) {
     const rent = info.status === "rent";
     return (
       <span
-        className="flex items-center gap-0.5 rounded-full bg-black/70 p-0.5 pr-1"
-        title={info.providers.map((p) => p.name).join(", ") + (rent ? ` · ${t("availability.rent")}` : "")}
+        className="flex items-center gap-0.5 rounded-full bg-background/90 p-0.5 pr-1"
+        title={info.providers.map((p) => p.name).join(", ") + (rent ? `, ${t("availability.rent")}` : "")}
       >
         {info.providers.slice(0, 2).map((p) =>
           p.logoUrl ? (
@@ -65,7 +65,7 @@ export function AvailabilityBadge({ info }: { info?: AvailabilityInfo }) {
             />
           ) : null,
         )}
-        {rent && <span className="px-0.5 text-[8px] font-bold text-white/80">€</span>}
+        {rent && <span className="px-0.5 text-xs font-bold text-foreground">€</span>}
       </span>
     );
   }
@@ -73,10 +73,10 @@ export function AvailabilityBadge({ info }: { info?: AvailabilityInfo }) {
   const theaters = info.status === "theaters";
   return (
     <span
-      className="flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-white"
+      className="flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-xs font-bold text-foreground"
       title={theaters ? t("availability.inTheaters") : t("availability.upcomingOn", { date: shortDate(info.releaseDate) })}
     >
-      <Clapperboard className="h-3 w-3" style={{ color: "#e0a52e" }} />
+      <Clapperboard className="size-3 text-primary" aria-hidden />
       {theaters ? t("availability.cinema") : shortDate(info.releaseDate)}
     </span>
   );

@@ -1,0 +1,72 @@
+{
+  "breve": "Il Mantide ha preso il posto di Harry sulla Terra, mentre lui è prigioniero sulla Luna. Harry torna, ma i Grigi gli hanno tolto l’essenza aliena: è bloccato in un corpo umano, e scopre di avere un’anima. Riporta il bambino a Ben e Kate, uccide suo padre per salvare Max e sconfigge il Mantide. Alla fine lascia Patience con Bridget e torna da Heather e dai figli.",
+  "capitoli": [
+    {
+      "titolo": "Bloccato in un corpo umano",
+      "episodi": "Episodi 1–2",
+      "testo": [
+        "Il **Mantide** vive a Patience con la faccia di **Harry**. Quello vero è in una base sulla Luna con **Bridget**. Bruce, il Grigio che li sorveglia, li lascia andare in cambio di un viaggio sulla Terra.",
+        "Harry affronta il Mantide e scopre che non riesce più a tornare alieno. Bruce, prima di dissolversi nell’atmosfera terrestre, gli spiega perché: i Grigi gli hanno preso l’essenza. La restituirebbero in cambio di una tecnologia che serve a sterminare la sua specie.",
+        "**D’arcy** ha un segreto: ha salvato il bambino di **Ben e Kate**, ma non glielo ha detto per paura che i Grigi lo riprendano. Lo affida a Kayla."
+      ]
+    },
+    {
+      "titolo": "Ritorno al 1970",
+      "episodi": "Episodi 3–4",
+      "testo": [
+        "Harry e D’arcy viaggiano nel tempo per recuperare un segnalatore alieno. Lì trovano la generale **McCallister**: vuole salvare suo padre, deriso per aver visto un’astronave e poi morto suicida. Lei decide di restare nel passato con lui.",
+        "D’arcy convince Harry a non barattare la sua specie e gettano il segnalatore in mare.",
+        "Nel presente il Mantide sta per mangiare **Max**, ma **Heather** torna sulla Terra e lo uccide, o così sembra. Ha con sé sei figli avuti da Harry e gli chiede di sposarla. Lui rinuncia: ormai è umano."
+      ]
+    },
+    {
+      "titolo": "Un’anima in pegno",
+      "episodi": "Episodi 5–6",
+      "testo": [
+        "Harry prova a fare la vita di un umano ed è solo. **Liv** porta avanti il podcast sugli alieni e Kate racconta a lei e allo sceriffo **Mike** del bambino rapito.",
+        "D’arcy ricomincia a bere, perde l’incasso del locale di Asta e mente. È a un passo dal suicidio quando Harry le parla e la ferma. Lei smette di bere e chiede aiuto.",
+        "I Grigi fanno causa a Harry e rivogliono il bambino. Lui offre in pegno **la propria anima**: il bambino torna finalmente a Ben e Kate. L’essenza gli verrà resa, ma a decidere quando sarà suo padre. Nel frattempo il Mantide si è rigenerato ed è uscito dalla tomba."
+      ]
+    },
+    {
+      "titolo": "Il padre di Harry",
+      "episodi": "Episodio 7",
+      "testo": [
+        "Il padre pretende una prova: Harry deve uccidere un umano. Lui ci prova e non ci riesce. Quando il padre rapisce Max e gli ordina di ucciderlo, Harry **uccide il padre** e riprende la sua forma aliena. Ben e Kate lo vedono.",
+        "Mike capisce che il Mantide si nasconde tra i poliziotti: è **Jules**, l’amica d’infanzia di Liv, e i proiettili non le fanno niente."
+      ]
+    },
+    {
+      "titolo": "La miniera",
+      "episodi": "Episodi 8–9",
+      "testo": [
+        "Alla festa della miniera Mike e Harry decidono di collaborare. Il Mantide, travestito da Liv, li attira sottoterra e cambia faccia per metterli uno contro l’altro.",
+        "Harry **lo sconfigge** con l’aiuto di tutti e insieme a Mike distrugge le uova prima che si schiudano, liberando Liv e Robert. **Asta** è avvelenata, ma il sangue alieno di Harry la salva. Dopo aver rischiato di morire, decide di lasciare Patience."
+      ]
+    }
+  ],
+  "finale": [
+    "Un altro alieno della specie di Harry precipita sull’auto del **dottor Stone**, lo uccide e ne prende l’aspetto. Vuole completare la missione originale: distruggere l’umanità. Harry pensa di ucciderlo, poi lui e gli amici lo portano a bere e cominciano a fargli cambiare idea.",
+    "Mike è furioso per i falsi ricordi che Harry gli aveva messo in testa. Harry si fa perdonare rendendone vero uno.",
+    "Ognuno trova la sua strada. **Asta** parte per la Louisiana con un’organizzazione di infermieri, **D’arcy** segue una giovane sciatrice che sta uscendo dall’alcol, Kate torna a fare l’avvocata, Mike e Liv entrano nel programma alieno del governo. **Harry e Bridget** lasciano la Terra per raggiungere Heather e i figli."
+  ],
+  "chi": [
+    { "nome": "Harry Vanderspeigle", "personaggio": "Harry", "chi": "L’alieno medico di Patience, diventato quasi umano.", "fine": "Lascia la Terra con Bridget." },
+    { "nome": "Asta Twelvetrees", "personaggio": "Asta", "chi": "La sua migliore amica.", "fine": "Infermiera volontaria in Louisiana." },
+    { "nome": "D’arcy Bloom", "personaggio": "D'arcy", "chi": "Ha nascosto il bambino e lottato con l’alcol.", "fine": "Sobria, aiuta una giovane sciatrice." },
+    { "nome": "Sceriffo Mike Thompson", "personaggio": "Mike", "chi": "Finalmente crede agli alieni.", "fine": "Nel programma alieno del governo." },
+    { "nome": "Liv Baker", "personaggio": "Liv", "chi": "La vicesceriffa che ha sempre avuto ragione.", "fine": "Nel programma con Mike." },
+    { "nome": "Ben Hawthorne", "personaggio": "Ben", "chi": "Il sindaco, marito di Kate.", "fine": "Ha di nuovo suo figlio." },
+    { "nome": "Kate Hawthorne", "personaggio": "Kate", "chi": "Rapita più volte dai Grigi.", "fine": "Ha il bambino e torna al suo lavoro." },
+    { "nome": "Max Hawthorne", "personaggio": "Max", "chi": "Il figlio che vede gli alieni per quello che sono.", "fine": "Salvo." },
+    { "nome": "Joseph", "personaggio": "Joseph", "chi": "Innamorato di Asta, le chiede di sposarlo.", "fine": "Sfregiato dal Mantide." },
+    { "nome": "Heather", "personaggio": "Heather", "chi": "L’aliena da cui Harry ha avuto sei figli.", "fine": "Lo aspetta sul suo pianeta." }
+  ],
+  "ricorda": [
+    { "titolo": "Il bambino è a casa", "testo": "I Grigi hanno rinunciato a riprenderlo." },
+    { "titolo": "Il Mantide è morto", "testo": "Anche le uova sono state distrutte." },
+    { "titolo": "C’è un nuovo alieno a Patience", "testo": "Ha la faccia del dottor Stone e sta imparando a voler bene agli umani." },
+    { "titolo": "Il governo sa", "testo": "Ha trovato un’arma come quella di Harry e ha arruolato Mike e Liv." }
+  ],
+  "fonte": { "nome": "Wikipedia, Resident Alien (TV series)", "url": "https://en.wikipedia.org/wiki/Resident_Alien_(TV_series)" }
+}

@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/nerdubbio/AppShell";
+import { Poster } from "@/components/nerdubbio/Cards";
 import { groupVoteKey, nerdacoloApi, voteLeader, type GroupVote } from "@/lib/php/nerdacolo-client";
 import { useI18n, pageTitle } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { Crown, Loader2, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Share2, X } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/voto/$id")({
   head: () => ({ meta: [{ title: pageTitle("gruppo") }] }),
@@ -25,7 +26,8 @@ function GroupVotePage() {
   });
 
   const cast = useMutation({
-    mutationFn: ({ key, vote }: { key: string; vote: 1 | -1 | 0 }) => nerdacoloApi.castVote(id, key, vote),
+    mutationFn: ({ key, vote }: { key: string; vote: 1 | -1 | 0 }) =>
+      nerdacoloApi.castVote(id, key, vote),
     // Ottimistico: il voto si vede subito, poi il server conferma.
     onMutate: async ({ key, vote }) => {
       await qc.cancelQueries({ queryKey: groupVoteKey(id) });
@@ -67,15 +69,20 @@ function GroupVotePage() {
 
   if (q.isLoading) {
     return (
-      <AppShell title={t("vote.title")}>
-        <div className="grid min-h-[40vh] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-accent" /></div>
+      <AppShell title={t("vote.title")} back="/gruppo">
+        <p className="panel animate-pulse">{t("common.loading")}</p>
       </AppShell>
     );
   }
-  if (q.error || !q.data) {
+  if (!q.data) {
     return (
-      <AppShell title={t("vote.title")}>
-        <p className="glass rounded-2xl p-4 text-sm text-muted-foreground">{t("vote.loadError")}</p>
+      <AppShell title={t("vote.title")} back="/gruppo">
+        <p role="alert" className="mb-5 text-lg">
+          {t("vote.loadError")}
+        </p>
+        <Link to="/gruppo" className="btn-line">
+          {t("gruppo.title")}
+        </Link>
       </AppShell>
     );
   }
@@ -87,71 +94,88 @@ function GroupVotePage() {
     <AppShell
       title={t("vote.title")}
       subtitle={t("vote.subtitle", { name: v.createdBy, group: v.groupName })}
-      right={
-        <button type="button" onClick={() => void share()} aria-label={t("vote.share")}
-          className="grid h-9 w-9 place-items-center rounded-full bg-hero text-primary-foreground shadow-glow">
-          <Share2 className="h-4 w-4" />
-        </button>
-      }
+      back="/gruppo"
     >
-      <div className="glass mb-4 rounded-2xl p-3">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
-          {v.expired ? t("vote.winner") : t("vote.leading")}
-        </p>
+      <section className="panel mt-0" aria-live="polite">
         {leader ? (
-          <Link to="/media/$type/$id" params={{ type: leader.mediaType, id: String(leader.tmdbId) }}
-            className="mt-1 flex items-center gap-2 text-base font-extrabold hover:text-accent">
-            <Crown className="h-4 w-4 text-amber-300" /> {leader.title}
+          <Link
+            to="/media/$type/$id"
+            params={{ type: leader.mediaType, id: String(leader.tmdbId) }}
+            className="block"
+          >
+            <span className="font-semibold text-primary">
+              {t(v.expired ? "vote.winner" : "vote.leading")}
+            </span>
+            <span className="mt-1 block font-display text-[2.2rem] leading-none font-extrabold">
+              {leader.title}
+            </span>
           </Link>
         ) : (
-          <p className="mt-1 text-sm text-muted-foreground">{t("vote.noVotesYet")}</p>
+          <p className="font-semibold">{t("vote.noVotesYet")}</p>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-muted-foreground">
           {t("vote.votedCount", { n: v.voterCount, m: v.memberCount })}
-          {v.expired ? ` · ${t("vote.expired")}` : ""}
+          {v.expired && <>. {t("vote.expired")}</>}
         </p>
-      </div>
+      </section>
 
-      <div className="space-y-2">
+      <ul className="my-4">
         {v.candidates.map((c) => {
           const tally = v.tally[c.mediaKey] ?? { yes: 0, no: 0 };
           const mine = v.myVotes[c.mediaKey];
-          const isLeader = leader?.mediaKey === c.mediaKey;
           return (
-            <div key={c.mediaKey}
-              className={`glass flex items-center gap-3 rounded-2xl p-2.5 ${isLeader ? "ring-2 ring-accent" : ""}`}>
-              <Link to="/media/$type/$id" params={{ type: c.mediaType, id: String(c.tmdbId) }}
-                className="h-20 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-2">
-                {c.posterPath && <img src={c.posterPath} alt="" className="h-full w-full object-cover" loading="lazy" />}
+            <li key={c.mediaKey} className="media-row">
+              <Link
+                to="/media/$type/$id"
+                params={{ type: c.mediaType, id: String(c.tmdbId) }}
+                aria-label={c.title}
+              >
+                <Poster src={c.posterPath} title={c.title} />
               </Link>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{c.title}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {c.mediaType === "tv" ? t("home.seriesShort") : t("home.movieShort")}
-                  {c.releaseYear ? ` · ${c.releaseYear}` : ""}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">👍 {tally.yes} · 👎 {tally.no}</p>
-              </div>
+              <span className="min-w-0">
+                <span className="line-clamp-2 leading-tight font-semibold">{c.title}</span>
+                <span className="block text-[0.9375rem] text-muted-foreground">
+                  {t(c.mediaType === "tv" ? "home.seriesShort" : "home.movieShort")}
+                  {c.releaseYear ? ` ${c.releaseYear}` : ""}
+                </span>
+                <span className="block text-[0.9375rem] text-accent tabular-nums">
+                  {t("vote.tally", { yes: tally.yes, no: tally.no })}
+                </span>
+              </span>
               {!v.expired && (
-                <div className="flex shrink-0 gap-1.5">
-                  <button type="button" aria-pressed={mine === 1} aria-label="👍"
-                    onClick={() => cast.mutate({ key: c.mediaKey, vote: mine === 1 ? 0 : 1 })}
-                    className={`grid h-10 w-10 place-items-center rounded-full transition active:scale-90 ${
-                      mine === 1 ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted-foreground"}`}>
-                    <ThumbsUp className="h-4 w-4" />
-                  </button>
-                  <button type="button" aria-pressed={mine === -1} aria-label="👎"
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={mine === -1}
+                    aria-label={t("vote.no", { title: c.title })}
                     onClick={() => cast.mutate({ key: c.mediaKey, vote: mine === -1 ? 0 : -1 })}
-                    className={`grid h-10 w-10 place-items-center rounded-full transition active:scale-90 ${
-                      mine === -1 ? "bg-destructive text-white" : "bg-surface-2 text-muted-foreground"}`}>
-                    <ThumbsDown className="h-4 w-4" />
+                    className={`tick ${mine === -1 ? "border-destructive bg-destructive text-destructive-foreground" : ""}`}
+                  >
+                    <X className="size-6" aria-hidden />
                   </button>
-                </div>
+                  <button
+                    type="button"
+                    aria-pressed={mine === 1}
+                    data-on={mine === 1}
+                    aria-label={t("vote.yes", { title: c.title })}
+                    onClick={() => cast.mutate({ key: c.mediaKey, vote: mine === 1 ? 0 : 1 })}
+                    className="tick"
+                  >
+                    <Check className="size-6" aria-hidden />
+                  </button>
+                </span>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
+
+      {!v.expired && (
+        <button type="button" onClick={() => void share()} className="btn-line">
+          <Share2 aria-hidden />
+          {t("vote.share")}
+        </button>
+      )}
     </AppShell>
   );
 }

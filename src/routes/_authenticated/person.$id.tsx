@@ -1,189 +1,148 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { tmdbPerson } from "@/lib/tmdb/tmdb.functions";
-import { Loader2, Calendar, MapPin } from "lucide-react";
 import { useState } from "react";
-import { OverlayBackButton } from "@/components/nerdubbio/OverlayBackButton";
-import { useReturnPath, useSmartBack } from "@/lib/media-nav";
-import { localeToBcp47, useI18n, pageTitle } from "@/lib/i18n";
+import { BackButton } from "@/components/nerdubbio/AppShell";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { localeToBcp47, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
+import { useReturnPath } from "@/lib/media-nav";
+import { tmdbPerson, type PersonCredit } from "@/lib/tmdb/tmdb.functions";
+import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
 
 export const Route = createFileRoute("/_authenticated/person/$id")({
   head: () => ({ meta: [{ title: pageTitle("person") }] }),
   component: PersonPage,
 });
 
-function PersonPage() {
-  const { t, locale } = useI18n();
-  const { id } = Route.useParams();
-  const goBack = useSmartBack("/app");
-  const returnPath = useReturnPath();
-  const personId = Number(id);
+const LONG_BIO = 320;
 
-  const tmdbLocale = localeToBcp47(locale);
+function PersonPage() {
+  const { t, locale: language } = useI18n();
+  const { id } = Route.useParams();
+  const from = useReturnPath();
+  const personId = Number(id);
+  const locale = useTmdbLocale();
+  const [expanded, setExpanded] = useState(false);
+
   const q = useQuery({
-    queryKey: ["tmdb", "person", personId, tmdbLocale],
-    queryFn: () => tmdbPerson({ data: { personId, locale: tmdbLocale } }),
-    enabled: Number.isFinite(personId) && personId > 0,
+    queryKey: ["tmdb", "person", personId, locale],
+    queryFn: () => tmdbPerson({ data: { personId, locale } }),
+    enabled: Number.isInteger(personId) && personId > 0,
     staleTime: 1000 * 60 * 60,
   });
-
-  if (q.isLoading) {
-    return <PersonPageSkeleton onBack={goBack} />;
-  }
-  if (q.error || !q.data) {
-    return (
-      <div className="min-h-screen px-safe pt-safe pb-32">
-        <OverlayBackButton onClick={goBack} className="!relative !left-0 !top-0 mb-6" />
-        <p className="text-center text-destructive">{t("person.loadError")}</p>
-      </div>
-    );
-  }
-  const p = q.data.person;
-  const bcp47 = localeToBcp47(locale);
+  const p = q.data?.person;
+  useDocumentTitle(p?.name);
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(localeToBcp47(language), {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
 
   return (
-    <div className="min-h-screen pb-32">
-      <header className="relative px-safe pb-2">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-primary/15 to-transparent"
-        />
-        <OverlayBackButton onClick={goBack} />
-        <div className="relative z-10 flex gap-4 pt-14">
-          <ProfilePhoto url={p.profileUrl} name={p.name} />
-          <div className="min-w-0 flex flex-col justify-end pb-1">
-            <h1 className="text-2xl font-extrabold leading-tight">{p.name}</h1>
-            {p.knownFor && (
-              <p className="mt-0.5 text-xs uppercase tracking-widest text-accent">{p.knownFor}</p>
-            )}
-          </div>
+    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-16">
+      <BackButton fallback="/search" />
+      {q.isLoading ? (
+        <div className="mt-4 flex gap-4" role="status" aria-label={t("person.loading")}>
+          <span className="aspect-2/3 w-28 animate-pulse rounded-xl bg-surface" />
+          <span className="h-24 flex-1 animate-pulse rounded-xl bg-surface" />
         </div>
-      </header>
-
-      <div className="mx-auto max-w-md space-y-5 px-safe">
-        <div className="space-y-1 text-xs text-muted-foreground">
-          {p.birthday && (
-            <p className="flex items-center gap-1.5">
-              <Calendar className="h-3 w-3" /> {t("person.born", { date: formatDate(p.birthday, bcp47) })}
-              {p.deathday && t("person.died", { date: formatDate(p.deathday, bcp47) })}
-            </p>
-          )}
-          {p.placeOfBirth && (
-            <p className="flex items-center gap-1.5">
-              <MapPin className="h-3 w-3" /> {p.placeOfBirth}
-            </p>
-          )}
+      ) : !p ? (
+        <div className="panel" role="alert">
+          <p className="font-semibold">{t("person.loadError")}</p>
+          <button
+            type="button"
+            onClick={() => void q.refetch()}
+            className="min-h-11 font-semibold text-accent"
+          >
+            {t("media.retry")}
+          </button>
         </div>
-
-        {p.biography && <Biography text={p.biography} />}
-
-        {p.credits.length > 0 && (
-          <section>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider">{t("person.filmography")}</h2>
-            <div className="grid grid-cols-3 gap-3">
-              {p.credits.map((c) => (
-                <Link
-                  key={`${c.type}-${c.id}`}
-                  to="/media/$type/$id"
-                  params={{ type: c.type, id: `${c.type}-${c.id}` }}
-                  state={{ from: returnPath }}
-                  className="group"
-                >
-                  <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border bg-surface-2">
-                    {c.posterUrl ? (
-                      <img
-                        src={c.posterUrl}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                      />
-                    ) : null}
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-tight">{c.title}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {c.year || "—"} · {c.type === "tv" ? t("person.typeTv") : t("person.typeMovie")}
-                  </p>
-                  {c.character && (
-                    <p className="line-clamp-1 text-[10px] text-accent">{c.character}</p>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ProfilePhoto({ url, name }: { url?: string | null; name: string }) {
-  return (
-    <div className="relative h-36 w-28 shrink-0 overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-xl ring-2 ring-background">
-      {url ? (
-        <img src={url} alt={name} className="h-full w-full object-cover object-top" decoding="async" />
       ) : (
-        <div className="grid h-full w-full place-items-center text-3xl text-muted-foreground">
-          {name.charAt(0)}
-        </div>
+        <>
+          <header className="mt-3 flex items-end gap-4">
+            <Poster src={p.profileUrl} title={p.name} className="w-28! shrink-0" />
+            <h1 className="min-w-0 text-[2.9rem] leading-[0.95] break-words">{p.name}</h1>
+          </header>
+          <p className="mt-3 text-muted-foreground">
+            {p.birthday && (
+              <span className="block">{t("person.born", { date: day(p.birthday) })}</span>
+            )}
+            {p.deathday && (
+              <span className="block">{t("person.died", { date: day(p.deathday) })}</span>
+            )}
+            {p.placeOfBirth && <span className="block">{p.placeOfBirth}</span>}
+          </p>
+
+          {p.biography && (
+            <>
+              <p
+                className={`mt-5 leading-relaxed whitespace-pre-line ${
+                  !expanded && p.biography.length > LONG_BIO ? "line-clamp-6" : ""
+                }`}
+              >
+                {p.biography}
+              </p>
+              {p.biography.length > LONG_BIO && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((v) => !v)}
+                  className="min-h-11 font-semibold text-accent"
+                >
+                  {t(expanded ? "person.readLess" : "person.readMore")}
+                </button>
+              )}
+            </>
+          )}
+
+          {p.credits.length > 6 && (
+            <Credits title={t("person.knownFor")} items={p.knownForCredits} from={from} />
+          )}
+          <Credits title={t("person.filmography")} items={p.credits} from={from} />
+          <Credits title={t("person.guest")} items={p.guestCredits} from={from} />
+        </>
       )}
-    </div>
+    </main>
   );
 }
 
-function PersonPageSkeleton({ onBack }: { onBack: () => void }) {
+function Credits({ title, items, from }: { title: string; items: PersonCredit[]; from: string }) {
   const { t } = useI18n();
-
+  // TMDB dà i ruoli in inglese: si traducono le note ricorrenti, i nomi dei personaggi restano.
+  const role = (c: PersonCredit) =>
+    c.role === "cast"
+      ? c.character
+          .replace(/\s*\(([^)]*)\)/g, (all, note: string) =>
+            /voice/i.test(note)
+              ? ` (${t("person.voice")})`
+              : /uncredited|archive/i.test(note)
+                ? ""
+                : all,
+          )
+          .replace(/^Narrator\b/i, t("person.narrator"))
+      : null;
+  if (!items.length) return null;
   return (
-    <div className="min-h-screen pb-32">
-      <header className="relative px-safe pb-2">
-        <OverlayBackButton onClick={onBack} />
-        <div className="relative z-10 flex gap-4 pt-14">
-          <div className="h-36 w-28 shrink-0 animate-pulse rounded-2xl bg-surface-2 ring-2 ring-background" />
-          <div className="flex min-w-0 flex-1 flex-col justify-end gap-2 pb-1">
-            <div className="h-7 w-4/5 max-w-[220px] animate-pulse rounded-lg bg-surface-2" />
-            <div className="h-3 w-1/2 max-w-[140px] animate-pulse rounded bg-surface-2" />
-          </div>
-        </div>
-        <p className="relative z-10 mt-5 flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
-          {t("person.loading")}
-        </p>
-      </header>
-      <div className="mx-auto mt-6 max-w-md space-y-4 px-safe">
-        <div className="h-3 w-2/3 animate-pulse rounded bg-surface-2" />
-        <div className="space-y-2">
-          <div className="h-3 w-full animate-pulse rounded bg-surface-2" />
-          <div className="h-3 w-full animate-pulse rounded bg-surface-2" />
-          <div className="h-3 w-5/6 animate-pulse rounded bg-surface-2" />
-        </div>
+    <section className="mt-9">
+      <h2 className="mb-3 text-[1.9rem]">{title}</h2>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-5">
+        {items.map((c) => (
+          <Link
+            key={`${c.type}-${c.id}`}
+            to="/media/$type/$id"
+            params={{ type: c.type, id: String(c.id) }}
+            state={{ from }}
+          >
+            <Poster src={c.posterUrl} title={c.title} />
+            <span className="mt-1.5 line-clamp-2 text-[0.9375rem] leading-tight font-semibold">
+              {c.title}
+            </span>
+            <span className="line-clamp-2 text-sm leading-tight text-muted-foreground">
+              {[c.year || null, role(c)].filter(Boolean).join(", ")}
+            </span>
+          </Link>
+        ))}
       </div>
-    </div>
+    </section>
   );
-}
-
-function Biography({ text }: { text: string }) {
-  const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
-  const long = text.length > 320;
-  return (
-    <div>
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">{t("person.biography")}</p>
-      <p className={`mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground/90 ${!expanded && long ? "line-clamp-6" : ""}`}>
-        {text}
-      </p>
-      {long && (
-        <button onClick={() => setExpanded((v) => !v)} className="mt-1 text-xs font-semibold text-accent">
-          {expanded ? t("person.readLess") : t("person.readMore")}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function formatDate(iso: string, bcp47: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(bcp47, { day: "2-digit", month: "long", year: "numeric" });
-  } catch {
-    return iso;
-  }
 }

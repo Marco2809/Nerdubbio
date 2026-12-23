@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as InvitoRouteImport } from './routes/invito'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
@@ -26,19 +27,26 @@ import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedGruppoRouteImport } from './routes/_authenticated/gruppo'
 import { Route as AuthenticatedDubbioRouteImport } from './routes/_authenticated/dubbio'
 import { Route as AuthenticatedDaTvtimeRouteImport } from './routes/_authenticated/da-tvtime'
+import { Route as AuthenticatedCoppiaRouteImport } from './routes/_authenticated/coppia'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedAmiciRouteImport } from './routes/_authenticated/amici'
+import { Route as AuthenticatedVotoIdRouteImport } from './routes/_authenticated/voto.$id'
 import { Route as AuthenticatedProfiloSerieRouteImport } from './routes/_authenticated/profilo.serie'
 import { Route as AuthenticatedProfiloFilmRouteImport } from './routes/_authenticated/profilo.film'
 import { Route as AuthenticatedPersonIdRouteImport } from './routes/_authenticated/person.$id'
-import { Route as AuthenticatedVotoIdRouteImport } from './routes/_authenticated/voto.$id'
 import { Route as AuthenticatedDubbioRisultatoRouteImport } from './routes/_authenticated/dubbio.risultato'
+import { Route as AuthenticatedRaccontoIdSeasonRouteImport } from './routes/_authenticated/racconto.$id.$season'
 import { Route as AuthenticatedMediaTypeIdRouteImport } from './routes/_authenticated/media.$type.$id'
 import { Route as AuthenticatedEpisodeIdSeasonEpisodeRouteImport } from './routes/_authenticated/episode.$id.$season.$episode'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitoRoute = InvitoRouteImport.update({
+  id: '/invito',
+  path: '/invito',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -121,6 +129,11 @@ const AuthenticatedDaTvtimeRoute = AuthenticatedDaTvtimeRouteImport.update({
   path: '/da-tvtime',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCoppiaRoute = AuthenticatedCoppiaRouteImport.update({
+  id: '/coppia',
+  path: '/coppia',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   id: '/app',
   path: '/app',
@@ -129,6 +142,11 @@ const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
 const AuthenticatedAmiciRoute = AuthenticatedAmiciRouteImport.update({
   id: '/amici',
   path: '/amici',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedVotoIdRoute = AuthenticatedVotoIdRouteImport.update({
+  id: '/voto/$id',
+  path: '/voto/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfiloSerieRoute =
@@ -148,16 +166,17 @@ const AuthenticatedPersonIdRoute = AuthenticatedPersonIdRouteImport.update({
   path: '/person/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedVotoIdRoute = AuthenticatedVotoIdRouteImport.update({
-  id: '/voto/$id',
-  path: '/voto/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDubbioRisultatoRoute =
   AuthenticatedDubbioRisultatoRouteImport.update({
     id: '/risultato',
     path: '/risultato',
     getParentRoute: () => AuthenticatedDubbioRoute,
+  } as any)
+const AuthenticatedRaccontoIdSeasonRoute =
+  AuthenticatedRaccontoIdSeasonRouteImport.update({
+    id: '/racconto/$id/$season',
+    path: '/racconto/$id/$season',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMediaTypeIdRoute =
   AuthenticatedMediaTypeIdRouteImport.update({
@@ -175,9 +194,11 @@ const AuthenticatedEpisodeIdSeasonEpisodeRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/invito': typeof InvitoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
+  '/coppia': typeof AuthenticatedCoppiaRoute
   '/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/gruppo': typeof AuthenticatedGruppoRoute
@@ -193,18 +214,21 @@ export interface FileRoutesByFullPath {
   '/u/$handle': typeof UHandleRoute
   '/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/person/$id': typeof AuthenticatedPersonIdRoute
-  '/voto/$id': typeof AuthenticatedVotoIdRoute
   '/profilo/film': typeof AuthenticatedProfiloFilmRoute
   '/profilo/serie': typeof AuthenticatedProfiloSerieRoute
+  '/voto/$id': typeof AuthenticatedVotoIdRoute
   '/media/$type/$id': typeof AuthenticatedMediaTypeIdRoute
+  '/racconto/$id/$season': typeof AuthenticatedRaccontoIdSeasonRoute
   '/episode/$id/$season/$episode': typeof AuthenticatedEpisodeIdSeasonEpisodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/invito': typeof InvitoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
+  '/coppia': typeof AuthenticatedCoppiaRoute
   '/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/gruppo': typeof AuthenticatedGruppoRoute
@@ -220,10 +244,11 @@ export interface FileRoutesByTo {
   '/u/$handle': typeof UHandleRoute
   '/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/person/$id': typeof AuthenticatedPersonIdRoute
-  '/voto/$id': typeof AuthenticatedVotoIdRoute
   '/profilo/film': typeof AuthenticatedProfiloFilmRoute
   '/profilo/serie': typeof AuthenticatedProfiloSerieRoute
+  '/voto/$id': typeof AuthenticatedVotoIdRoute
   '/media/$type/$id': typeof AuthenticatedMediaTypeIdRoute
+  '/racconto/$id/$season': typeof AuthenticatedRaccontoIdSeasonRoute
   '/episode/$id/$season/$episode': typeof AuthenticatedEpisodeIdSeasonEpisodeRoute
 }
 export interface FileRoutesById {
@@ -231,9 +256,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/invito': typeof InvitoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/amici': typeof AuthenticatedAmiciRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
+  '/_authenticated/coppia': typeof AuthenticatedCoppiaRoute
   '/_authenticated/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/_authenticated/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/_authenticated/gruppo': typeof AuthenticatedGruppoRoute
@@ -249,10 +276,11 @@ export interface FileRoutesById {
   '/u/$handle': typeof UHandleRoute
   '/_authenticated/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/_authenticated/person/$id': typeof AuthenticatedPersonIdRoute
-  '/_authenticated/voto/$id': typeof AuthenticatedVotoIdRoute
   '/_authenticated/profilo/film': typeof AuthenticatedProfiloFilmRoute
   '/_authenticated/profilo/serie': typeof AuthenticatedProfiloSerieRoute
+  '/_authenticated/voto/$id': typeof AuthenticatedVotoIdRoute
   '/_authenticated/media/$type/$id': typeof AuthenticatedMediaTypeIdRoute
+  '/_authenticated/racconto/$id/$season': typeof AuthenticatedRaccontoIdSeasonRoute
   '/_authenticated/episode/$id/$season/$episode': typeof AuthenticatedEpisodeIdSeasonEpisodeRoute
 }
 export interface FileRouteTypes {
@@ -260,9 +288,11 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/invito'
     | '/reset-password'
     | '/amici'
     | '/app'
+    | '/coppia'
     | '/da-tvtime'
     | '/dubbio'
     | '/gruppo'
@@ -278,18 +308,21 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/dubbio/risultato'
     | '/person/$id'
-    | '/voto/$id'
     | '/profilo/film'
     | '/profilo/serie'
+    | '/voto/$id'
     | '/media/$type/$id'
+    | '/racconto/$id/$season'
     | '/episode/$id/$season/$episode'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/invito'
     | '/reset-password'
     | '/amici'
     | '/app'
+    | '/coppia'
     | '/da-tvtime'
     | '/dubbio'
     | '/gruppo'
@@ -305,19 +338,22 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/dubbio/risultato'
     | '/person/$id'
-    | '/voto/$id'
     | '/profilo/film'
     | '/profilo/serie'
+    | '/voto/$id'
     | '/media/$type/$id'
+    | '/racconto/$id/$season'
     | '/episode/$id/$season/$episode'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/invito'
     | '/reset-password'
     | '/_authenticated/amici'
     | '/_authenticated/app'
+    | '/_authenticated/coppia'
     | '/_authenticated/da-tvtime'
     | '/_authenticated/dubbio'
     | '/_authenticated/gruppo'
@@ -333,10 +369,11 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/_authenticated/dubbio/risultato'
     | '/_authenticated/person/$id'
-    | '/_authenticated/voto/$id'
     | '/_authenticated/profilo/film'
     | '/_authenticated/profilo/serie'
+    | '/_authenticated/voto/$id'
     | '/_authenticated/media/$type/$id'
+    | '/_authenticated/racconto/$id/$season'
     | '/_authenticated/episode/$id/$season/$episode'
   fileRoutesById: FileRoutesById
 }
@@ -344,6 +381,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  InvitoRoute: typeof InvitoRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UHandleRoute: typeof UHandleRoute
 }
@@ -355,6 +393,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invito': {
+      id: '/invito'
+      path: '/invito'
+      fullPath: '/invito'
+      preLoaderRoute: typeof InvitoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -469,6 +514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDaTvtimeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/coppia': {
+      id: '/_authenticated/coppia'
+      path: '/coppia'
+      fullPath: '/coppia'
+      preLoaderRoute: typeof AuthenticatedCoppiaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/app': {
       id: '/_authenticated/app'
       path: '/app'
@@ -481,6 +533,13 @@ declare module '@tanstack/react-router' {
       path: '/amici'
       fullPath: '/amici'
       preLoaderRoute: typeof AuthenticatedAmiciRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/voto/$id': {
+      id: '/_authenticated/voto/$id'
+      path: '/voto/$id'
+      fullPath: '/voto/$id'
+      preLoaderRoute: typeof AuthenticatedVotoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profilo/serie': {
@@ -504,19 +563,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPersonIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/voto/$id': {
-      id: '/_authenticated/voto/$id'
-      path: '/voto/$id'
-      fullPath: '/voto/$id'
-      preLoaderRoute: typeof AuthenticatedVotoIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dubbio/risultato': {
       id: '/_authenticated/dubbio/risultato'
       path: '/risultato'
       fullPath: '/dubbio/risultato'
       preLoaderRoute: typeof AuthenticatedDubbioRisultatoRouteImport
       parentRoute: typeof AuthenticatedDubbioRoute
+    }
+    '/_authenticated/racconto/$id/$season': {
+      id: '/_authenticated/racconto/$id/$season'
+      path: '/racconto/$id/$season'
+      fullPath: '/racconto/$id/$season'
+      preLoaderRoute: typeof AuthenticatedRaccontoIdSeasonRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/media/$type/$id': {
       id: '/_authenticated/media/$type/$id'
@@ -549,6 +608,7 @@ const AuthenticatedDubbioRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAmiciRoute: typeof AuthenticatedAmiciRoute
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
+  AuthenticatedCoppiaRoute: typeof AuthenticatedCoppiaRoute
   AuthenticatedDaTvtimeRoute: typeof AuthenticatedDaTvtimeRoute
   AuthenticatedDubbioRoute: typeof AuthenticatedDubbioRouteWithChildren
   AuthenticatedGruppoRoute: typeof AuthenticatedGruppoRoute
@@ -562,16 +622,18 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStatisticheRoute: typeof AuthenticatedStatisticheRoute
   AuthenticatedWatchlistRoute: typeof AuthenticatedWatchlistRoute
   AuthenticatedPersonIdRoute: typeof AuthenticatedPersonIdRoute
-  AuthenticatedVotoIdRoute: typeof AuthenticatedVotoIdRoute
   AuthenticatedProfiloFilmRoute: typeof AuthenticatedProfiloFilmRoute
   AuthenticatedProfiloSerieRoute: typeof AuthenticatedProfiloSerieRoute
+  AuthenticatedVotoIdRoute: typeof AuthenticatedVotoIdRoute
   AuthenticatedMediaTypeIdRoute: typeof AuthenticatedMediaTypeIdRoute
+  AuthenticatedRaccontoIdSeasonRoute: typeof AuthenticatedRaccontoIdSeasonRoute
   AuthenticatedEpisodeIdSeasonEpisodeRoute: typeof AuthenticatedEpisodeIdSeasonEpisodeRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAmiciRoute: AuthenticatedAmiciRoute,
   AuthenticatedAppRoute: AuthenticatedAppRoute,
+  AuthenticatedCoppiaRoute: AuthenticatedCoppiaRoute,
   AuthenticatedDaTvtimeRoute: AuthenticatedDaTvtimeRoute,
   AuthenticatedDubbioRoute: AuthenticatedDubbioRouteWithChildren,
   AuthenticatedGruppoRoute: AuthenticatedGruppoRoute,
@@ -585,11 +647,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStatisticheRoute: AuthenticatedStatisticheRoute,
   AuthenticatedWatchlistRoute: AuthenticatedWatchlistRoute,
   AuthenticatedPersonIdRoute: AuthenticatedPersonIdRoute,
-  AuthenticatedVotoIdRoute: AuthenticatedVotoIdRoute,
   AuthenticatedProfiloFilmRoute: AuthenticatedProfiloFilmRoute,
   AuthenticatedProfiloSerieRoute: AuthenticatedProfiloSerieRoute,
+  AuthenticatedVotoIdRoute: AuthenticatedVotoIdRoute,
   AuthenticatedMediaTypeIdRoute: AuthenticatedMediaTypeIdRoute,
-  AuthenticatedEpisodeIdSeasonEpisodeRoute: AuthenticatedEpisodeIdSeasonEpisodeRoute,
+  AuthenticatedRaccontoIdSeasonRoute: AuthenticatedRaccontoIdSeasonRoute,
+  AuthenticatedEpisodeIdSeasonEpisodeRoute:
+    AuthenticatedEpisodeIdSeasonEpisodeRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -599,9 +663,20 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  InvitoRoute: InvitoRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UHandleRoute: UHandleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

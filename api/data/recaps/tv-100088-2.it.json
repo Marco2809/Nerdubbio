@@ -1,0 +1,73 @@
+{
+  "breve": "Cinque anni dopo l’ospedale di Salt Lake City, Abby trova Joel e lo uccide davanti a Ellie: suo padre era il medico a cui Joel aveva sparato. Ellie parte per Seattle con Dina per vendicarsi e si trova in mezzo a una guerra. Tortura Nora e uccide Owen e Mel, gli amici di Abby, ma non lei. È Abby a trovare Ellie: uccide Jesse e le punta la pistola. Uno sparo, e la storia riparte dal suo punto di vista.",
+  "capitoli": [
+    {
+      "titolo": "Il silenzio tra Joel ed Ellie",
+      "episodi": "Episodio 1",
+      "testo": [
+        "**Joel** ed **Ellie** vivono a Jackson, ma quasi non si parlano. Joel va in terapia da **Gail**, che lo odia perché le ha ucciso il marito Eugene. A lei ammette di aver salvato Ellie, non a che prezzo.",
+        "Alla festa di Capodanno Ellie e **Dina** si baciano. Il barista Seth le insulta, Joel lo spinge via ed Ellie se la prende con Joel davanti a tutti.",
+        "Fuori ci sono due pericoli: i filamenti del fungo entrano in città da un tubo rotto e **Abby** è arrivata con quattro amici per uccidere Joel."
+      ]
+    },
+    {
+      "titolo": "La morte di Joel",
+      "episodi": "Episodio 2",
+      "testo": [
+        "Abby sveglia per sbaglio un’orda di infetti sotto la neve. A salvarla è proprio Joel, di pattuglia con Dina. Lei li porta al rifugio dei suoi amici, addormenta Dina e gli dice chi è: **la figlia del medico** che lui ha ucciso all’ospedale.",
+        "Gli spara a una gamba e lo massacra con una mazza da golf. Ellie arriva, la bloccano a terra e la costringono a guardare mentre Abby lo finisce. Ellie giura di ucciderla. Nelle stesse ore l’orda assalta Jackson e fa molte vittime."
+      ]
+    },
+    {
+      "titolo": "Verso Seattle",
+      "episodi": "Episodi 3–4",
+      "testo": [
+        "Tre mesi dopo Dina rivela che gli assassini fanno parte del **WLF**, la milizia che controlla Seattle. Il consiglio di Jackson nega una spedizione, così Ellie e Dina partono da sole.",
+        "A Seattle il WLF di **Isaac** è in guerra con i **Serafiti**, un gruppo religioso. Entrambi torturano e uccidono senza pietà.",
+        "In metropolitana Ellie si fa mordere per proteggere Dina e deve dirle che è immune. Dina le risponde con un altro segreto: è **incinta**. Le due si mettono insieme e decidono di andare avanti."
+      ]
+    },
+    {
+      "titolo": "Nora",
+      "episodi": "Episodio 5",
+      "testo": [
+        "**Jesse** e **Tommy** le hanno seguite per riportarle a casa. Dina viene ferita a una gamba da una freccia e Jesse la porta via.",
+        "Ellie prosegue da sola e chiude **Nora**, amica di Abby, in un seminterrato pieno di spore. Nora ormai è infetta e le racconta della strage di Joel. Ellie risponde che lo sapeva già, poi la picchia con un tubo per farsi dire dov’è Abby."
+      ]
+    },
+    {
+      "titolo": "Quello che Joel aveva confessato",
+      "episodi": "Episodio 6, nel passato",
+      "testo": [
+        "I compleanni di Ellie raccontano come si sono allontanati: la chitarra costruita da Joel, la visita al museo dello spazio, le prime liti.",
+        "La rottura arriva con **Eugene**. È stato morso, Joel promette di fargli salutare la moglie e invece gli spara. Poi mente a Gail, ed Ellie la informa. Da quella bugia capisce anche l’altra, quella sull’ospedale.",
+        "La notte di Capodanno Joel le dice tutta la verità e aggiunge che lo rifarebbe. Ellie non sa se potrà perdonarlo, ma vuole provarci. Poco dopo Joel muore."
+      ]
+    }
+  ],
+  "finale": [
+    "Ellie racconta tutto a Dina, che propone di tornare a casa. Ma l’indizio di Nora porta a un acquario ed Ellie ci va da sola, dopo essere scampata a un’esecuzione dei Serafiti.",
+    "Trova **Owen** e **Mel**, due amici di Abby. Owen prende una pistola, Ellie spara: il colpo uccide lui e ferisce a morte Mel, che era incinta. Mel la supplica di salvare il bambino, ma Ellie non può fare nulla.",
+    "Jesse e Tommy la riportano al teatro distrutta. Lì arriva Abby: **uccide Jesse**, ferisce Tommy e punta la pistola su Ellie. Si sente uno sparo e la scena si interrompe. Si torna a tre giorni prima, con Abby che si sveglia nella base del WLF."
+  ],
+  "chi": [
+    { "nome": "Ellie", "personaggio": "Ellie", "chi": "Immune al fungo. Cerca vendetta per Joel.", "fine": "Sotto tiro di Abby. Non si sa che cosa succeda dopo lo sparo." },
+    { "nome": "Joel Miller", "personaggio": "Joel", "chi": "L’ha salvata uccidendo le Luci e le ha mentito per anni.", "fine": "Ucciso da Abby." },
+    { "nome": "Abby", "personaggio": "Abby", "chi": "La figlia del medico ucciso da Joel, soldato del WLF.", "fine": "Viva. La storia riparte da lei." },
+    { "nome": "Dina", "personaggio": "Dina", "chi": "La compagna di Ellie, incinta.", "fine": "Ferita a una gamba, al teatro." },
+    { "nome": "Jesse", "personaggio": "Jesse", "chi": "L’amico che va a riprenderle a Seattle.", "fine": "Ucciso da Abby." },
+    { "nome": "Tommy Miller", "personaggio": "Tommy", "chi": "Il fratello di Joel.", "fine": "Ferito da Abby." },
+    { "nome": "Nora", "personaggio": "Nora", "chi": "Amica di Abby, lavora all’ospedale.", "fine": "Infetta e torturata da Ellie." },
+    { "nome": "Owen", "personaggio": "Owen", "chi": "Amico di Abby.", "fine": "Ucciso da Ellie." },
+    { "nome": "Mel", "personaggio": "Mel", "chi": "Amica di Abby, incinta.", "fine": "Uccisa dallo stesso colpo." },
+    { "nome": "Isaac", "personaggio": "Isaac", "chi": "Il capo del WLF.", "fine": "In guerra con i Serafiti." }
+  ],
+  "ricorda": [
+    { "titolo": "Lo sparo al teatro", "testo": "Non si vede chi colpisce chi." },
+    { "titolo": "Si ricomincia da tre giorni prima", "testo": "La storia passa ad Abby, chiamata da Isaac insieme a Manny." },
+    { "titolo": "Ellie sapeva tutto", "testo": "Joel le aveva confessato la strage e lei voleva provare a perdonarlo." },
+    { "titolo": "Il bambino di Dina", "testo": "Dina vorrebbe tornare a Jackson. Ellie ha scelto la vendetta." },
+    { "titolo": "Il fungo è arrivato a Jackson", "testo": "I filamenti erano entrati in città da un tubo rotto." }
+  ],
+  "fonte": { "nome": "Wikipedia, The Last of Us season 2", "url": "https://en.wikipedia.org/wiki/The_Last_of_Us_season_2" }
+}

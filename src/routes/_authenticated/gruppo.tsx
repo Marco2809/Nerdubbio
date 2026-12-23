@@ -1,208 +1,243 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { AppShell } from "@/components/nerdubbio/AppShell";
-import { Users, Plus, ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
+import { AppShell } from "@/components/nerdubbio/AppShell";
+import { CardDeck } from "@/components/nerdubbio/Cards";
+import { ConfirmDialog } from "@/components/nerdubbio/ConfirmDialog";
+import { PersonLabel, personName } from "@/components/nerdubbio/PersonRow";
+import { pageTitle, useI18n } from "@/lib/i18n";
+import {
+  SOCIAL_FRIENDS_KEY,
+  SOCIAL_GROUPS_KEY,
+  socialApi,
+  type Group,
+  type PublicUser,
+} from "@/lib/php/social-client";
 import { toast } from "@/lib/toast";
-import { SOCIAL_GROUPS_KEY, socialApi, type Group } from "@/lib/php/social-client";
-import { useI18n, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/gruppo")({
   head: () => ({ meta: [{ title: pageTitle("gruppo") }] }),
-  component: Gruppo,
+  component: GroupPage,
 });
 
-function Gruppo() {
+type Groups = { groups: Group[] };
+
+function GroupPage() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const [newName, setNewName] = useState("");
-  const [inviteHandle, setInviteHandle] = useState("");
-  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: SOCIAL_GROUPS_KEY,
-    queryFn: () => socialApi.groups(),
-  });
+  const query = useQuery({ queryKey: SOCIAL_GROUPS_KEY, queryFn: () => socialApi.groups() });
+  const groups = query.data?.groups ?? [];
+  const active = groups.find((g) => g.id === activeId) ?? groups[0] ?? null;
 
-  const groups = data?.groups ?? [];
-  const active = groups.find((g) => g.id === activeGroupId) ?? groups[0] ?? null;
-
-  const mutateGroups = useMutation({
-    mutationFn: async (fn: () => Promise<{ groups: Group[] }>) => fn(),
-    onSuccess: (res) => {
-      qc.setQueryData(SOCIAL_GROUPS_KEY, res);
-      if (!activeGroupId && res.groups[0]) setActiveGroupId(res.groups[0].id);
-    },
+  const change = useMutation({
+    mutationFn: (fn: () => Promise<Groups>) => fn(),
+    onSuccess: (res) => qc.setQueryData(SOCIAL_GROUPS_KEY, res),
     onError: (e: Error) => toast.error(e.message),
   });
 
-  async function createGroup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newName.trim()) return;
-    mutateGroups.mutate(() => socialApi.groupCreate(newName.trim()));
-    setNewName("");
-  }
+  const create = () => {
+    if (!name.trim()) return;
+    const before = new Set(groups.map((g) => g.id));
+    change.mutate(() => socialApi.groupCreate(name.trim()), {
+      onSuccess: (res) => {
+        setName("");
+        setActiveId(res.groups.find((g) => !before.has(g.id))?.id ?? null);
+      },
+    });
+  };
 
-  function inviteMember(e: React.FormEvent) {
-    e.preventDefault();
-    if (!active || !inviteHandle.trim()) return;
-    mutateGroups.mutate(() =>
-      socialApi.groupAddMember(active.id, inviteHandle.trim().replace(/^@/, "")),
-    );
-    setInviteHandle("");
-    toast.success(t("gruppo.inviteSent"));
-  }
+  // Il server accetta solo amici: si scelgono dall'elenco invece di scriverne il nome.
+  const friends = useQuery({ queryKey: SOCIAL_FRIENDS_KEY, queryFn: () => socialApi.friends() });
+  const addable = (friends.data?.friends ?? []).filter(
+    (f) => !active?.members.some((m) => m.handle === f.handle),
+  );
+
+  const invite = (friend: PublicUser) => {
+    if (!active) return;
+    change.mutate(() => socialApi.groupAddMember(active.id, friend.handle), {
+      onSuccess: () => toast.success(personName(friend), { description: t("gruppo.inviteSent") }),
+    });
+  };
 
   return (
-    <AppShell>
-      <Link to="/profile" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <ArrowLeft className="h-3 w-3" /> {t("gruppo.back")}
-      </Link>
-      <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-hero text-primary-foreground shadow-glow-pink">
-          <Users className="h-6 w-6" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-extrabold">{t("gruppo.title")}</h1>
-          <p className="text-xs text-muted-foreground">{t("gruppo.subtitle")}</p>
+    <AppShell title={t("gruppo.title")} subtitle={t("gruppo.subtitle")} back="/profile">
+      {query.isLoading && <p className="panel animate-pulse">{t("common.loading")}</p>}
+      {query.isError && (
+        <div role="alert" className="panel">
+          <p>{t("gruppo.loadError")}</p>
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            className="min-h-11 font-semibold text-accent"
+          >
+            {t("common.tryAgain")}
+          </button>
         </div>
-      </div>
-
-      <form onSubmit={createGroup} className="mt-6 flex gap-2">
-        <input
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder={t("gruppo.namePlaceholder")}
-          className="flex-1 rounded-2xl border border-border bg-surface/60 px-4 py-3 text-sm outline-none focus:border-accent"
-        />
-        <button
-          type="submit"
-          disabled={mutateGroups.isPending}
-          className="rounded-2xl bg-hero px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
-      </form>
-
-      {isLoading && (
-        <p className="mt-6 text-center text-sm text-muted-foreground animate-pulse">{t("gruppo.loading")}</p>
       )}
 
-      {groups.length > 0 && (
-        <section className="mt-6">
-          <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">{t("gruppo.yourGroups")}</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {groups.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => setActiveGroupId(g.id)}
-                className={`shrink-0 rounded-2xl px-4 py-2 text-sm font-semibold ${
-                  active?.id === g.id ? "bg-hero text-primary-foreground" : "glass text-muted-foreground"
-                }`}
-              >
-                {g.name}
-              </button>
-            ))}
-          </div>
-        </section>
+      {groups.length > 1 && (
+        <div className="pills">
+          {groups.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-pressed={active?.id === g.id}
+              onClick={() => setActiveId(g.id)}
+              className="pill"
+            >
+              {g.name}
+            </button>
+          ))}
+        </div>
       )}
 
       {active && (
         <>
-          <section className="mt-6">
-            <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">{t("gruppo.members")}</p>
-            <div className="grid grid-cols-2 gap-2">
-              {active.members.map((m) => (
-                <div key={m.id} className="glass flex items-center gap-2 rounded-2xl p-3">
-                  {m.avatar_url ? (
-                    <img src={m.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
-                  ) : (
-                    <div className="grid h-9 w-9 place-items-center rounded-full bg-hero text-xs font-bold text-primary-foreground">
-                      {(m.display_name || m.handle).charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold">{m.display_name || m.handle}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">
-                      {m.role === "owner" ? t("gruppo.admin") : `@${m.handle}`}
-                    </p>
-                  </div>
-                  {active.is_owner && m.role !== "owner" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        mutateGroups.mutate(() => socialApi.groupRemoveMember(active.id, m.id!))
-                      }
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <form onSubmit={inviteMember} className="mt-4 flex gap-2">
-            <input
-              value={inviteHandle}
-              onChange={(e) => setInviteHandle(e.target.value)}
-              placeholder={t("gruppo.invitePlaceholder")}
-              className="flex-1 rounded-2xl border border-border bg-surface/60 px-4 py-2 text-sm outline-none focus:border-accent"
-            />
-            <button
-              type="submit"
-              disabled={mutateGroups.isPending}
-              className="rounded-2xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
-            >
-              {t("gruppo.invite")}
-            </button>
-          </form>
-
-          <Link
-            to="/dubbio"
-            search={{ group: active.id }}
-            className="mt-6 block overflow-hidden rounded-3xl bg-hero p-5 shadow-glow-pink"
-          >
-            <div className="flex items-center gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/30 text-2xl">🔮</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs uppercase tracking-widest text-white/70">{t("gruppo.dubbioKicker")}</p>
-                <p className="text-lg font-extrabold text-white">{t("gruppo.dubbioCta")}</p>
-                <p className="mt-0.5 text-xs text-white/80">
-                  {t("gruppo.dubbioHint", { count: active.members.length })}
-                </p>
-              </div>
-              <span className="text-lg font-bold text-white">→</span>
-            </div>
+          <Link to="/dubbio" search={{ group: active.id }} className="bleed mt-3 block">
+            <CardDeck />
+            <span className="btn-main relative z-10">{t("gruppo.dubbioCta")}</span>
           </Link>
 
-          {active.is_owner && (
-            <button
-              type="button"
-              disabled={mutateGroups.isPending}
-              onClick={() => mutateGroups.mutate(() => socialApi.groupDelete(active.id))}
-              className="mt-4 w-full rounded-2xl py-2 text-sm text-destructive"
-            >
-              {t("gruppo.deleteGroup")}
-            </button>
-          )}
+          <section className="mt-9">
+            <h2 className="text-[1.9rem]">{active.name}</h2>
+            <ul className="mt-2" aria-label={t("gruppo.members")}>
+              {active.members.map((m) => (
+                <li key={m.id ?? m.handle} className="flex min-h-[4.25rem] items-center gap-3">
+                  <PersonLabel
+                    person={m}
+                    note={m.role === "owner" ? t("gruppo.admin") : undefined}
+                  />
+                  {active.is_owner && m.role !== "owner" && (
+                    <ConfirmDialog
+                      title={t("gruppo.removeTitle", { name: personName(m) })}
+                      text={t("gruppo.removeHint")}
+                      confirm={t("friends.remove")}
+                      onConfirm={() =>
+                        change.mutate(() => socialApi.groupRemoveMember(active.id, m.id!))
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label={t("gruppo.removeMember", { name: personName(m) })}
+                        className="grid size-11 place-items-center text-accent"
+                      >
+                        <X className="size-6" aria-hidden />
+                      </button>
+                    </ConfirmDialog>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {addable.length > 0 && (
+              <>
+                <h3 className="mt-5 mb-2 font-body text-base font-semibold text-accent">
+                  {t("gruppo.invite")}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {addable.map((f) => (
+                    <button
+                      key={f.id ?? f.handle}
+                      type="button"
+                      disabled={change.isPending}
+                      onClick={() => invite(f)}
+                      className="pill"
+                    >
+                      <Plus className="size-5 text-accent" aria-hidden />
+                      {personName(f)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {friends.data?.friends.length === 0 && (
+              <Link
+                to="/amici"
+                className="inline-flex min-h-11 items-center font-semibold text-accent"
+              >
+                {t("gruppo.noFriends")}
+              </Link>
+            )}
+          </section>
         </>
       )}
 
-      {!isLoading && groups.length === 0 && (
-        <p className="mt-6 glass rounded-2xl p-4 text-sm text-muted-foreground">
-          {t("gruppo.empty")}{" "}
-          <Link to="/amici" className="text-accent underline">{t("gruppo.friendsLink")}</Link>
-        </p>
+      {query.isSuccess && (
+        <section className="mt-9">
+          <h2 className="mb-3 text-[1.9rem]">{t("gruppo.newGroup")}</h2>
+          <TextForm
+            label={t("gruppo.namePlaceholder")}
+            value={name}
+            onChange={setName}
+            action={t("gruppo.create")}
+            busy={change.isPending}
+            onSubmit={create}
+          />
+        </section>
       )}
 
-      {mutateGroups.isPending && (
-        <div className="fixed inset-x-0 bottom-24 flex justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-accent" />
-        </div>
+      {active?.is_owner && (
+        <ConfirmDialog
+          title={t("gruppo.deleteTitle", { name: active.name })}
+          text={t("gruppo.deleteHint")}
+          confirm={t("gruppo.deleteGroup")}
+          onConfirm={() => change.mutate(() => socialApi.groupDelete(active.id))}
+        >
+          <button
+            type="button"
+            disabled={change.isPending}
+            className="mt-9 min-h-11 font-semibold text-destructive"
+          >
+            {t("gruppo.deleteGroup")}
+          </button>
+        </ConfirmDialog>
       )}
     </AppShell>
+  );
+}
+
+function TextForm({
+  label,
+  value,
+  onChange,
+  action,
+  busy,
+  onSubmit,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  action: string;
+  busy: boolean;
+  onSubmit: () => void;
+}) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+      className="mt-2 flex gap-2"
+    >
+      <span className="field min-w-0 flex-1">
+        <input
+          value={value}
+          maxLength={60}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={label}
+          aria-label={label}
+        />
+      </span>
+      <button
+        type="submit"
+        disabled={busy || !value.trim()}
+        className="btn-line w-auto min-h-[50px]"
+      >
+        {action}
+      </button>
+    </form>
   );
 }

@@ -1,175 +1,144 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Flame, Star, User } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { Avatar, personName } from "@/components/nerdubbio/PersonRow";
 import { Wordmark } from "@/components/nerdubbio/Wordmark";
-import { socialApi } from "@/lib/php/social-client";
 import { useAuthUser } from "@/hooks/use-auth-user";
-import { I18nProvider, normalizeLocale, useI18n, pageTitle, useDocumentTitle } from "@/lib/i18n";
-import { useUserStore } from "@/lib/user-store";
+import { I18nProvider, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
+import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
+import { socialApi, type PublicMediaItem } from "@/lib/php/social-client";
 
 export const Route = createFileRoute("/u/$handle")({
   head: ({ params }) => ({
     meta: [{ title: pageTitle("publicProfile", "it", { handle: params.handle }) }],
   }),
-  component: PublicProfilePageWrapper,
+  component: PublicProfilePage,
 });
 
-function PublicProfilePageWrapper() {
-  const { state } = useUserStore();
-  const [locale, setLocale] = useState(() => normalizeLocale(state.language));
-
-  useEffect(() => {
-    if (state.language) {
-      setLocale(normalizeLocale(state.language));
-      return;
-    }
-    if (typeof navigator !== "undefined") {
-      setLocale(normalizeLocale(navigator.language.slice(0, 2)));
-    }
-  }, [state.language]);
-
+function PublicProfilePage() {
+  const [locale] = useGuestLocale();
   return (
     <I18nProvider locale={locale}>
-      <PublicProfilePage />
+      <PublicProfile />
     </I18nProvider>
   );
 }
 
-function PublicProfilePage() {
+function PublicProfile() {
   const { t } = useI18n();
   const { handle } = Route.useParams();
   useDocumentTitle(t("meta.publicProfile", { handle }));
-  const { profile: me } = useAuthUser();
-  const { data, isLoading, error } = useQuery({
+  const { user, profile: me } = useAuthUser();
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["public-profile", handle],
     queryFn: () => socialApi.publicProfile(handle),
+    retry: 1,
   });
 
-  const isMe = me?.handle === handle;
-
   return (
-    <div className="min-h-screen pb-10">
-      <div className="mx-auto max-w-md px-4 pt-6">
-        <div className="mb-6 flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <ArrowLeft className="h-3 w-3" /> Nerdubbio
+    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-12">
+      <Link to={user ? "/app" : "/"} className="inline-flex min-h-11 items-center">
+        <Wordmark withIcon />
+      </Link>
+
+      {isLoading && <p className="panel animate-pulse">{t("common.loading")}</p>}
+      {isError && (
+        <>
+          <h1 className="mt-6 text-[3.1rem] leading-[0.95]">{t("publicProfile.notFound")}</h1>
+          <p className="mt-2 mb-6 text-lg text-accent">
+            {t("publicProfile.notFoundHint", { handle })}
+          </p>
+          <Link to={user ? "/amici" : "/"} className="btn-main">
+            {t(user ? "account.friends" : "common.goHome")}
           </Link>
-          <Wordmark className="h-5 w-auto opacity-80" />
-        </div>
+        </>
+      )}
 
-        {isLoading && (
-          <p className="text-center text-sm text-muted-foreground animate-pulse">{t("publicProfile.loading")}</p>
-        )}
-
-        {error && (
-          <div className="glass rounded-3xl p-6 text-center">
-            <p className="font-semibold">{t("publicProfile.notFound")}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("publicProfile.notFoundHint", { handle })}</p>
-          </div>
-        )}
-
-        {data && (
-          <>
-            <div className="glass rounded-3xl p-5">
-              <div className="flex items-center gap-4">
-                {data.avatar_url ? (
-                  <img
-                    src={data.avatar_url}
-                    alt=""
-                    className="h-16 w-16 rounded-full object-cover ring-2 ring-hero/40"
-                  />
-                ) : (
-                  <div className="grid h-16 w-16 place-items-center rounded-full bg-hero text-2xl font-black text-primary-foreground">
-                    {(data.display_name || data.handle).charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-lg font-bold">{data.display_name || data.handle}</p>
-                  <p className="text-sm text-muted-foreground">@{data.handle}</p>
-                  {data.bio && <p className="mt-2 text-sm text-muted-foreground">{data.bio}</p>}
-                </div>
-              </div>
-              <div className="mt-4 flex gap-4 text-center text-sm">
-                <div className="flex-1">
-                  <p className="font-bold">{data.level}</p>
-                  <p className="text-[10px] uppercase text-muted-foreground">{t("publicProfile.level")}</p>
-                </div>
-                <div className="flex-1">
-                  <p className="flex items-center justify-center gap-1 font-bold">
-                    <Flame className="h-4 w-4 text-orange-400" /> {data.streak}
-                  </p>
-                  <p className="text-[10px] uppercase text-muted-foreground">{t("publicProfile.streak")}</p>
-                </div>
-                <div className="flex-1">
-                  <p className="font-bold">{data.xp}</p>
-                  <p className="text-[10px] uppercase text-muted-foreground">XP</p>
-                </div>
-              </div>
+      {data && (
+        <>
+          <header className="mt-4 flex items-center gap-4">
+            <Avatar person={data} className="size-20 text-3xl" />
+            <div className="min-w-0">
+              <h1 className="text-[2.6rem] leading-[0.95] break-words">{personName(data)}</h1>
+              <p className="mt-1 text-muted-foreground">@{data.handle}</p>
             </div>
-
-            {isMe && (
-              <Link
-                to="/profile"
-                className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-border py-3 text-sm font-semibold"
-              >
-                <User className="h-4 w-4" /> {t("publicProfile.editProfile")}
-              </Link>
-            )}
-
-            {data.watching.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-3 text-sm font-bold uppercase tracking-wider">{t("publicProfile.watching")}</h2>
-                <MediaGrid items={data.watching} />
-              </section>
-            )}
-
-            {data.topRated.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
-                  <Star className="h-4 w-4 text-accent" /> {t("publicProfile.topRated")}
-                </h2>
-                <MediaGrid items={data.topRated} showRating />
-              </section>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          </header>
+          {data.bio && <p className="mt-4 leading-relaxed break-words">{data.bio}</p>}
+          <dl className="numbers mt-6">
+            {(
+              [
+                [data.level, t("publicProfile.level")],
+                [data.xp, "XP"],
+                [data.streak, t("publicProfile.streak")],
+              ] as const
+            ).map(([value, label]) => (
+              <div key={label} className="flex flex-col-reverse justify-end">
+                <dt className="leading-tight text-muted-foreground">{label}</dt>
+                <dd>
+                  <b>{value}</b>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {me?.handle === handle && (
+            <Link to="/profile" className="btn-line mt-6">
+              {t("publicProfile.editProfile")}
+            </Link>
+          )}
+          {data.watching.length === 0 && data.topRated.length === 0 && (
+            <p className="mt-9 text-muted-foreground">{t("publicProfile.empty")}</p>
+          )}
+          <Titles title={t("publicProfile.watching")} items={data.watching} />
+          <Titles title={t("publicProfile.topRated")} items={data.topRated} rated />
+          {!user && (
+            <Link to="/auth" search={{ mode: "signup" }} className="btn-main mt-10">
+              {t("landing.start")}
+            </Link>
+          )}
+        </>
+      )}
+    </main>
   );
 }
 
-function MediaGrid({
+function Titles({
+  title,
   items,
-  showRating,
+  rated,
 }: {
-  items: { id: string; title?: string | null; posterUrl?: string | null; rating?: number | null; type?: string | null }[];
-  showRating?: boolean;
+  title: string;
+  items: PublicMediaItem[];
+  rated?: boolean;
 }) {
+  if (items.length === 0) return null;
   return (
-    <div className="grid grid-cols-3 gap-2">
-      {items.map((item) => {
-        const type = item.type ?? (item.id.startsWith("movie-") ? "movie" : "tv");
-        return (
+    <section className="mt-9">
+      <h2 className="mb-3 text-[1.9rem]">{title}</h2>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-5">
+        {items.map((item) => (
           <Link
             key={item.id}
             to="/media/$type/$id"
-            params={{ type, id: item.id }}
-            className="glass overflow-hidden rounded-2xl"
+            params={{
+              type: item.type ?? (item.id.startsWith("movie-") ? "movie" : "tv"),
+              id: item.id,
+            }}
+            className="min-w-0"
           >
-            {item.posterUrl ? (
-              <img src={item.posterUrl} alt="" loading="lazy" className="aspect-[2/3] w-full object-cover" />
-            ) : (
-              <div className="grid aspect-[2/3] place-items-center bg-surface-2 text-[10px] text-muted-foreground">
-                {item.title ?? "N/A"}
-              </div>
-            )}
-            {showRating && item.rating != null && (
-              <p className="px-2 py-1 text-center text-xs font-bold text-accent">{item.rating}/10</p>
-            )}
+            <span className="relative block">
+              <Poster src={item.posterUrl} title={item.title ?? ""} />
+              {rated && item.rating != null && (
+                <span className="absolute top-1.5 left-1.5 rounded-lg bg-background px-1.5 py-0.5 text-sm font-bold text-primary tabular-nums">
+                  {item.rating}
+                </span>
+              )}
+            </span>
+            <span className="mt-1.5 line-clamp-2 text-sm leading-tight font-semibold break-words">
+              {item.title}
+            </span>
           </Link>
-        );
-      })}
-    </div>
+        ))}
+      </div>
+    </section>
   );
 }
