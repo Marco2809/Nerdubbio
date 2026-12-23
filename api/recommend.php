@@ -2,6 +2,7 @@
 require_once __DIR__ . '/lib/helpers.php';
 require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/content.php';
 require_once __DIR__ . '/lib/recommend.php';
 cors();
 

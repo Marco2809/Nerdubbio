@@ -2,6 +2,7 @@
 // Serata sulla TV. Il televisore e gli ospiti non hanno account: contano il codice della stanza
 // e la ricevuta di ciascun telefono. Aprire, dare le carte e andare avanti spetta a chi invita.
 require_once __DIR__ . '/lib/helpers.php';
+require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/serata.php';
 
@@ -16,7 +17,6 @@ if (!$raw || strlen($raw) > 49152) api_err('invalid_payload');
 $input = json_decode($raw, true, 8);
 if (!is_array($input)) api_err('invalid_payload');
 
-require_once __DIR__ . '/lib/db.php';
 /** @var PDO $pdo */
 try {
     json_out(['room' => room_action($pdo, $action, $owner, $input)]);

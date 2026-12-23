@@ -1,6 +1,7 @@
 <?php
 // Serata sulla TV: si entra, ognuno gioca una carta dalla sua mano, poi si vota.
 require_once __DIR__ . '/duo.php';
+require_once __DIR__ . '/content.php';
 
 const ROOM_SECONDS = 4 * 3600;
 const ROOM_PLAYERS = 8;
@@ -25,7 +26,7 @@ function room_receipt(mixed $receipt): string {
 function room_name(mixed $name, array $players = []): string {
     $clean = is_string($name) ? preg_replace(['/\p{C}+/u', '/\s+/u'], ['', ' '], $name) : null;
     $clean = mb_substr(trim($clean ?? ''), 0, 14);
-    if ($clean === '') throw new DomainException('invalid_name', 400);
+    if ($clean === '' || content_forbidden($clean)) throw new DomainException('invalid_name', 400);
     foreach ($players as $p) {
         if (mb_strtolower($p['name']) === mb_strtolower($clean)) throw new DomainException('name_taken', 409);
     }

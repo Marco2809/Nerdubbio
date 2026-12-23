@@ -77,10 +77,12 @@ function recommend_send(PDO $pdo, string $userId, array $body): array {
     $accepted = array_flip(recommend_friend_ids($pdo, $userId));
     $mediaType = ($body['mediaType'] ?? '') === 'movie' ? 'movie' : (($body['mediaType'] ?? '') === 'tv' ? 'tv' : null);
     $title    = mb_substr((string) ($body['title'] ?? ''), 0, 255);
-    $poster   = $body['posterUrl'] ? mb_substr((string) $body['posterUrl'], 0, 512) : null;
+    $poster   = mb_substr((string) ($body['posterUrl'] ?? ''), 0, 512);
+    if (!preg_match('#^https://image\.tmdb\.org/#', $poster)) $poster = null;
     $year     = isset($body['year']) && $body['year'] !== null ? (int) $body['year'] : null;
     $message  = isset($body['message']) ? mb_substr(trim((string) $body['message']), 0, 500) : null;
     if ($message === '') $message = null;
+    content_require_clean($message);
 
     $ins = $pdo->prepare(
         'INSERT INTO recommendations (id, from_user, to_user, media_key, media_type, title, poster_url, year, message, status)

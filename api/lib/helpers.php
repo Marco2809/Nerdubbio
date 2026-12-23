@@ -114,7 +114,7 @@ function send_mail(string $to, string $subject, string $html): bool {
 
     $msg  = "From: $fromName <$from>\r\n";
     $msg .= "To: $to\r\n";
-    $msg .= "Subject: $subject\r\n";
+    $msg .= 'Subject: =?UTF-8?B?' . base64_encode($subject) . "?=\r\n";
     $msg .= "MIME-Version: 1.0\r\n";
     $msg .= "Content-Type: text/html; charset=UTF-8\r\n\r\n";
     $msg .= $html . "\r\n.";

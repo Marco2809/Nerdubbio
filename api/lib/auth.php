@@ -26,10 +26,26 @@ function jwt_verify(string $token): ?array {
     return $payload;
 }
 
-function require_auth(): array {
+/**
+ * Chi sta chiamando, o null. Il token da solo non basta: l'account deve esistere ancora, non essere
+ * sospeso e non aver chiuso le sessioni dopo che il token è stato creato (cambio password).
+ */
+function current_auth(): ?array {
+    global $pdo;
     $h = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     $token = str_starts_with($h, 'Bearer ') ? substr($h, 7) : '';
     $payload = $token ? jwt_verify($token) : null;
+    if (!$payload) return null;
+
+    $q = $pdo->prepare('SELECT sessions_from, suspended_at FROM users WHERE id = ?');
+    $q->execute([(string) ($payload['sub'] ?? '')]);
+    $account = $q->fetch();
+    if (!$account || $account['suspended_at'] !== null) return null;
+    return (int) ($payload['iat'] ?? 0) >= (int) $account['sessions_from'] ? $payload : null;
+}
+
+function require_auth(): array {
+    $payload = current_auth();
     if (!$payload) {
         http_response_code(401);
         die(json_encode(['error' => 'not_authenticated']));

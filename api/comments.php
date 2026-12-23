@@ -2,6 +2,8 @@
 require_once __DIR__ . '/lib/helpers.php';
 require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/content.php';
+require_once __DIR__ . '/lib/uploads.php';
 require_once __DIR__ . '/lib/comments.php';
 cors();
 
@@ -30,7 +32,7 @@ if ($action === 'mine') {
 if ($action === 'counts') {
     $mediaType = (string) ($_GET['type'] ?? $body['type'] ?? '');
     $tmdbId    = (int) ($_GET['tmdb_id'] ?? $body['tmdb_id'] ?? 0);
-    json_out(comments_counts($pdo, $mediaType, $tmdbId));
+    json_out(comments_counts($pdo, $userId, $mediaType, $tmdbId));
 }
 
 if ($action === 'replies') {

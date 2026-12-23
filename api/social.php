@@ -10,7 +10,7 @@ $body   = body();
 
 if ($action === 'public_profile') {
     $handle = strtolower(trim($_GET['handle'] ?? ($body['handle'] ?? '')));
-    $profile = social_public_profile($pdo, $handle);
+    $profile = social_public_profile($pdo, $handle, current_auth()['sub'] ?? null);
     if (!$profile) api_err('profile_not_found', 404);
     json_out($profile);
 }

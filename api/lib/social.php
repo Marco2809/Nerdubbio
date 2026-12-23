@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/content.php';
+require_once __DIR__ . '/moderation.php';
 
 function social_public_card(array $row): array {
     return [
@@ -15,12 +17,12 @@ function social_find_user_by_handle(PDO $pdo, string $handle): ?array {
     if ($handle === '' || !preg_match('/^[a-z0-9_]{3,24}$/', $handle)) return null;
 
     $stmt = $pdo->prepare(
-        'SELECT u.id, p.handle, p.display_name, p.avatar_url, p.bio,
+        'SELECT u.id, p.handle, p.display_name, p.avatar_url, p.bio, p.is_public,
                 s.level, s.streak_days, s.xp
          FROM profiles p
          JOIN users u ON u.id = p.id
          LEFT JOIN user_stats s ON s.user_id = p.id
-         WHERE p.handle = ?'
+         WHERE p.handle = ? AND u.suspended_at IS NULL'
     );
     $stmt->execute([$handle]);
     $row = $stmt->fetch();
@@ -50,9 +52,29 @@ function social_public_media(PDO $pdo, string $userId, int $limit = 12): array {
     }, $rows);
 }
 
-function social_public_profile(PDO $pdo, string $handle): ?array {
+/**
+ * Profilo visto da fuori. Se non è pubblico, cosa guarda e i numeri li vedono solo la persona e i suoi amici.
+ * Chi è stato bloccato non trova più il profilo di chi l'ha bloccato.
+ */
+function social_public_profile(PDO $pdo, string $handle, ?string $viewerId): ?array {
     $user = social_find_user_by_handle($pdo, $handle);
     if (!$user) return null;
+    $mine = $viewerId === $user['id'];
+    if ($viewerId !== null && !$mine && has_blocked($pdo, $user['id'], $viewerId)) return null;
+
+    $friendship = $viewerId !== null && !$mine ? social_friends_context($pdo, $viewerId, $user['id']) : null;
+    $card = [
+        'handle'       => $user['handle'],
+        'display_name' => $user['display_name'],
+        'avatar_url'   => $user['avatar_url'],
+        'bio'          => $user['bio'],
+        'blocked'      => $viewerId !== null && !$mine && has_blocked($pdo, $viewerId, $user['id']),
+        'private'      => false,
+        'friendship'   => $friendship,
+        'level'        => 1, 'streak' => 0, 'xp' => 0, 'watching' => [], 'topRated' => [],
+    ];
+    $open = $mine || $user['is_public'] || $friendship === 'accepted';
+    if (!$open || $card['blocked']) return array_replace($card, ['private' => !$open]);
 
     $watching = $pdo->prepare(
         "SELECT media_key, media_type, title, poster_url, year
@@ -61,11 +83,7 @@ function social_public_profile(PDO $pdo, string $handle): ?array {
     );
     $watching->execute([$user['id']]);
 
-    return [
-        'handle'       => $user['handle'],
-        'display_name' => $user['display_name'],
-        'avatar_url'   => $user['avatar_url'],
-        'bio'          => $user['bio'],
+    return array_replace($card, [
         'level'        => (int) ($user['level'] ?? 1),
         'streak'       => (int) ($user['streak_days'] ?? 0),
         'xp'           => (int) ($user['xp'] ?? 0),
@@ -77,7 +95,7 @@ function social_public_profile(PDO $pdo, string $handle): ?array {
             'year'      => $r['year'] !== null ? (int) $r['year'] : null,
         ], $watching->fetchAll()),
         'topRated'     => social_public_media($pdo, $user['id'], 8),
-    ];
+    ]);
 }
 
 function social_search_users(PDO $pdo, string $userId, string $query, int $limit = 20): array {
@@ -87,13 +105,16 @@ function social_search_users(PDO $pdo, string $userId, string $query, int $limit
     $stmt = $pdo->prepare(
         'SELECT p.id, p.handle, p.display_name, p.avatar_url, p.bio
          FROM profiles p
+         JOIN users u ON u.id = p.id AND u.suspended_at IS NULL
          WHERE p.id != ?
+           AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.id)
+                                                          OR (b.blocked_id = ? AND b.blocker_id = p.id))
            AND (p.handle LIKE ? OR p.display_name LIKE ?)
          ORDER BY p.handle ASC
          LIMIT ' . (int) $limit
     );
     $like = '%' . $q . '%';
-    $stmt->execute([$userId, $like, $like]);
+    $stmt->execute([$userId, $userId, $userId, $like, $like]);
     return array_map('social_public_card', $stmt->fetchAll());
 }
 
@@ -148,6 +169,9 @@ function social_send_friend_request(PDO $pdo, string $userId, string $handle): a
     $target = social_find_user_by_handle($pdo, $handle);
     if (!$target) api_err('user_not_found', 404);
     if ($target['id'] === $userId) api_err('cannot_add_self', 400);
+    // Chi è stato bloccato non deve capirlo da un errore diverso.
+    if (has_blocked($pdo, $target['id'], $userId)) api_err('user_not_found', 404);
+    if (has_blocked($pdo, $userId, $target['id'])) api_err('unblock_first', 403);
 
     $ctx = social_friends_context($pdo, $userId, $target['id']);
     if ($ctx === 'accepted') api_err('already_friends', 409);
@@ -234,8 +258,8 @@ function social_groups_list(PDO $pdo, string $userId): array {
 }
 
 /**
- * Contesto per il Dubbio di gruppo: gusti fusi dei membri.
- * - seenIds: unione dei titoli visti/in corso di TUTTI i membri (da escludere)
+ * Contesto per il Dubbio di gruppo: gusti fusi dei membri che chi chiede può vedere.
+ * - seenIds: unione dei loro titoli visti/in corso (da escludere)
  * - dismissedIds: unione degli scartati
  * - favoriteGenres: unione dei generi preferiti
  * - platforms: intersezione delle piattaforme (ignora chi non le ha impostate)
@@ -249,17 +273,23 @@ function social_group_context(PDO $pdo, string $userId, string $groupId): array 
 
     $ph = implode(',', array_fill(0, count($memberIds), '?'));
 
+    // Si uniscono solo i gusti che chi chiede può vedere: stare nello stesso gruppo non basta.
+    $tastes = $pdo->prepare('SELECT gm.user_id FROM group_members gm WHERE gm.group_id = ? AND ' . tastes_visible('gm.user_id'));
+    $tastes->execute([$groupId, ...tastes_viewer($userId)]);
+    $tasteIds = array_column($tastes->fetchAll(), 'user_id');
+    $tastePh = implode(',', array_fill(0, count($tasteIds), '?'));
+
     $seenStmt = $pdo->prepare(
         "SELECT DISTINCT media_key FROM user_media
-         WHERE user_id IN ($ph) AND status IN ('completed','watching','dropped')"
+         WHERE user_id IN ($tastePh) AND status IN ('completed','watching','dropped')"
     );
-    $seenStmt->execute($memberIds);
+    $seenStmt->execute($tasteIds);
     $seenIds = array_column($seenStmt->fetchAll(), 'media_key');
 
     $statsStmt = $pdo->prepare(
-        "SELECT favorite_genres, platforms, dismissed FROM user_stats WHERE user_id IN ($ph)"
+        "SELECT favorite_genres, platforms, dismissed FROM user_stats WHERE user_id IN ($tastePh)"
     );
-    $statsStmt->execute($memberIds);
+    $statsStmt->execute($tasteIds);
 
     $genres = [];
     $dismissed = [];
@@ -293,6 +323,7 @@ function social_group_context(PDO $pdo, string $userId, string $groupId): array 
 function social_group_create(PDO $pdo, string $userId, string $name): array {
     $name = trim($name);
     if ($name === '' || strlen($name) > 120) api_err('invalid_group_name', 400);
+    content_require_clean($name);
 
     $id = uuid();
     $pdo->beginTransaction();

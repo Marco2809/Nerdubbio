@@ -1,7 +1,8 @@
 <?php
 
 function make_unique_handle(PDO $pdo, string $seed): string {
-    $base = strtolower(preg_replace('/[^a-z0-9_]/', '', $seed) ?? '');
+    $plain = Normalizer::normalize($seed, Normalizer::FORM_D) ?: $seed;
+    $base = preg_replace('/[^a-z0-9_]/', '', strtolower($plain)) ?? '';
     if (strlen($base) < 3) $base = 'nerd' . $base;
     if (strlen($base) > 20) $base = substr($base, 0, 20);
 
@@ -18,17 +19,22 @@ function make_unique_handle(PDO $pdo, string $seed): string {
 }
 
 function bootstrap_new_user(PDO $pdo, string $userId, string $email, string $displayName, ?string $avatarUrl = null): void {
-    $name   = $displayName !== '' ? $displayName : (explode('@', $email)[0] ?: 'Nerd');
-    $handle = make_unique_handle($pdo, explode('@', $email)[0] ?: 'nerd');
+    // Mai ricavare nome e nome utente dall'email: li vedono gli altri.
+    $name   = $displayName !== '' ? $displayName : 'Nerd';
+    $handle = make_unique_handle($pdo, $name);
 
     $pdo->prepare(
         'INSERT INTO profiles (id, handle, display_name, avatar_url) VALUES (?, ?, ?, ?)'
     )->execute([$userId, $handle, $name, $avatarUrl]);
 
-    $hasAdmin = (bool) $pdo->query("SELECT 1 FROM user_roles WHERE role = 'admin' LIMIT 1")->fetch();
+    // Amministra solo chi si registra per primo in assoluto: se l'unico amministratore se ne va,
+    // il ruolo non deve passare a chi arriva dopo.
+    $others = $pdo->prepare('SELECT 1 FROM users WHERE id <> ? LIMIT 1');
+    $others->execute([$userId]);
+    $isFirst = !$others->fetch();
     $pdo->prepare('INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, ?)')
         ->execute([uuid(), $userId, 'user']);
-    if (!$hasAdmin) {
+    if ($isFirst) {
         $pdo->prepare('INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, ?)')
             ->execute([uuid(), $userId, 'admin']);
     }
@@ -39,7 +45,8 @@ function bootstrap_new_user(PDO $pdo, string $userId, string $email, string $dis
 
 function fetch_profile(PDO $pdo, string $userId): ?array {
     $stmt = $pdo->prepare(
-        'SELECT u.id, u.email, p.handle, p.display_name, p.avatar_url, p.bio
+        'SELECT u.id, u.email, p.handle, p.display_name, p.avatar_url, p.bio, p.is_public,
+                u.terms_accepted_at IS NOT NULL AS terms_accepted
          FROM users u
          JOIN profiles p ON p.id = u.id
          WHERE u.id = ?'
@@ -47,6 +54,8 @@ function fetch_profile(PDO $pdo, string $userId): ?array {
     $stmt->execute([$userId]);
     $profile = $stmt->fetch();
     if (!$profile) return null;
+    $profile['is_public'] = (bool) $profile['is_public'];
+    $profile['terms_accepted'] = (bool) $profile['terms_accepted'];
 
     $roles = $pdo->prepare('SELECT role FROM user_roles WHERE user_id = ?');
     $roles->execute([$userId]);

@@ -4,19 +4,40 @@ require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/google.php';
 require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/throttle.php';
+require_once __DIR__ . '/lib/content.php';
+require_once __DIR__ . '/lib/account.php';
 cors();
 
 $action = $_GET['action'] ?? '';
 $body   = body();
 
-if ($action === 'signup') {
-    $email = strtolower(trim($body['email'] ?? ''));
-    $pass  = $body['password'] ?? '';
-    $name  = trim($body['display_name'] ?? '');
+const PASSWORD_MIN = 8;
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 6) {
-        api_err('invalid_signup', 400);
-    }
+/** Nome mostrato agli altri: una riga, corto, senza caratteri invisibili. */
+function clean_name(mixed $name): string {
+    $s = is_string($name) ? preg_replace(['/\p{C}+/u', '/\s+/u'], ['', ' '], $name) : '';
+    return mb_substr(trim($s ?? ''), 0, 40);
+}
+
+function body_email(array $body): string {
+    return is_string($body['email'] ?? null) ? strtolower(trim($body['email'])) : '';
+}
+
+function body_password(array $body): string {
+    return is_string($body['password'] ?? null) ? $body['password'] : '';
+}
+
+if ($action === 'signup') {
+    $email = body_email($body);
+    $pass  = body_password($body);
+    $name  = clean_name($body['display_name'] ?? '');
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) api_err('invalid_signup', 400);
+    if (strlen($pass) < PASSWORD_MIN) api_err('password_too_short', 400);
+    if (empty($body['terms'])) api_err('terms_required', 400);
+    content_require_clean($name);
+    throttle($pdo, 'signup', client_ip(), 10, 60);
 
     $exists = $pdo->prepare('SELECT id FROM users WHERE email = ?');
     $exists->execute([$email]);
@@ -28,8 +49,8 @@ if ($action === 'signup') {
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
-            'INSERT INTO users (id, email, password_hash, display_name) VALUES (?, ?, ?, ?)'
-        )->execute([$id, $email, $hash, $name ?: explode('@', $email)[0]]);
+            'INSERT INTO users (id, email, password_hash, display_name, terms_accepted_at) VALUES (?, ?, ?, ?, NOW())'
+        )->execute([$id, $email, $hash, $name ?: 'Nerd']);
         bootstrap_new_user($pdo, $id, $email, $name);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -41,16 +62,27 @@ if ($action === 'signup') {
 }
 
 if ($action === 'login') {
-    $email = strtolower(trim($body['email'] ?? ''));
-    $pass  = $body['password'] ?? '';
+    $email = body_email($body);
+    $pass  = body_password($body);
+    $here  = $email . '|' . client_ip();
+    // Pochi errori dallo stesso posto, qualcuno in più in tutto: chi sbaglia altrove non chiude fuori il titolare.
+    throttle_check($pdo, 'login', $here, 8, 15);
+    throttle_check($pdo, 'login-email', $email, 40, 15);
+    throttle_check($pdo, 'login-ip', client_ip(), 60, 15);
 
     $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ?');
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
     if (!$user || !$user['password_hash'] || !password_verify($pass, $user['password_hash'])) {
+        throttle_hit($pdo, 'login', $here);
+        throttle_hit($pdo, 'login-email', $email);
+        throttle_hit($pdo, 'login-ip', client_ip());
         api_err('invalid_credentials', 401);
     }
+    if ($user['suspended_at'] !== null) api_err('account_suspended', 403);
+    throttle_clear($pdo, 'login', $here);
+    throttle_clear($pdo, 'login-email', $email);
 
     $profile = fetch_profile($pdo, $user['id']);
     if (!$profile) {
@@ -73,25 +105,36 @@ if ($action === 'google') {
 
     $email    = strtolower(trim($claims['email'] ?? ''));
     $sub      = (string) ($claims['sub'] ?? '');
-    $name     = trim($claims['name'] ?? '');
+    $name     = clean_name($claims['name'] ?? '');
+    if (content_forbidden($name)) $name = '';
     $avatar   = $claims['picture'] ?? null;
     $verified = !empty($claims['email_verified']);
 
     if (!$email || !$verified) api_err('google_email_unverified', 401);
 
-    $stmt = $pdo->prepare('SELECT * FROM users WHERE google_id = ? OR email = ? LIMIT 1');
-    $stmt->execute([$sub, $email]);
+    $stmt = $pdo->prepare('SELECT * FROM users WHERE google_id = ? OR email = ? ORDER BY google_id <=> ? DESC LIMIT 1');
+    $stmt->execute([$sub, $email, $sub]);
     $user = $stmt->fetch();
+    // Per il database «josé» e «jose» sono uguali: per collegare un account l'indirizzo deve coincidere davvero.
+    if ($user && $user['google_id'] !== $sub && strtolower($user['email']) !== $email) api_err('google_token_invalid', 401);
+    if ($user && $user['suspended_at'] !== null) api_err('account_suspended', 403);
 
     $pdo->beginTransaction();
     try {
         if ($user) {
+            // Primo accesso con Google su un account la cui email non è mai stata verificata: chi l'ha
+            // creato potrebbe non esserne il titolare. La sua password e le sue sessioni finiscono qui.
+            if (!$user['google_id'] && $user['password_hash'] && !$user['email_verified_at']) {
+                $pdo->prepare('UPDATE users SET password_hash = NULL, sessions_from = ? WHERE id = ?')
+                    ->execute([time(), $user['id']]);
+            }
             $pdo->prepare(
                 'UPDATE users SET google_id = COALESCE(google_id, ?),
                                   avatar_url = COALESCE(avatar_url, ?),
-                                  display_name = COALESCE(NULLIF(display_name, ""), ?)
+                                  display_name = COALESCE(NULLIF(display_name, ""), ?),
+                                  email_verified_at = COALESCE(email_verified_at, NOW())
                  WHERE id = ?'
-            )->execute([$sub, $avatar, $name ?: explode('@', $email)[0], $user['id']]);
+            )->execute([$sub, $avatar, $name ?: 'Nerd', $user['id']]);
             $id = $user['id'];
             if (!fetch_profile($pdo, $id)) {
                 bootstrap_new_user($pdo, $id, $email, $name, $avatar);
@@ -102,9 +145,9 @@ if ($action === 'google') {
         } else {
             $id = uuid();
             $pdo->prepare(
-                'INSERT INTO users (id, email, password_hash, google_id, avatar_url, display_name)
-                 VALUES (?, ?, NULL, ?, ?, ?)'
-            )->execute([$id, $email, $sub, $avatar, $name ?: explode('@', $email)[0]]);
+                'INSERT INTO users (id, email, password_hash, google_id, avatar_url, display_name, email_verified_at, terms_accepted_at)
+                 VALUES (?, ?, NULL, ?, ?, ?, NOW(), ?)'
+            )->execute([$id, $email, $sub, $avatar, $name ?: 'Nerd', empty($body['terms']) ? null : date('Y-m-d H:i:s')]);
             bootstrap_new_user($pdo, $id, $email, $name, $avatar);
         }
         $pdo->commit();
@@ -126,17 +169,34 @@ if ($action === 'me') {
 if ($action === 'profile') {
     $jwt  = require_auth();
     $body = body();
-    $allowed = ['display_name', 'bio', 'avatar_url', 'handle'];
+    $allowed = ['display_name', 'bio', 'avatar_url', 'handle', 'is_public'];
     $sets = [];
     $vals = [];
 
     foreach ($allowed as $k) {
         if (!array_key_exists($k, $body)) continue;
+        if ($k === 'display_name') {
+            $body[$k] = clean_name($body[$k]);
+            if ($body[$k] === '') api_err('invalid_name', 400);
+            content_require_clean($body[$k]);
+        }
+        if ($k === 'bio') {
+            $body[$k] = is_string($body[$k]) ? mb_substr(trim($body[$k]), 0, 300) : null;
+            content_require_clean($body[$k]);
+        }
+        // Come foto solo una propria immagine già caricata, o nessuna.
+        if ($k === 'avatar_url' && $body[$k] !== null) {
+            $file = is_string($body[$k]) ? upload_name($body[$k]) : null;
+            if ($file === null || !upload_is_mine($pdo, $jwt['sub'], $file)) api_err('invalid_media_url', 400);
+        }
+        if ($k === 'is_public') $body[$k] = empty($body[$k]) ? 0 : 1;
         if ($k === 'handle') {
             $handle = strtolower(trim((string) $body['handle']));
             if (!preg_match('/^[a-z0-9_]{3,24}$/', $handle)) {
                 api_err('invalid_handle', 400);
             }
+            content_require_clean($handle);
+            $body['handle'] = $handle;
             $dup = $pdo->prepare('SELECT 1 FROM profiles WHERE handle = ? AND id != ?');
             $dup->execute([$handle, $jwt['sub']]);
             if ($dup->fetch()) api_err('handle_taken', 409);
@@ -177,6 +237,9 @@ if ($action === 'export') {
         'reminders'       => $rows('SELECT * FROM user_reminders WHERE user_id = ?', [$uid]),
         'groupVotes'      => $rows('SELECT * FROM nerdacolo_votes WHERE user_id = ?', [$uid]),
         'italianLanguage' => $rows('SELECT media_key, lang, updated_at FROM user_ita_lang WHERE user_id = ?', [$uid]),
+        'blocked'         => $rows('SELECT p.handle, b.created_at FROM user_blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = ?', [$uid]),
+        'reportsSent'     => $rows('SELECT kind, reason, note, created_at, resolved_at FROM content_reports WHERE reporter_id = ?', [$uid]),
+        'uploads'         => $rows('SELECT name, created_at FROM uploads WHERE user_id = ?', [$uid]),
         'cinemas'         => $rows('SELECT c.id, c.city, c.name, uc.created_at FROM user_cinemas uc JOIN cinemas c ON c.id = uc.cinema_id WHERE uc.user_id = ?', [$uid]),
     ]);
 }
@@ -188,85 +251,43 @@ if ($action === 'delete_account') {
     $uid = $jwt['sub'];
     if (($body['confirm'] ?? '') !== 'DELETE_MY_ACCOUNT') api_err('confirm_required', 400);
 
-    $avatar = $pdo->prepare('SELECT avatar_url FROM profiles WHERE id = ?');
-    $avatar->execute([$uid]);
-    $avatarUrl = (string) ($avatar->fetchColumn() ?: '');
-
-    $pdo->beginTransaction();
-    try {
-        // Tabelle senza vincolo a cascata verso users:
-        $pdo->prepare('DELETE FROM recommendations WHERE from_user = ? OR to_user = ?')->execute([$uid, $uid]);
-        $pdo->prepare('DELETE FROM push_airing_log WHERE user_id = ?')->execute([$uid]);
-        // I recap sono una cache condivisa: si tengono, ma senza autore.
-        $pdo->prepare('UPDATE recap_storyboard SET created_by = NULL WHERE created_by = ?')->execute([$uid]);
-        // Tutto il resto (profilo, libreria, episodi, commenti, amicizie,
-        // gruppi, push, promemoria, statistiche) va via a cascata.
-        $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        api_err('delete_failed', 500);
-    }
-
-    // Avatar caricato da noi: /api/uploads/<uuid>.<ext>
-    if (preg_match('#^/api/uploads/([a-f0-9-]{36}\.(?:jpg|jpeg|png|webp|gif))$#i', $avatarUrl, $m)) {
-        @unlink(__DIR__ . '/uploads/' . $m[1]);
-    }
+    account_delete($pdo, $uid);
     json_out(['ok' => true]);
 }
 
-if ($action === 'forgot') {
-    $email = strtolower(trim($body['email'] ?? ''));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        api_err('invalid_email', 400);
-    }
+// Eliminazione dal web (Google Play): anche per chi non riesce a entrare o non ha più l'app.
+if ($action === 'delete_request' || $action === 'forgot') {
+    $email = body_email($body);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) api_err('invalid_email', 400);
+    throttle($pdo, $action, $email, 3, 60);
+    throttle($pdo, "$action-ip", client_ip(), 10, 60);
+    account_send_link($pdo, $email, $action === 'forgot' ? 'reset' : 'delete', (string) ($body['lang'] ?? 'it'));
+    json_out(['ok' => true]);
+}
 
-    $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-
-    if ($user) {
-        $token = bin2hex(random_bytes(32));
-        $pdo->prepare('DELETE FROM password_reset_tokens WHERE user_id = ?')->execute([$user['id']]);
-        $pdo->prepare(
-            'INSERT INTO password_reset_tokens (token, user_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))'
-        )->execute([$token, $user['id']]);
-
-        $appUrl = rtrim((string) app_config('app_url'), '/');
-        $link   = "$appUrl/reset-password?token=$token";
-        send_mail(
-            $email,
-            'Reset password — Nerdubbio',
-            "<p>Ciao!</p><p>Clicca per reimpostare la password:</p><p><a href=\"$link\">$link</a></p><p>Il link scade tra 1 ora.</p>"
-        );
-    }
-
+if ($action === 'delete_confirm') {
+    throttle($pdo, 'link-ip', client_ip(), 20, 60);
+    account_delete($pdo, account_use_link($pdo, (string) ($body['token'] ?? ''), 'delete'));
     json_out(['ok' => true]);
 }
 
 if ($action === 'reset') {
-    $token = trim($body['token'] ?? '');
-    $pass  = $body['password'] ?? '';
+    $pass = body_password($body);
+    if (strlen($pass) < PASSWORD_MIN) api_err('password_too_short', 400);
+    throttle($pdo, 'link-ip', client_ip(), 20, 60);
+    $uid = account_use_link($pdo, (string) ($body['token'] ?? ''), 'reset');
 
-    if (strlen($pass) < 6) api_err('password_too_short', 400);
-    if ($token === '') api_err('token_missing', 400);
+    // Una password nuova chiude le sessioni aperte ovunque; il link arrivato per mail verifica l'indirizzo.
+    $pdo->prepare('UPDATE users SET password_hash = ?, sessions_from = ?, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?')
+        ->execute([password_hash($pass, PASSWORD_BCRYPT), time(), $uid]);
 
-    $stmt = $pdo->prepare(
-        'SELECT user_id FROM password_reset_tokens WHERE token = ? AND expires_at > NOW() LIMIT 1'
-    );
-    $stmt->execute([$token]);
-    $row = $stmt->fetch();
-    if (!$row) api_err('reset_link_invalid', 400);
+    $user = $pdo->prepare('SELECT email, suspended_at FROM users WHERE id = ?');
+    $user->execute([$uid]);
+    $row = $user->fetch();
+    if ($row['suspended_at'] !== null) api_err('account_suspended', 403);
+    throttle_clear($pdo, 'login-email', $row['email']);
 
-    $hash = password_hash($pass, PASSWORD_BCRYPT);
-    $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $row['user_id']]);
-    $pdo->prepare('DELETE FROM password_reset_tokens WHERE token = ?')->execute([$token]);
-
-    $user = $pdo->prepare('SELECT email FROM users WHERE id = ?');
-    $user->execute([$row['user_id']]);
-    $email = (string) ($user->fetch()['email'] ?? '');
-
-    json_out(['token' => make_token($row['user_id'], $email), 'user' => fetch_profile($pdo, $row['user_id'])]);
+    json_out(['token' => make_token($uid, $row['email']), 'user' => fetch_profile($pdo, $uid)]);
 }
 
 api_err('invalid_action', 400);

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib/helpers.php';
+require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/duo.php';
 
@@ -14,7 +15,6 @@ if (!$raw || strlen($raw) > 49152) api_err('invalid_payload');
 $input = json_decode($raw, true, 8);
 if (!is_array($input)) api_err('invalid_payload');
 
-require_once __DIR__ . '/lib/db.php';
 try {
     json_out(duo_action($pdo, $action, $owner, $input));
 } catch (DomainException $e) {
