@@ -134,6 +134,7 @@ function HomeDashboard() {
       <Tonight
         solo={() => void navigate({ to: "/dubbio" })}
         duo={() => void navigate({ to: "/coppia" })}
+        tv={() => void navigate({ to: "/serata" })}
         active={duo ? (duo.matches ? "ready" : "waiting") : undefined}
       />
 

@@ -1553,7 +1553,7 @@ function itServices(det: any, type: "movie" | "tv"): string[] {
 /** Un servizio può avere solo le ultime stagioni. Verifichiamo la prima
  * sui finalisti, per evitare una richiesta extra per ogni serie del catalogo. */
 export const tmdbFirstSeasonStreaming = createServerFn({ method: "POST" })
-  .inputValidator(data => z.array(z.number().int().positive()).max(12).parse(data))
+  .inputValidator(data => z.array(z.number().int().positive()).max(36).parse(data))
   .handler(async ({ data }) => Promise.all(data.map(async id => {
     const offers = await tmdb<any>(`/tv/${id}/season/1/watch/providers`).catch(() => null);
     return { id, services: streamingOffers(offers?.results?.IT).map(p => p.provider_name) };

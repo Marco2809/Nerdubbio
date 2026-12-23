@@ -25,8 +25,8 @@ function duo_text(mixed $value, int $limit): string {
     return mb_substr(trim($value), 0, $limit);
 }
 
-function duo_cards(mixed $cards): array {
-    if (!is_array($cards) || !array_is_list($cards) || !count($cards) || count($cards) > 5) {
+function duo_cards(mixed $cards, int $max = 5): array {
+    if (!is_array($cards) || !array_is_list($cards) || !count($cards) || count($cards) > $max) {
         throw new DomainException('invalid_cards', 400);
     }
     $clean = [];

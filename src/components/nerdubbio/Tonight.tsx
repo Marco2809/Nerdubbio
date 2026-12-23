@@ -7,11 +7,13 @@ import "./tonight.css";
 export function Tonight({
   solo,
   duo,
+  tv,
   demo,
   active,
 }: {
   solo: () => void;
   duo: () => void;
+  tv?: () => void;
   demo?: boolean;
   active?: "waiting" | "ready";
 }) {
@@ -34,9 +36,16 @@ export function Tonight({
           <button type="button" className="btn-main" onClick={solo}>
             {t("duo.solo")}
           </button>
-          <button type="button" className="btn-line" onClick={duo}>
-            {t("duo.two")}
-          </button>
+          <div className={tv && "grid grid-cols-2 gap-2.5"}>
+            <button type="button" className="btn-line" onClick={duo}>
+              {t("duo.two")}
+            </button>
+            {tv && (
+              <button type="button" className="btn-line" onClick={tv}>
+                {t("night.title")}
+              </button>
+            )}
+          </div>
         </div>
         {demo && <p className="mt-3 text-center text-muted-foreground">{t("duo.demoHint")}</p>}
       </section>

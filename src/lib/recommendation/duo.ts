@@ -53,10 +53,10 @@ export function duoPool(
   return session;
 }
 
-export function duoCards(session: NerdacoloSessionState, demo = false): DuoCard[] {
+export function duoCards(session: NerdacoloSessionState, demo = false, count = 5): DuoCard[] {
   return session.candidates
     .filter((c) => demo || c.where?.length)
-    .slice(0, 5)
+    .slice(0, count)
     .map((c) => ({
       key: c.mediaKey,
       title: c.title,

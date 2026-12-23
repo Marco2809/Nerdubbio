@@ -21,27 +21,8 @@ type HostProps = {
 
 export function DuoHost({ load, submit, platforms, demo }: HostProps) {
   const { t } = useI18n();
-  const [filter, setFilter] = useState<DuoFilter>({ mode: "movie", minutes: 0, mood: "any" });
   const [cards, setCards] = useState<DuoCard[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function prepare() {
-    setBusy(true);
-    setError("");
-    try {
-      const pool = await load(filter);
-      if (!pool.length) setError(t("duo.empty"));
-      else {
-        setCards(pool);
-        window.scrollTo(0, 0);
-      }
-    } catch {
-      setError(t("duo.error"));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [last, setLast] = useState<DuoFilter>();
 
   if (cards.length)
     return (
@@ -53,8 +34,57 @@ export function DuoHost({ load, submit, platforms, demo }: HostProps) {
       />
     );
   return (
+    <DuoFilters
+      intro={t(demo ? "duo.demoIntro" : "duo.intro")}
+      platforms={platforms}
+      initial={last}
+      start={async (filter) => {
+        setLast(filter);
+        const pool = await load(filter);
+        if (!pool.length) return t("duo.empty");
+        setCards(pool);
+        window.scrollTo(0, 0);
+      }}
+    />
+  );
+}
+
+/** Genere, atmosfera e durata. `start` torna un messaggio se con questi filtri non si può giocare. */
+export function DuoFilters({
+  intro,
+  start,
+  platforms,
+  label,
+  initial = { mode: "movie", minutes: 0, mood: "any" },
+  disabled,
+}: {
+  intro?: string;
+  start: (filter: DuoFilter) => Promise<string | void>;
+  platforms?: ReactNode;
+  label?: string;
+  initial?: DuoFilter;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  const [filter, setFilter] = useState(initial);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function prepare() {
+    setBusy(true);
+    setError("");
+    try {
+      setError((await start(filter)) ?? "");
+    } catch {
+      setError(t("duo.error"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
     <div className="space-y-6">
-      <p className={hint}>{t(demo ? "duo.demoIntro" : "duo.intro")}</p>
+      {intro && <p className={hint}>{intro}</p>}
       <fieldset disabled={busy} className="segments">
         {(["movie", "tv"] as const).map((mode) => (
           <button
@@ -103,21 +133,23 @@ export function DuoHost({ load, submit, platforms, demo }: HostProps) {
           {error}
         </p>
       )}
-      <button type="button" className="btn-main" disabled={busy} onClick={prepare}>
-        {busy ? (
-          <>
-            <LoaderCircle className="animate-spin" aria-hidden />
-            {t("dubbio.collectingPool")}
-          </>
-        ) : (
-          t("duo.start")
-        )}
-      </button>
+      <div className="dock">
+        <button type="button" className="btn-main" disabled={busy || disabled} onClick={prepare}>
+          {busy ? (
+            <>
+              <LoaderCircle className="animate-spin" aria-hidden />
+              {t("dubbio.collectingPool")}
+            </>
+          ) : (
+            (label ?? t("duo.start"))
+          )}
+        </button>
+      </div>
     </div>
   );
 }
 
-function Facts({ card }: { card: DuoCard }) {
+export function Facts({ card }: { card: DuoCard }) {
   const { t } = useI18n();
   const tv = card.key.startsWith("tv-");
   const facts = [
@@ -181,11 +213,16 @@ export function DuoBallot({
   submit,
   label,
   onBack,
+  rule,
+  note,
 }: {
   cards: DuoCard[];
   submit: (choices: number[]) => Promise<void>;
   label: string;
   onBack?: () => void;
+  /** Come si vince e chi vede i voti, quando non si gioca in due. */
+  rule?: string;
+  note?: string;
 }) {
   const { t } = useI18n();
   const [choices, setChoices] = useState<number[]>([]);
@@ -229,13 +266,14 @@ export function DuoBallot({
         {card && (
           <span className={hint} aria-live="polite">
             {t("duo.cardOf", { n: index + 1, total: cards.length })}
+            <span className="sr-only">: {card.title}</span>
           </span>
         )}
       </div>
       {card ? (
         <>
           <DuoTitle key={card.key} card={card} />
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="dock grid grid-cols-2 gap-2.5">
             <button type="button" className="btn-line" onClick={() => move([...choices, 0])}>
               <X aria-hidden /> {t("duo.pass")}
             </button>
@@ -250,12 +288,18 @@ export function DuoBallot({
               <Heart className="size-5 fill-current" aria-hidden /> {t("duo.love")}
             </button>
           </div>
-          {index === 0 && <p className={hint + " text-center text-sm"}>{t("duo.rule")}</p>}
+          {index === 0 && <p className={hint + " text-center text-sm"}>{rule ?? t("duo.rule")}</p>}
         </>
       ) : (
         <>
-          <h2 className="text-[2.4rem]">{t("duo.review")}</h2>
-          <p className={hint}>{t("duo.private")}</p>
+          <h2
+            ref={(h) => h?.focus({ preventScroll: true })}
+            tabIndex={-1}
+            className="text-[2.4rem] outline-none"
+          >
+            {t("duo.review")}
+          </h2>
+          <p className={hint}>{note ?? t("duo.private")}</p>
           {cards.map((c, i) => (
             <button
               type="button"
@@ -291,9 +335,11 @@ export function DuoBallot({
               </button>
             </>
           ) : (
-            <button disabled={busy} className="btn-main" onClick={send}>
-              {busy ? t("common.loading") : label}
-            </button>
+            <div className="dock">
+              <button disabled={busy} className="btn-main" onClick={send}>
+                {busy ? t("common.loading") : label}
+              </button>
+            </div>
           )}
         </>
       )}

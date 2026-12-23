@@ -14,7 +14,9 @@ import { Route as InvitoRouteImport } from './routes/invito'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SerataIndexRouteImport } from './routes/serata.index'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
+import { Route as SerataCodeRouteImport } from './routes/serata.$code'
 import { Route as AuthenticatedWatchlistRouteImport } from './routes/_authenticated/watchlist'
 import { Route as AuthenticatedStatisticheRouteImport } from './routes/_authenticated/statistiche'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -64,9 +66,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SerataIndexRoute = SerataIndexRouteImport.update({
+  id: '/serata/',
+  path: '/serata/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UHandleRoute = UHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SerataCodeRoute = SerataCodeRouteImport.update({
+  id: '/serata/$code',
+  path: '/serata/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedWatchlistRoute = AuthenticatedWatchlistRouteImport.update({
@@ -218,7 +230,9 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/statistiche': typeof AuthenticatedStatisticheRoute
   '/watchlist': typeof AuthenticatedWatchlistRoute
+  '/serata/$code': typeof SerataCodeRoute
   '/u/$handle': typeof UHandleRoute
+  '/serata/': typeof SerataIndexRoute
   '/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/person/$id': typeof AuthenticatedPersonIdRoute
   '/profilo/film': typeof AuthenticatedProfiloFilmRoute
@@ -249,7 +263,9 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/statistiche': typeof AuthenticatedStatisticheRoute
   '/watchlist': typeof AuthenticatedWatchlistRoute
+  '/serata/$code': typeof SerataCodeRoute
   '/u/$handle': typeof UHandleRoute
+  '/serata': typeof SerataIndexRoute
   '/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/person/$id': typeof AuthenticatedPersonIdRoute
   '/profilo/film': typeof AuthenticatedProfiloFilmRoute
@@ -282,7 +298,9 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/statistiche': typeof AuthenticatedStatisticheRoute
   '/_authenticated/watchlist': typeof AuthenticatedWatchlistRoute
+  '/serata/$code': typeof SerataCodeRoute
   '/u/$handle': typeof UHandleRoute
+  '/serata/': typeof SerataIndexRoute
   '/_authenticated/dubbio/risultato': typeof AuthenticatedDubbioRisultatoRoute
   '/_authenticated/person/$id': typeof AuthenticatedPersonIdRoute
   '/_authenticated/profilo/film': typeof AuthenticatedProfiloFilmRoute
@@ -315,7 +333,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/statistiche'
     | '/watchlist'
+    | '/serata/$code'
     | '/u/$handle'
+    | '/serata/'
     | '/dubbio/risultato'
     | '/person/$id'
     | '/profilo/film'
@@ -346,7 +366,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/statistiche'
     | '/watchlist'
+    | '/serata/$code'
     | '/u/$handle'
+    | '/serata'
     | '/dubbio/risultato'
     | '/person/$id'
     | '/profilo/film'
@@ -378,7 +400,9 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/statistiche'
     | '/_authenticated/watchlist'
+    | '/serata/$code'
     | '/u/$handle'
+    | '/serata/'
     | '/_authenticated/dubbio/risultato'
     | '/_authenticated/person/$id'
     | '/_authenticated/profilo/film'
@@ -395,7 +419,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   InvitoRoute: typeof InvitoRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SerataCodeRoute: typeof SerataCodeRoute
   UHandleRoute: typeof UHandleRoute
+  SerataIndexRoute: typeof SerataIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -435,11 +461,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/serata/': {
+      id: '/serata/'
+      path: '/serata'
+      fullPath: '/serata/'
+      preLoaderRoute: typeof SerataIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/u/$handle': {
       id: '/u/$handle'
       path: '/u/$handle'
       fullPath: '/u/$handle'
       preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/serata/$code': {
+      id: '/serata/$code'
+      path: '/serata/$code'
+      fullPath: '/serata/$code'
+      preLoaderRoute: typeof SerataCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/watchlist': {
@@ -686,7 +726,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   InvitoRoute: InvitoRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SerataCodeRoute: SerataCodeRoute,
   UHandleRoute: UHandleRoute,
+  SerataIndexRoute: SerataIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

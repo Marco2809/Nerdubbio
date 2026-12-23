@@ -358,6 +358,80 @@
   .vote-card {
     touch-action: pan-y;
   }
+
+  /* La carta da giocare: si trascina verso l'alto e parte per la TV. */
+  .hand-card {
+    position: relative;
+    width: min(200px, 21dvh);
+    margin: 0 auto;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    transition:
+      transform 0.38s cubic-bezier(0.5, 0, 0.8, 0.4),
+      opacity 0.2s 0.2s;
+  }
+  .hand-card[data-held="true"] {
+    cursor: grabbing;
+    transition: none;
+  }
+  .hand-card[data-gone="true"] {
+    opacity: 0;
+    transform: translateY(-110vh) rotate(14deg) !important;
+  }
+  .hand-card[data-ready="true"]::after {
+    position: absolute;
+    inset: auto 8px 12px;
+    border-radius: 12px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    padding: 8px;
+    content: attr(data-hint);
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+  }
+  /* Serata: l'azione della schermata resta sempre a portata di pollice. */
+  .night .dock {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    background: var(--background);
+    box-shadow: 0 -10px 14px -4px var(--background);
+    margin-inline: -4px;
+    padding: 8px 4px max(8px, env(safe-area-inset-bottom));
+  }
+  .night h1:focus,
+  .night h2:focus {
+    outline: none;
+  }
+  @media (max-height: 700px) {
+    .hand-text {
+      display: none !important;
+    }
+    .night .hand-card {
+      width: 19dvh;
+    }
+    .night article .poster {
+      width: 21dvh !important;
+    }
+  }
+  @media (max-height: 650px) {
+    .night .hand-card {
+      width: 15dvh;
+    }
+  }
+  .hand-pick {
+    border-radius: 12px;
+    transition: transform 0.2s;
+  }
+  .hand-pick .poster {
+    border-radius: 9px;
+  }
+  .hand-pick[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px var(--primary);
+    transform: translateY(-6px);
+  }
   @media (max-height: 700px) {
     .tonight h1 {
       padding-top: 0;

@@ -1,0 +1,463 @@
+/* Serata sulla TV. 1rem è un centesimo circa dell'altezza (lo calcola tv.js): la pagina è un palco
+   che si ingrandisce intero. Niente aspect-ratio, inset, layer o color-mix: mancano nei browser delle TV. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #1b1230;
+}
+body {
+  position: relative;
+  color: #f6f1ff;
+  font:
+    500 3rem/1.3 "Sofia Sans",
+    Arial,
+    sans-serif;
+}
+h1,
+h2,
+.mark,
+.code,
+.seat b,
+.card .name {
+  font-family: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif;
+  font-weight: 800;
+  line-height: 0.95;
+}
+header {
+  position: absolute;
+  top: 5rem;
+  left: 9rem;
+  right: 9rem;
+  display: flex;
+  justify-content: space-between;
+}
+.mark {
+  display: flex;
+  align-items: center;
+  font-size: 4.4rem;
+}
+.mark svg {
+  width: 5rem;
+  height: 5rem;
+  margin-right: 1.2rem;
+}
+.d20 {
+  fill: none;
+  stroke: #ffd84d;
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+}
+.d20 .face {
+  fill: #ffd84d;
+}
+#offline {
+  color: #ffd84d;
+  font-weight: 700;
+}
+#stage {
+  position: absolute;
+  top: 13rem;
+  right: 0;
+  bottom: 20rem;
+  left: 0;
+}
+
+/* Ingresso */
+.ask {
+  position: absolute;
+  top: 3rem;
+  left: 9rem;
+  width: 100rem;
+}
+.ask h1 {
+  font-size: 17rem;
+}
+.ask p {
+  margin-top: 3rem;
+  max-width: 100rem;
+  font-size: 3.6rem;
+}
+.ask .code {
+  margin-top: 1.4rem;
+  color: #ffd84d;
+  font-size: 10rem;
+  letter-spacing: 1.6rem;
+}
+.ask .soft {
+  color: #bcaede;
+  font-size: 3rem;
+}
+.fan {
+  position: absolute;
+  top: 3rem;
+  right: 21rem;
+  width: 44rem;
+  height: 66rem;
+}
+.fan > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 130%;
+}
+.fan > :nth-child(1) {
+  transform: rotate(-9deg);
+}
+.fan > :nth-child(2) {
+  transform: rotate(9deg);
+}
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3.4rem;
+  background: #f6f1ff;
+  color: #1b1230;
+  box-shadow: 0 2rem 6rem #0a051a;
+}
+.qr svg.squares {
+  width: 38rem;
+  height: 38rem;
+}
+.qr .d20 {
+  width: 9rem;
+  margin-top: 2.4rem;
+  stroke: #6b3fe0;
+}
+.qr .d20 .face {
+  fill: #6b3fe0;
+}
+
+/* Tavolo */
+.table h2 {
+  position: absolute;
+  top: 0;
+  right: 9rem;
+  left: 9rem;
+  font-size: 7.6rem;
+  text-align: center;
+}
+.slot {
+  position: absolute;
+  top: 11.5rem;
+  transition: left 0.5s;
+}
+.slot::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0.3rem dashed #574584;
+  border-radius: 1.8rem;
+  content: "";
+}
+.slot.full::before,
+.closed .slot::before {
+  display: none;
+}
+.slot .caption {
+  position: absolute;
+  top: 100%;
+  left: -0.6rem;
+  right: -0.6rem;
+  padding-top: 1.6rem;
+  text-align: center;
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  transition: opacity 0.4s;
+}
+.slot .caption span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.slot .caption small {
+  display: block;
+  margin-top: 0.5rem;
+  color: #bcaede;
+  font-size: 3rem;
+  font-weight: 500;
+}
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 160rem;
+  transition: transform 0.9s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.card .inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+}
+.card.down .inner {
+  transform: rotateY(180deg);
+}
+.face-up,
+.back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.8rem;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.face-up {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #372860;
+  text-align: center;
+}
+.face-up img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card .name {
+  padding: 2rem;
+  font-size: 4rem;
+}
+.back {
+  background: #6b3fe0;
+}
+.card .back {
+  transform: rotateY(180deg);
+}
+.back::before {
+  position: absolute;
+  top: 5%;
+  right: 7%;
+  bottom: 5%;
+  left: 7%;
+  border: 0.35rem solid #ffd84d;
+  border-radius: 1rem;
+  content: "";
+  opacity: 0.85;
+}
+.back svg {
+  position: absolute;
+  top: 0;
+  left: 19%;
+  width: 62%;
+  height: 100%;
+}
+.card.landing {
+  animation: land 0.75s cubic-bezier(0.15, 0.85, 0.3, 1.05) backwards;
+}
+@keyframes land {
+  from {
+    transform: translate(var(--from, 0), 95rem) rotate(55deg) scale(1.25);
+  }
+}
+.slot.lost .card {
+  opacity: 0;
+  transform: translateY(80rem) rotate(24deg) !important;
+  transition:
+    transform 0.7s cubic-bezier(0.5, 0, 0.9, 0.5) 0.45s,
+    opacity 0.2s 1s;
+}
+.slot.lost .caption,
+.slot.won .caption {
+  opacity: 0;
+}
+.slot.won {
+  z-index: 2;
+}
+
+.none {
+  position: absolute;
+  top: 14rem;
+  left: 26rem;
+  right: 26rem;
+  text-align: center;
+  animation: appear 0.6s backwards;
+}
+.none h1 {
+  margin-bottom: 3rem;
+  font-size: 15rem;
+}
+.none p {
+  color: #bcaede;
+  font-size: 4rem;
+}
+
+/* Vincitrice */
+.win {
+  position: absolute;
+  top: 0;
+  right: 9rem;
+  bottom: 0;
+  left: 78rem;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  animation: appear 0.6s backwards;
+}
+.win h2 {
+  color: #bfa3ff;
+  font-size: 7rem;
+}
+.win h1 {
+  margin: 1.6rem 0 2.4rem;
+  font-size: 15rem;
+  overflow-wrap: break-word;
+}
+.win p {
+  font-size: 4rem;
+}
+.win .by {
+  margin-top: 1rem;
+  color: #bcaede;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.confetti {
+  position: absolute;
+  top: -20rem;
+  left: 0;
+  right: 0;
+  height: 120rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: -4rem;
+  width: 1.6rem;
+  height: 2.4rem;
+  border-radius: 0.3rem;
+  animation: fall 3.6s cubic-bezier(0.25, 0.6, 0.4, 1) both;
+}
+@keyframes fall {
+  to {
+    transform: translateY(125rem) rotate(620deg);
+  }
+}
+
+/* Chi c'è */
+#seats {
+  position: absolute;
+  right: 9rem;
+  bottom: 5rem;
+  left: 9rem;
+  display: flex;
+  height: 12rem;
+  align-items: center;
+}
+#seats p {
+  color: #bcaede;
+}
+.seat {
+  display: flex;
+  padding-right: 1.4rem;
+  flex: none;
+  align-items: center;
+  animation: sit 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+@keyframes sit {
+  from {
+    opacity: 0;
+    transform: translateY(16rem) rotate(20deg);
+  }
+}
+.seat .chip {
+  position: relative;
+  width: 5.4rem;
+  height: 8.1rem;
+  flex: none;
+  margin-right: 1.2rem;
+}
+.seat .back {
+  border-radius: 0.8rem;
+}
+.seat .back::before {
+  border-width: 0.2rem;
+  border-radius: 0.5rem;
+}
+.seat div {
+  min-width: 0;
+}
+.seat b {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.3rem;
+  font-size: 3.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat small {
+  display: block;
+  color: #bcaede;
+  font-size: 3rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#seats.many b {
+  font-size: 3.4rem;
+}
+#seats.many small {
+  font-size: 2.7rem;
+}
+.seat.done small {
+  color: #74e6b8;
+  font-weight: 700;
+}
+
+/* Pausa */
+.pause {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.pause h1 {
+  margin-bottom: 4rem;
+  font-size: 13rem;
+}
+.pause button {
+  border: 0;
+  border-radius: 2.4rem;
+  background: #ffd84d;
+  color: #1b1230;
+  padding: 2.2rem 6rem;
+  font:
+    700 4rem/1.2 "Sofia Sans",
+    Arial,
+    sans-serif;
+}
+.pause button:focus {
+  outline: 0.6rem solid #f6f1ff;
+  outline-offset: 0.8rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01s !important;
+    transition-duration: 0.01s !important;
+  }
+  .confetti {
+    display: none;
+  }
+}

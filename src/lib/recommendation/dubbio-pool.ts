@@ -126,12 +126,12 @@ export async function fetchDubbioPool(
   return items;
 }
 
-export async function verifyFirstSeasons(session: NerdacoloSessionState): Promise<NerdacoloSessionState> {
+export async function verifyFirstSeasons(session: NerdacoloSessionState, count = 12): Promise<NerdacoloSessionState> {
   const series = session.candidates.filter(c => c.mediaType === "tv");
   if (!series.length) return session;
 
   const checked = new Map<number, string[]>();
-  const ids = series.slice(0, 12).map(c => c.tmdbId);
+  const ids = series.slice(0, count).map(c => c.tmdbId);
   const rows = await tmdbFirstSeasonStreaming({ data: ids });
   for (const { id, services } of rows) checked.set(id, services);
   const candidates = session.candidates.flatMap(c => {
