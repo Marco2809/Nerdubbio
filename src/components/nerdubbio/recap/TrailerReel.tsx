@@ -31,7 +31,7 @@ const spoken = (s: TrailerScene) =>
     ...(s.r ?? []).map((l) => l[1]),
     // Nel mazzo chi si gira di spalle è morto: si leggono solo gli altri.
     s.mazzo &&
-      `${s.mazzo
+      `Chi è rimasto: ${s.mazzo
         .filter((c) => !c[1])
         .map((c) => c[0])
         .join(", ")}.`,
@@ -215,6 +215,16 @@ function TrailerStage({
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [pause]);
 
+  // L'Overlay blocca il body, ma qui scorre <html>: senza questo PagGiù muove la pagina dietro.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, []);
+
   // Il pulsante premuto sparisce a ogni cambio di fase: il fuoco passa a quello che serve ora.
   useEffect(() => {
     if (phase === "ready" || phase === "ended") main.current?.focus({ preventScroll: true });
@@ -266,6 +276,10 @@ function TrailerStage({
     if (!running) return;
     if (e.key === "ArrowRight") skip(1);
     else if (e.key === "ArrowLeft") skip(-1);
+    else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      togglePlay();
+    }
   };
   const togglePlay = () => {
     if (phase === "playing") pause();
@@ -322,6 +336,8 @@ function TrailerStage({
             aria-hidden
             className="absolute inset-0 cursor-pointer touch-manipulation"
             onContextMenu={(e) => e.preventDefault()}
+            // Il fuoco resta sul pulsante della pausa: così lo spazio funziona anche dopo un clic.
+            onMouseDown={(e) => e.preventDefault()}
             onPointerDown={() => {
               hold.current.held = false;
               if (phase !== "playing") return;
