@@ -11,10 +11,7 @@ import type { DuoSession } from "@/lib/recommendation/duo";
 export const Route = createFileRoute("/invito")({
   ssr: false,
   head: () => ({
-    meta: [
-      { name: "robots", content: "noindex,nofollow" },
-      { name: "referrer", content: "no-referrer" },
-    ],
+    meta: [{ name: "robots", content: "noindex,nofollow" }],
   }),
   component: Invitation,
 });

@@ -32,11 +32,7 @@ import { useUserStore } from "@/lib/user-store";
 export const Route = createFileRoute("/serata/$code")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: pageTitle("serata") },
-      { name: "robots", content: "noindex,nofollow" },
-      { name: "referrer", content: "no-referrer" },
-    ],
+    meta: [{ title: pageTitle("serata") }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: NightRoute,
 });
