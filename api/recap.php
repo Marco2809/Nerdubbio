@@ -19,4 +19,9 @@ if ($action === 'story') {
     json_out(['story' => recap_story($body)]);
 }
 
+// «Dove eravamo rimasti»: due frasi per ognuno degli episodi già visti che il client chiede.
+if ($action === 'episodes') {
+    json_out(recap_episodes($body));
+}
+
 api_err('invalid_action', 400);

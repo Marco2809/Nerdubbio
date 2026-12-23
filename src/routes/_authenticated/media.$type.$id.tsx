@@ -16,6 +16,7 @@ import { Notes } from "@/components/nerdubbio/media/Notes";
 import { RatingSlider } from "@/components/nerdubbio/media/RatingSlider";
 import { StatusDrawer } from "@/components/nerdubbio/media/StatusDrawer";
 import { useEpisodeActions } from "@/components/nerdubbio/media/use-episode-actions";
+import { CatchUp } from "@/components/nerdubbio/recap/CatchUp";
 import { RecapSection } from "@/components/nerdubbio/recap/RecapSection";
 import {
   AlertDialog,
@@ -412,6 +413,15 @@ function MediaDetail({ item, tmdbId }: { item: MediaItem; tmdbId: number | null 
           }
         />
 
+        {entry && next && tmdbId !== null && (
+          <CatchUp
+            entry={entry}
+            tmdbId={tmdbId}
+            title={item.title}
+            next={next}
+            className="mt-1 w-full justify-center"
+          />
+        )}
         <div className={`mt-2.5 grid gap-2.5 ${trailers.length ? "grid-cols-2" : ""}`}>
           <StatusDrawer
             title={item.title}

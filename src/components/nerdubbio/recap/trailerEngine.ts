@@ -209,6 +209,8 @@ export async function createTrailer(
     load("/favicon.svg"),
     document.fonts.load(`800 100px ${DISPLAY}`, "Aè’"),
   ]);
+  // Le foto degli episodi stanno su una carta: dietro serve la versione sfocata.
+  const stills = new Set(script.scene.flatMap((s) => (s.puntata ? [s.puntata.foto] : [])));
   if (!cardsOnly) {
     const missing: unknown[] = [];
     const skip = (e: unknown) => void missing.push(e);
@@ -217,7 +219,7 @@ export async function createTrailer(
         ...Object.entries(script.foto).map(async ([k, file]) => {
           if (!file) return;
           shots[k] = await loadShot(file);
-          if (k === "locandina") blurred[k] = blur(shots[k]);
+          if (k === "locandina" || stills.has(k)) blurred[k] = blur(shots[k]);
         }),
         ...Object.entries(script.volti).map(async ([k, file]) => {
           if (!file) return;
@@ -339,6 +341,34 @@ export async function createTrailer(
       }
       cx += widths[i]! + space;
     });
+  }
+
+  /** Il testo su più righe, senza lasciare l'ultima con una parola sola. */
+  const wrapped = new Map<string, string[]>();
+  function wrap(text: string, px: number, width: number): string[] {
+    const known = wrapped.get(`${px} ${text}`);
+    if (known) return known;
+    setFont(px);
+    const list = text.split(" ");
+    const fill = (max: number) => {
+      const rows: string[] = [];
+      for (const word of list) {
+        const row = rows.at(-1);
+        if (row !== undefined && c.measureText(`${row} ${word}`).width <= max)
+          rows[rows.length - 1] = `${row} ${word}`;
+        else rows.push(word);
+      }
+      return rows;
+    };
+    // Si stringe finché il numero di righe non cresce: vengono lunghe uguali.
+    let best = fill(width);
+    for (let w = width - 40; w > width / 2; w -= 40) {
+      const rows = fill(w);
+      if (rows.length > best.length) break;
+      best = rows;
+    }
+    wrapped.set(`${px} ${text}`, best);
+    return best;
   }
 
   /** turn 0 = dorso, 1 = volto. */
@@ -470,6 +500,58 @@ export async function createTrailer(
     shade(0, H * 0.22, 0.55, 0);
     if (s.titolo) shade(0, H, 0.1, 0.85);
     else shade(H * 0.5, H, 0, 0.88);
+  }
+
+  function drawEpisode(p: NonNullable<TrailerScene["puntata"]>, dt: number, k: number) {
+    const [w, h] = [940, 660];
+    const low = H < 2150;
+    const y = low ? Math.max(H * 0.31, h / 2 + 235) : H * 0.37; // la carta resta sotto i pulsanti
+    c.globalAlpha = 0.7;
+    cover(blurred[p.foto] ?? soft, 0, 0, W, H, [0.5, 0.5], 1.2);
+    c.globalAlpha = 1;
+    shade(0, H, 0.4, 0.94);
+
+    const turn = p.segue ? 1 : smooth((dt - 0.1) / (beat - 0.1));
+    const a = Math.cos(turn * Math.PI);
+    const up = p.segue ? 1 : easeOut(dt / 0.6);
+    c.save();
+    c.translate(W / 2, mix(H * 1.2, y, up));
+    c.rotate(calm ? 0 : mix(0.3, -0.02, up));
+    c.scale(Math.max(0.02, Math.abs(a)), 1);
+    c.shadowColor = "rgba(0,0,0,.55)";
+    c.shadowBlur = 60;
+    c.shadowOffsetY = 24;
+    box(c, -w / 2, -h / 2, w, h, 52);
+    c.fillStyle = NIGHT;
+    c.fill();
+    c.shadowColor = "transparent";
+    if (a > 0) cardBack(c, logo, w, h);
+    else {
+      c.save();
+      c.clip();
+      const z = calm ? 1 : (p.segue ? 1.08 : 1) + k * 0.08;
+      c.translate(-w / 2, -h / 2);
+      cover(shots[p.foto], 0, 0, w, h, [0.5, 0.42], z);
+      c.restore();
+      box(c, -w / 2, -h / 2, w, h, 52);
+      c.strokeStyle = "rgba(246,241,255,.9)";
+      c.lineWidth = 9;
+      c.stroke();
+    }
+    c.restore();
+
+    const top = y + h / 2;
+    const label = fit([p.titolo], 150);
+    const d = dt - beat;
+    if (p.segue || d > 0)
+      words(p.titolo, W / 2, top + 60 + label * 0.8, label, p.segue ? 9 : d, YELLOW, true);
+    const px = low ? 98 : 112;
+    let before = 0;
+    wrap(p.testo, px, W - 128).forEach((row, i) => {
+      const y = top + 90 + label * 0.8 + (i + 1) * px * 1.06;
+      words(row, W / 2, y, px, d - (p.segue ? 0 : 0.25) - before * 0.05, PAPER, true);
+      before += row.split(" ").length;
+    });
   }
 
   function drawTitle(lines: string[], s: TrailerScene, dt: number) {
@@ -621,6 +703,7 @@ export async function createTrailer(
     c.fillRect(0, 0, W, H);
     if (s.volto) return drawFace(s.volto, s, dt, k);
     if (s.foto) drawShot(s.foto, s, dt, k);
+    if (s.puntata) return drawEpisode(s.puntata, dt, k);
     if (s.titolo) drawTitle(s.titolo, s, dt);
     if (s.numero) drawNumber(s.numero, dt);
     if (s.giorni) drawDays(s.giorni, s, dt);
@@ -633,8 +716,8 @@ export async function createTrailer(
     duration,
     starts,
     acts,
-    // «Il tuo anno» ha lo stesso titolo nella schermata iniziale: lì si mostra solo l’immagine.
-    cover: script.copertine ? 0.8 : starts[1]! + 0.29,
+    // Dove la schermata iniziale ripete il titolo si mostra solo l’immagine.
+    cover: script.copertine || stills.size > 0 ? 0.8 : starts[1]! + 0.29,
     resize(width, height) {
       canvas.width = width;
       canvas.height = height;

@@ -8,6 +8,17 @@ export default {
     library: "Bibliothek",
     main: "Hauptmenü",
   },
+  catchUp: {
+    title: "Wo waren wir stehen geblieben?",
+    line1: "Wo waren wir",
+    line2: "stehen geblieben?",
+    intro: "Deine zuletzt gesehenen Folgen in einer halben Minute. Keine Spoiler zu den nächsten.",
+    episode: "Folge {{e}}",
+    end1: "Weiter geht’s",
+    endEpisode: "mit Folge {{n}}",
+    endSeason: "mit Staffel {{n}}",
+    done: "Weiter geht’s",
+  },
   recap: {
     storyTitle: "Die Geschichte",
     storyOpen: "Ganze Geschichte lesen",

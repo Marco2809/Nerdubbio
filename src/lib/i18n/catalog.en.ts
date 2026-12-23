@@ -8,6 +8,17 @@ export default {
     library: "Library",
     main: "Main menu",
   },
+  catchUp: {
+    title: "Where we left off",
+    line1: "Where did",
+    line2: "we leave off?",
+    intro: "The last episodes you watched, in half a minute. No spoilers for what comes next.",
+    episode: "Episode {{e}}",
+    end1: "Pick it up",
+    endEpisode: "from episode {{n}}",
+    endSeason: "from season {{n}}",
+    done: "Let’s go",
+  },
   recap: {
     storyTitle: "The story",
     storyOpen: "Read the full story",

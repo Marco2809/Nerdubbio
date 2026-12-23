@@ -8,6 +8,17 @@ export default {
     library: "Libreria",
     main: "Menu principale",
   },
+  catchUp: {
+    title: "Dove eravamo rimasti",
+    line1: "Dove eravamo",
+    line2: "rimasti?",
+    intro: "Gli ultimi episodi che hai visto, in mezzo minuto. Nessuno spoiler su quelli dopo.",
+    episode: "Episodio {{e}}",
+    end1: "Si riparte",
+    endEpisode: "dall’episodio {{n}}",
+    endSeason: "dalla stagione {{n}}",
+    done: "Si riparte",
+  },
   recap: {
     storyTitle: "Il racconto",
     storyOpen: "Leggi tutta la storia",

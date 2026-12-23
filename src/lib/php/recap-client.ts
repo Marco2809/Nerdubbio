@@ -86,6 +86,8 @@ export interface TrailerScene {
   numero?: { valore: number; testo: string };
   /** Un anno intero: quante puntate ogni giorno. */
   giorni?: number[];
+  /** Un episodio: la sua foto su una carta e due righe da leggere. `segue`: stessa carta di prima. */
+  puntata?: { foto: string; titolo: string; testo: string; segue?: 1 };
 }
 
 export interface TrailerScript {
@@ -127,6 +129,14 @@ export const storyQuery = (tmdbId: number, season: number, lang: Locale) => ({
     ).story,
   staleTime: 1000 * 60 * 60,
 });
+
+/** Le frasi scritte per gli episodi chiesti (chiave S1E3); mancano quelle non ancora scritte. */
+export const episodeLines = (tmdbId: number, episodes: string[], lang: Locale) =>
+  api<{ episodes: Record<string, string[]>; fonte: RecapStory['fonte'] | null }>(
+    '/api/recap.php?action=episodes',
+    'POST',
+    { tmdbId, episodes, lang },
+  );
 
 export const recapApi = {
   generate(input: RecapInput): Promise<RecapResult> {

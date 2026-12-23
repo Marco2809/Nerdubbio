@@ -335,6 +335,39 @@ function recap_story(array $body): ?array {
     return $story;
 }
 
+/**
+ * Due frasi per ciascuno degli episodi richiesti, se la stagione è stata scritta.
+ * Escono solo gli episodi chiesti: gli altri non arrivano mai al client, nemmeno per sbaglio.
+ */
+function recap_episodes(array $body): array {
+    $tmdbId = (int) ($body['tmdbId'] ?? 0);
+    $keys = $body['episodes'] ?? null;
+    if ($tmdbId <= 0 || !is_array($keys) || count($keys) > 8) api_err('recap_bad_id', 400);
+    $lang = normalize_locale($body['lang'] ?? 'it');
+    $seasons = [];
+    $out = [];
+    $source = null;
+    foreach ($keys as $key) {
+        // Il nome del file nasce solo da interi e lingua ammessa: niente percorsi dal client.
+        if (!is_string($key) || !preg_match('/^S(\d{1,3})E(\d{1,4})$/D', $key, $m)) continue;
+        $season = (int) $m[1];
+        if (!isset($seasons[$season])) {
+            $file = dirname(__DIR__) . "/data/recaps/tv-$tmdbId-$season.puntate.$lang.json";
+            $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+            if (!is_array($data)) {
+                error_log("recap_episodes: file non valido tv-$tmdbId-$season");
+                $data = [];
+            }
+            $seasons[$season] = $data;
+        }
+        $lines = $seasons[$season]['episodi'][(string) (int) $m[2]] ?? null;
+        if (!is_array($lines)) continue;
+        $out[$key] = $lines;
+        $source = $seasons[$season]['fonte'] ?? $source;
+    }
+    return ['episodes' => (object) $out, 'fonte' => $source];
+}
+
 function recap_get_or_generate(PDO $pdo, array $body, ?string $userId): array {
     $type   = ($body['type'] ?? '') === 'movie' ? 'movie' : 'tv';
     $tmdbId = (int) ($body['tmdbId'] ?? 0);

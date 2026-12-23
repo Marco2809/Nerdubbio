@@ -14,6 +14,7 @@ import { PremiereReminderButton } from "@/components/nerdubbio/PremiereReminderB
 import { applyShowProgressAfterWatch } from "@/lib/check-show-after-watch";
 import { toast } from "@/lib/toast";
 import { Check } from "lucide-react";
+import { CatchUp } from "@/components/nerdubbio/recap/CatchUp";
 import { Poster } from "@/components/nerdubbio/Cards";
 import { localeToBcp47, useI18n } from "@/lib/i18n";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
@@ -219,6 +220,8 @@ function NextEpisodeRow({
   const { t, locale } = useI18n();
   const title = entry.title ?? t("nextEpisodes.series");
   const label = t("nextEpisodes.episode", { s: next.season, e: next.episode });
+  // Chi la segue ogni sera se la ricorda: il ripasso serve a chi riprende dopo un po'.
+  const away = next.aired && Date.now() - Date.parse(entry.lastWatchedAt ?? "") > 14 * 86_400_000;
   const isFuture = !next.aired && !!next.airDate;
   const detail =
     next.kind === "premiere"
@@ -258,6 +261,7 @@ function NextEpisodeRow({
             </span>
           )}
         </Link>
+        {away && !fromLocal && <CatchUp entry={entry} tmdbId={tmdbId} title={title} next={next} />}
       </div>
       {next.aired ? (
         <button

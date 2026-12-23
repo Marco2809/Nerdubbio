@@ -8,7 +8,7 @@ import type { TranslateVars } from "@/lib/i18n";
 export const YEAR_MUSIC = "/recap-music/trailer-anno.mp3";
 
 /** Nome del file su TMDB; vuoto se l'immagine manca o viene da altrove. */
-const file = (url: string | null) =>
+export const tmdbFile = (url: string | null) =>
   /^https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/([\w.-]+)$/.exec(url ?? "")?.[1] ?? "";
 
 export function yearTrailer(
@@ -127,14 +127,14 @@ export function yearTrailer(
     { b: 7, coda: [t("year.end1"), t("year.end2")] },
   ];
 
-  const backdrops = [...y.topShows, y.binge, y.record].map((s) => file(s?.backdrop ?? null));
+  const backdrops = [...y.topShows, y.binge, y.record].map((s) => tmdbFile(s?.backdrop ?? null));
   const [locandina = "", sfondo = locandina] = [...new Set(backdrops.filter(Boolean))];
   return {
     battuta: 0.6,
     lingua: bcp47,
     copertine: 1,
     foto: { locandina, sfondo },
-    volti: Object.fromEntries(faces.map((s) => [s.title, file(s.poster)])),
+    volti: Object.fromEntries(faces.map((s) => [s.title, tmdbFile(s.poster)])),
     scene,
   };
 }

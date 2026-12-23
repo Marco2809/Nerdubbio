@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import type { TrailerScene, TrailerScript } from "@/lib/php/recap-client";
+import type { RecapStory, TrailerScene, TrailerScript } from "@/lib/php/recap-client";
 import { createTrailer, sceneAt, type Trailer } from "./trailerEngine";
 import { recordCanvas, shareVideoFile, type ExportHandle } from "./videoExport";
 
@@ -28,6 +28,7 @@ const spoken = (s: TrailerScene) =>
     s.volto && `${s.volto}.`,
     ...(s.titolo ?? []),
     s.sotto,
+    s.puntata && `${s.puntata.titolo}. ${s.puntata.testo}`,
     s.numero && `${s.numero.valore} ${s.numero.testo}.`,
     ...(s.r ?? []).map((l) => l[1]),
     // Nel mazzo chi si gira di spalle è morto: si leggono solo gli altri.
@@ -40,6 +41,9 @@ const spoken = (s: TrailerScene) =>
   ]
     .filter(Boolean)
     .join(" ");
+
+const END_PANEL =
+  "absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-linear-to-t from-[#0d0818] from-60% to-transparent p-5 pt-14 pb-[calc(28px+env(safe-area-inset-bottom))]";
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -55,6 +59,10 @@ type TrailerProps = {
   videoHint?: string;
   /** Il racconto da proporre alla fine: non serve se si arriva già da lì. */
   story?: { tmdbId: number; season: number };
+  /** Alla fine solo questo pulsante, che chiude: niente video da condividere. */
+  doneLabel?: string;
+  /** Da dove vengono i testi, se li abbiamo scritti noi. */
+  source?: RecapStory["fonte"] | null;
 };
 
 /** La colonna sonora del recap di una stagione. */
@@ -89,6 +97,8 @@ function TrailerStage({
   openLabel,
   videoHint,
   story,
+  doneLabel,
+  source,
   opener,
 }: TrailerProps & { opener: Element | null }) {
   const { t } = useI18n();
@@ -410,7 +420,33 @@ function TrailerStage({
           </div>
         )}
 
-        {phase === "ended" && (
+        {phase === "ended" && doneLabel && (
+          <div className={END_PANEL}>
+            <DialogPrimitive.Close asChild>
+              <button ref={main} type="button" className="btn-main">
+                {doneLabel}
+              </button>
+            </DialogPrimitive.Close>
+            <button type="button" className="btn-line" onClick={restart}>
+              <RotateCcw aria-hidden /> {t("recap.trailerAgain")}
+            </button>
+            {source && (
+              <p className="text-center text-sm text-muted-foreground">
+                {t("recap.storySource")}{" "}
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-accent underline underline-offset-4"
+                >
+                  Wikipedia
+                </a>
+                , CC BY-SA 4.0.
+              </p>
+            )}
+          </div>
+        )}
+        {phase === "ended" && !doneLabel && (
           <TrailerEnd script={script} music={music} name={name} videoHint={videoHint}>
             {(videoReady) => (
               <>
@@ -543,7 +579,7 @@ function TrailerEnd({
         aria-hidden
         className={recording ? "absolute inset-0 size-full bg-[#0d0818] object-contain" : "hidden"}
       />
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-linear-to-t from-[#0d0818] from-60% to-transparent p-5 pt-14 pb-[calc(28px+env(safe-area-inset-bottom))]">
+      <div className={END_PANEL}>
         {recording ? (
           <>
             <p className="text-center font-semibold">

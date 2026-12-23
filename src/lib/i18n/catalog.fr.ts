@@ -8,6 +8,17 @@ export default {
     library: "Mes titres",
     main: "Menu principal",
   },
+  catchUp: {
+    title: "Où en étions-nous ?",
+    line1: "Où en",
+    line2: "étions-nous ?",
+    intro: "Les derniers épisodes que tu as vus, en trente secondes. Aucun spoiler sur la suite.",
+    episode: "Épisode {{e}}",
+    end1: "On reprend",
+    endEpisode: "à l’épisode {{n}}",
+    endSeason: "à la saison {{n}}",
+    done: "On reprend",
+  },
   recap: {
     storyTitle: "L’histoire",
     storyOpen: "Lire toute l’histoire",
