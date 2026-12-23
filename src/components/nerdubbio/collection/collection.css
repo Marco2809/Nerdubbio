@@ -1,0 +1,131 @@
+@layer components {
+  .foil {
+    --mx: 50%;
+    --my: 30%;
+    position: relative;
+    display: block;
+    border-radius: 14px;
+    padding: 4px;
+    background: #f7f3ff;
+    box-shadow: 0 8px 18px #0a051a80;
+  }
+  .foil[data-finish="oro"] {
+    background: linear-gradient(135deg, #ffd84d, #fff3b8 35%, #d99a1c 60%, #ffd84d);
+  }
+  .foil[data-finish="lampo"] {
+    background: linear-gradient(135deg, #74e6b8, #7fb6ff 35%, #d58bff 65%, #ff9fc0);
+  }
+  .foil .poster {
+    border-radius: 10px;
+  }
+  /* Il riflesso segue --mx e --my: li muovono il dito, il mouse o il telefono. */
+  .foil[data-finish="oro"]::after,
+  .foil[data-finish="lampo"]::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 10px;
+    pointer-events: none;
+    mix-blend-mode: color-dodge;
+    opacity: 0.55;
+    background-size: 250% 250%;
+    background-position: var(--mx) var(--my);
+  }
+  /* «screen»: l'oro deve vedersi anche sulle locandine nere. */
+  .foil[data-finish="oro"]::after {
+    mix-blend-mode: screen;
+    background-image: linear-gradient(
+      115deg,
+      transparent 30%,
+      #7a5a10 42%,
+      #ffe9a0 50%,
+      #7a5a10 58%,
+      transparent 70%
+    );
+  }
+  .foil[data-finish="lampo"]::after {
+    background-image: repeating-linear-gradient(
+      115deg,
+      #0e5a44 0 6%,
+      #1c3f86 12%,
+      #6a2a92 18%,
+      #8c2f55 24%,
+      #7a6414 30%,
+      #0e5a44 36%
+    );
+  }
+  .foil[data-finish="lampo"]::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 4px;
+    border-radius: 10px;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: 0.28;
+    background: linear-gradient(115deg, #74e6b8, #7fb6ff, #d58bff, #ff9fc0, #74e6b8);
+    background-size: 300% 300%;
+    background-position: var(--mx) var(--my);
+  }
+
+  .card-stage {
+    perspective: 1100px;
+  }
+  .card-3d {
+    --rx: 0deg;
+    --ry: 0deg;
+    display: grid;
+    width: min(78vw, calc((100dvh - 21.5rem) * 0.66), 340px);
+    margin-inline: auto;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.12s linear;
+    touch-action: pan-y;
+    animation: card-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+  .card-3d[data-flipped="true"] {
+    transform: rotateX(var(--rx)) rotateY(calc(180deg + var(--ry)));
+  }
+  .card-3d[data-turning="true"] {
+    transition: transform 0.55s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .card-3d > * {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+  }
+  .card-3d > .foil {
+    border-radius: 22px;
+    padding: 7px;
+  }
+  .card-3d > .foil .poster,
+  .card-3d > .foil::before,
+  .card-3d > .foil::after {
+    border-radius: 16px;
+  }
+  .card-3d > .foil::before,
+  .card-3d > .foil::after {
+    inset: 7px;
+  }
+  .card-facts {
+    transform: rotateY(180deg);
+    border-radius: 22px;
+    background: var(--electric);
+    padding: 1.4rem 1.25rem;
+    box-shadow:
+      inset 0 0 0 7px var(--electric),
+      inset 0 0 0 9px var(--primary);
+  }
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(60px) rotateY(-70deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-3d,
+    .card-3d[data-turning="true"] {
+      animation: none;
+      transition: none;
+    }
+  }
+}

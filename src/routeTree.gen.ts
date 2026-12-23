@@ -28,6 +28,7 @@ import { Route as AuthenticatedGruppoRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedDubbioRouteImport } from './routes/_authenticated/dubbio'
 import { Route as AuthenticatedDaTvtimeRouteImport } from './routes/_authenticated/da-tvtime'
 import { Route as AuthenticatedCoppiaRouteImport } from './routes/_authenticated/coppia'
+import { Route as AuthenticatedCollezioneRouteImport } from './routes/_authenticated/collezione'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedAmiciRouteImport } from './routes/_authenticated/amici'
 import { Route as AuthenticatedVotoIdRouteImport } from './routes/_authenticated/voto.$id'
@@ -134,6 +135,11 @@ const AuthenticatedCoppiaRoute = AuthenticatedCoppiaRouteImport.update({
   path: '/coppia',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCollezioneRoute = AuthenticatedCollezioneRouteImport.update({
+  id: '/collezione',
+  path: '/collezione',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   id: '/app',
   path: '/app',
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
+  '/collezione': typeof AuthenticatedCollezioneRoute
   '/coppia': typeof AuthenticatedCoppiaRoute
   '/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
@@ -228,6 +235,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
+  '/collezione': typeof AuthenticatedCollezioneRoute
   '/coppia': typeof AuthenticatedCoppiaRoute
   '/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/amici': typeof AuthenticatedAmiciRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
+  '/_authenticated/collezione': typeof AuthenticatedCollezioneRoute
   '/_authenticated/coppia': typeof AuthenticatedCoppiaRoute
   '/_authenticated/da-tvtime': typeof AuthenticatedDaTvtimeRoute
   '/_authenticated/dubbio': typeof AuthenticatedDubbioRouteWithChildren
@@ -292,6 +301,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/amici'
     | '/app'
+    | '/collezione'
     | '/coppia'
     | '/da-tvtime'
     | '/dubbio'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/amici'
     | '/app'
+    | '/collezione'
     | '/coppia'
     | '/da-tvtime'
     | '/dubbio'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/amici'
     | '/_authenticated/app'
+    | '/_authenticated/collezione'
     | '/_authenticated/coppia'
     | '/_authenticated/da-tvtime'
     | '/_authenticated/dubbio'
@@ -521,6 +533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoppiaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/collezione': {
+      id: '/_authenticated/collezione'
+      path: '/collezione'
+      fullPath: '/collezione'
+      preLoaderRoute: typeof AuthenticatedCollezioneRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/app': {
       id: '/_authenticated/app'
       path: '/app'
@@ -608,6 +627,7 @@ const AuthenticatedDubbioRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAmiciRoute: typeof AuthenticatedAmiciRoute
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
+  AuthenticatedCollezioneRoute: typeof AuthenticatedCollezioneRoute
   AuthenticatedCoppiaRoute: typeof AuthenticatedCoppiaRoute
   AuthenticatedDaTvtimeRoute: typeof AuthenticatedDaTvtimeRoute
   AuthenticatedDubbioRoute: typeof AuthenticatedDubbioRouteWithChildren
@@ -633,6 +653,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAmiciRoute: AuthenticatedAmiciRoute,
   AuthenticatedAppRoute: AuthenticatedAppRoute,
+  AuthenticatedCollezioneRoute: AuthenticatedCollezioneRoute,
   AuthenticatedCoppiaRoute: AuthenticatedCoppiaRoute,
   AuthenticatedDaTvtimeRoute: AuthenticatedDaTvtimeRoute,
   AuthenticatedDubbioRoute: AuthenticatedDubbioRouteWithChildren,

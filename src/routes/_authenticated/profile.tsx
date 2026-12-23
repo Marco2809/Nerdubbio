@@ -54,6 +54,14 @@ function Profile() {
     void navigate({ to: "/auth", replace: true });
   }
 
+  const now = new Date();
+  const trailerYear =
+    now.getMonth() === 11 && now.getDate() >= 15
+      ? now.getFullYear()
+      : now.getMonth() === 0
+        ? now.getFullYear() - 1
+        : null;
+
   return (
     <AppShell back="/app" title={name}>
       <div className="numbers">
@@ -76,7 +84,10 @@ function Profile() {
       </p>
 
       <nav className="entries mt-6">
+        {/* Da metà dicembre a fine gennaio il trailer dell'anno si trova subito. */}
+        {trailerYear && <Entry to="/statistiche">{t("year.open", { year: trailerYear })}</Entry>}
         <Entry to="/statistiche">{t("profile.bingeStats")}</Entry>
+        <Entry to="/collezione">{t("cards.title")}</Entry>
         <Entry to="/watchlist" search={{ tab: "favorite" }} note={favorites || undefined}>
           {t("profile.favorites")}
         </Entry>
