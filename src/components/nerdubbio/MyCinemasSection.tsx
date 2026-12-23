@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { Poster } from "@/components/nerdubbio/Cards";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ShowMore } from "@/components/nerdubbio/ShowMore";
 import type { ReleasePreviewItem } from "@/components/nerdubbio/ReleasePreviewDialog";
 import { useI18n, localeToBcp47 } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -28,10 +35,14 @@ function nowHHMM(): string {
  */
 export function useMyCinemaFilms() {
   const { locale } = useI18n();
-  const mine = useQuery({ queryKey: MINE_KEY, queryFn: () => cinemaApi.mine(), staleTime: 1000 * 60 * 30 });
+  const mine = useQuery({
+    queryKey: MINE_KEY,
+    queryFn: () => cinemaApi.mine(),
+    staleTime: 1000 * 60 * 30,
+  });
   const days = useMemo(() => mine.data?.days ?? [], [mine.data]);
   const titles = useMemo(
-    () => Array.from(new Set(days.flatMap(d => d.films.map(f => f.title)))).slice(0, 80),
+    () => Array.from(new Set(days.flatMap((d) => d.films.map((f) => f.title)))).slice(0, 80),
     [days],
   );
   const tmdbLocale = localeToBcp47(locale);
@@ -61,7 +72,7 @@ export function MyCinemasSection({ onOpen }: { onOpen: (item: ReleasePreviewItem
 
   const { mine, days, matchOf } = useMyCinemaFilms();
   const data = mine.data;
-  const current = days.find(d => d.day === day) ?? days[0];
+  const current = days.find((d) => d.day === day) ?? days[0];
   const tmdbLocale = localeToBcp47(locale);
 
   const dayLabel = (iso: string) => {
@@ -69,11 +80,18 @@ export function MyCinemasSection({ onOpen }: { onOpen: (item: ReleasePreviewItem
     if (iso === today) return t("calendar.today");
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    if (iso === `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`) {
+    if (
+      iso ===
+      `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`
+    ) {
       return t("calendar.tomorrow");
     }
     const [y, mo, d] = iso.split("-").map(Number);
-    return new Date(y!, mo! - 1, d!).toLocaleDateString(tmdbLocale, { weekday: "short", day: "numeric", month: "short" });
+    return new Date(y!, mo! - 1, d!).toLocaleDateString(tmdbLocale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
   };
 
   const hasCinemas = (data?.cinemas.length ?? 0) > 0;
@@ -135,62 +153,73 @@ export function MyCinemasSection({ onOpen }: { onOpen: (item: ReleasePreviewItem
             ))}
           </div>
 
-          {current.films.map((f) => {
-            const m = matchOf.get(f.title);
-            const open = () =>
-              onOpen({
-                type: "movie",
-                tmdbId: m!.tmdb_id,
-                title: m!.title,
-                posterUrl: m!.posterUrl,
-                year: m!.year,
-                when: `${dayLabel(current.day)}: ${f.cinemas.map((c) => c.name).join(", ")}`,
-                overview: m!.overview || undefined,
-              });
-            return (
-              <article key={f.title} className="py-2">
-                <button
-                  type="button"
-                  onClick={m ? open : undefined}
-                  disabled={!m}
-                  className="media-row"
+          <ShowMore
+            key={current.day}
+            items={current.films}
+            initial={5}
+            render={(f) => {
+              const m = matchOf.get(f.title);
+              const open = () =>
+                onOpen({
+                  type: "movie",
+                  tmdbId: m!.tmdb_id,
+                  title: m!.title,
+                  posterUrl: m!.posterUrl,
+                  year: m!.year,
+                  when: `${dayLabel(current.day)}: ${f.cinemas.map((c) => c.name).join(", ")}`,
+                  overview: m!.overview || undefined,
+                });
+              return (
+                // Tutta la scheda del film si tocca: il pulsante del titolo la copre.
+                <article
+                  key={f.title}
+                  className="relative grid grid-cols-[72px_1fr] items-start gap-x-3.5 py-3"
                 >
                   <Poster src={m?.posterUrl} title={f.title} />
-                  <h3 className="min-w-0 font-body text-[1.0625rem] leading-tight">{f.title}</h3>
-                  {m && <ChevronRight className="size-5 text-accent" aria-hidden />}
-                </button>
-                <div className="space-y-2">
-                  {f.cinemas.map((c) => (
-                    <div key={c.id} className="rounded-2xl bg-surface px-4 py-3">
-                      <p className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 font-semibold">{c.name}</span>
-                        {c.price && (
-                          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                            {c.price}
+                  <div className="min-w-0">
+                    <h3 className="font-body text-[1.0625rem] leading-tight">
+                      {m ? (
+                        <button
+                          type="button"
+                          onClick={open}
+                          className="flex w-full items-start justify-between gap-2 text-left after:absolute after:inset-0"
+                        >
+                          {f.title}
+                          <ChevronRight className="size-5 shrink-0 text-accent" aria-hidden />
+                        </button>
+                      ) : (
+                        f.title
+                      )}
+                    </h3>
+                    {f.cinemas.map((c) => (
+                      <div key={c.id} className="mt-2">
+                        <p className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+                          <span className="min-w-0">
+                            {[c.name, c.hall].filter(Boolean).join(", ")}
                           </span>
-                        )}
-                      </p>
-                      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-lg font-bold tabular-nums">
-                        {c.times.map((time) => (
-                          <span
-                            key={time}
-                            className={
-                              isToday && time < now
-                                ? "text-muted-foreground line-through"
-                                : "text-primary"
-                            }
-                          >
-                            {time}
-                          </span>
-                        ))}
-                      </p>
-                      {c.hall && <p className="mt-1 text-sm text-muted-foreground">{c.hall}</p>}
-                    </div>
-                  ))}
-                </div>
-              </article>
-            );
-          })}
+                          {c.price && <span className="shrink-0 tabular-nums">{c.price}</span>}
+                        </p>
+                        <p className="flex flex-wrap gap-x-4 gap-y-1 text-lg font-bold tabular-nums">
+                          {c.times.map((time) => (
+                            <span
+                              key={time}
+                              className={
+                                isToday && time < now
+                                  ? "text-muted-foreground line-through"
+                                  : "text-primary"
+                              }
+                            >
+                              {time}
+                            </span>
+                          ))}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              );
+            }}
+          />
         </>
       )}
 
@@ -199,7 +228,15 @@ export function MyCinemasSection({ onOpen }: { onOpen: (item: ReleasePreviewItem
   );
 }
 
-function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => void; data?: MyCinemasResult }) {
+function CinemaPicker({
+  open,
+  onClose,
+  data,
+}: {
+  open: boolean;
+  onClose: () => void;
+  data?: MyCinemasResult;
+}) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [city, setCity] = useState("");
@@ -227,20 +264,25 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
 
   const toggle = useMutation({
     mutationFn: (id: string) => cinemaApi.toggle(city, id),
-    onMutate: id => setPendingId(id),
-    onSuccess: result => queryClient.setQueryData(MINE_KEY, result),
-    onError: e => toast.error(e instanceof Error ? e.message : t("cinemas.loadError")),
+    onMutate: (id) => setPendingId(id),
+    onSuccess: (result) => queryClient.setQueryData(MINE_KEY, result),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("cinemas.loadError")),
     onSettled: () => setPendingId(null),
   });
 
-  const chosen = new Set((data?.cinemas ?? []).map(c => c.id));
+  const chosen = new Set((data?.cinemas ?? []).map((c) => c.id));
   const max = data?.max ?? 6;
   const q = filter.trim().toLowerCase();
-  const options = (list.data?.cinemas ?? []).filter(c => !q || c.name.toLowerCase().includes(q));
-  const elsewhere = (data?.cinemas ?? []).filter(c => c.city !== city);
+  const options = (list.data?.cinemas ?? []).filter((c) => !q || c.name.toLowerCase().includes(q));
+  const elsewhere = (data?.cinemas ?? []).filter((c) => c.city !== city);
 
   return (
-    <Dialog open={open} onOpenChange={o => { if (!o) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="flex max-h-[90vh] max-w-md flex-col">
         <DialogHeader>
           <DialogTitle>{t("cinemas.title")}</DialogTitle>
@@ -253,16 +295,25 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
         <select
           id="cinema-city"
           value={city}
-          onChange={e => { setCity(e.target.value); setFilter(""); }}
+          onChange={(e) => {
+            setCity(e.target.value);
+            setFilter("");
+          }}
           className="min-h-12 w-full rounded-xl bg-surface-2 px-3.5"
         >
-          <option value="">{cities.isLoading ? t("cinemas.loading") : t("cinemas.cityPlaceholder")}</option>
-          {(cities.data?.cities ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          <option value="">
+            {cities.isLoading ? t("cinemas.loading") : t("cinemas.cityPlaceholder")}
+          </option>
+          {(cities.data?.cities ?? []).map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
         </select>
 
         {elsewhere.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            {t("cinemas.alsoChosen")}: {elsewhere.map(c => c.name).join(", ")}
+            {t("cinemas.alsoChosen")}: {elsewhere.map((c) => c.name).join(", ")}
           </p>
         )}
 
@@ -270,7 +321,7 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
           <input
             type="search"
             value={filter}
-            onChange={e => setFilter(e.target.value)}
+            onChange={(e) => setFilter(e.target.value)}
             placeholder={t("cinemas.search")}
             aria-label={t("cinemas.search")}
             className="min-h-12 w-full rounded-xl bg-surface-2 px-3.5"
@@ -278,12 +329,16 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
         )}
 
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-          {list.isLoading && <p className="py-4 text-center text-xs text-muted-foreground">{t("cinemas.loading")}</p>}
+          {list.isLoading && (
+            <p className="py-4 text-center text-xs text-muted-foreground">{t("cinemas.loading")}</p>
+          )}
           {list.data && options.length === 0 && (
-            <p className="py-4 text-center text-xs text-muted-foreground">{t("cinemas.noCinemasInCity")}</p>
+            <p className="py-4 text-center text-xs text-muted-foreground">
+              {t("cinemas.noCinemasInCity")}
+            </p>
           )}
           <ul className="space-y-1">
-            {options.map(c => {
+            {options.map((c) => {
               const on = chosen.has(c.id);
               const pending = pendingId === c.id;
               const full = !on && chosen.size >= max;
@@ -298,11 +353,21 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
                       on ? "font-bold" : ""
                     }`}
                   >
-                    <span className={`grid size-6 shrink-0 place-items-center rounded-md border-2 ${on ? "border-neon bg-neon text-background" : "border-input"}`}>
-                      {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : on ? <Check className="h-3 w-3" /> : null}
+                    <span
+                      className={`grid size-6 shrink-0 place-items-center rounded-md border-2 ${on ? "border-neon bg-neon text-background" : "border-input"}`}
+                    >
+                      {pending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : on ? (
+                        <Check className="h-3 w-3" />
+                      ) : null}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                    {pending && !on && <span className="shrink-0 text-xs text-muted-foreground">{t("cinemas.reading")}</span>}
+                    {pending && !on && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {t("cinemas.reading")}
+                      </span>
+                    )}
                   </button>
                 </li>
               );
@@ -310,11 +375,7 @@ function CinemaPicker({ open, onClose, data }: { open: boolean; onClose: () => v
           </ul>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="btn-main"
-        >
+        <button type="button" onClick={onClose} className="btn-main">
           {t("cinemas.done")}
         </button>
       </DialogContent>

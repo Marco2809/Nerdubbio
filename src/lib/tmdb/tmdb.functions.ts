@@ -119,6 +119,46 @@ const TMDB_CACHE_MAX = 3000;
 const tmdbCache = new Map<string, { text: Promise<string>; expires: number }>();
 
 /**
+ * Liste uguali per tutti (film e serie nuove in uscita): costano decine di chiamate
+ * TMDB e cambiano piano. Una lista di oltre tre ore si dà subito e si rifà dietro le
+ * quinte; solo oltre le 24 ore (o al primo avvio) si aspetta quella nuova.
+ */
+const SHARED_FRESH_MS = 3 * 60 * 60 * 1000;
+const SHARED_STALE_MS = 24 * 60 * 60 * 1000;
+/** Paese e lingua arrivano dal client: un tetto, o la memoria crescerebbe a piacere. */
+const SHARED_MAX = 40;
+const sharedLists = new Map<string, { items: unknown[]; at: number }>();
+const sharedBuilds = new Map<string, Promise<unknown[]>>();
+
+async function sharedList<T>(name: string, build: () => Promise<T[]>): Promise<T[]> {
+  const key = `${name}:${currentTmdbLanguage()}`;
+  const hit = sharedLists.get(key);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < SHARED_FRESH_MS) return hit.items as T[];
+
+  let run = sharedBuilds.get(key) as Promise<T[]> | undefined;
+  if (!run) {
+    run = build()
+      .then((items) => {
+        // Una lista vuota è quasi sempre TMDB che non risponde: non si conserva.
+        if (items.length) {
+          sharedLists.delete(key);
+          sharedLists.set(key, { items, at: Date.now() });
+          if (sharedLists.size > SHARED_MAX) sharedLists.delete(sharedLists.keys().next().value as string);
+        }
+        return items;
+      })
+      .finally(() => sharedBuilds.delete(key));
+    sharedBuilds.set(key, run);
+  }
+  if (hit && age < SHARED_STALE_MS) {
+    run.catch((e) => console.error("sharedList", key, e));
+    return hit.items as T[];
+  }
+  return run;
+}
+
+/**
  * TMDB risponde 429 quando una schermata fa molte richieste insieme (es. la
  * home che calcola i prossimi episodi di N serie). Senza retry l'errore
  * risaliva come "nessun episodio", svuotando le sezioni: qui aspettiamo e
@@ -883,7 +923,6 @@ export const tmdbAvailability = createServerFn({ method: "POST" })
 
 export interface UpcomingMovie extends TmdbItem {
   releaseDate: string;
-  providers: ProviderInfo[];
 }
 
 export interface CinemaTitleMatch {
@@ -909,11 +948,14 @@ export const tmdbMatchCinemaTitles = createServerFn({ method: "POST" })
     const results: CinemaTitleMatch[] = await Promise.all(data.titles.map(async (title) => {
       try {
         const res = await tmdb<any>(`/search/movie`, { query: clean(title) || title, include_adult: "false", region: "IT", page: 1 });
-        const raws: any[] = (res.results ?? []).slice(0, 10);
+        const raws: any[] = res.results ?? [];
         const recent = raws
           .filter(r => Number(String(r.release_date ?? "").slice(0, 4)) >= minYear)
           .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
-        const best = recent[0];
+        // «King» è King, non il «Mufasa: The Lion King» più popolare.
+        const wanted = (clean(title) || title).toLowerCase();
+        const best = recent.find(r => [r.title, r.original_title].some(x => String(x ?? "").toLowerCase() === wanted))
+          ?? recent[0];
         return { title, match: best ? mapMulti({ ...best, media_type: "movie" }) : null };
       } catch {
         return { title, match: null };
@@ -958,55 +1000,54 @@ async function readableTitle(type: "movie" | "tv", id: number, title: string): P
 
 export const tmdbUpcomingMovies = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ region: z.string().length(2).default("IT"), locale: z.string().optional() }).parse(data ?? {}))
-  .handler(async ({ data }) => runWithLocale(data.locale, async () => {
-    const now = new Date();
-    const in90 = new Date(now.getTime() + 90 * 86400000);
-    const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    const from = fmt(now);
-    const to = fmt(in90);
-    // release_date (non primary_release_date): con region conta l'uscita in
-    // quel paese, così entra anche il film uscito in USA il mese scorso che
-    // arriva da noi la settimana prossima.
-    const pages = await Promise.all([1, 2].map(page => tmdb<any>(`/discover/movie`, {
-      region: data.region,
-      sort_by: "popularity.desc",
-      "release_date.gte": from,
-      "release_date.lte": to,
-      with_release_type: "3|2",
-      include_adult: "false",
-      page,
-    }).catch(() => ({ results: [] }))));
-    const seen = new Set<number>();
-    const minYear = now.getFullYear() - 1;
-    const raws = pages.flatMap(res => res.results ?? []).filter((r: any) => {
-      if (seen.has(r.id)) return false;
-      seen.add(r.id);
-      // Le riedizioni di film vecchi non sono uscite: in discover release_date
-      // è la prima uscita mondiale.
-      return Number(String(r.release_date ?? "").slice(0, 4)) >= minYear;
-    }).slice(0, 30);
-    const found = await Promise.all(raws.map(async (r: any): Promise<UpcomingMovie | null> => {
-      const releaseDate = await regionalReleaseDate(r.id, data.region);
-      if (!releaseDate || releaseDate < from || releaseDate > to) return null;
-      const base = mapMulti({ ...r, media_type: "movie" })!;
-      const title = await readableTitle("movie", r.id, base.title);
-      if (!title) return null;
-      let providers: ProviderInfo[] = [];
-      try {
-        const wp = await fetchProviders("movie", r.id, data.region);
-        providers = wp.flatrate.length ? wp.flatrate : wp.rent.length ? wp.rent : wp.buy;
-      } catch { /* ignore */ }
-      return { ...base, title, releaseDate, providers };
-    }));
-    const items = found.filter((x): x is UpcomingMovie => x !== null);
-    // Ordine cronologico ascendente (prima le uscite più vicine).
-    items.sort((a, b) => {
-      if (!a.releaseDate) return 1;
-      if (!b.releaseDate) return -1;
-      return a.releaseDate.localeCompare(b.releaseDate);
-    });
-    return { items: items.slice(0, 20) };
+  .handler(async ({ data }) => runWithLocale(data.locale, async () => ({
+    items: await sharedList(`movies-${data.region}`, () => upcomingMovies(data.region)),
+  })));
+
+async function upcomingMovies(region: string): Promise<UpcomingMovie[]> {
+  const now = new Date();
+  const in90 = new Date(now.getTime() + 90 * 86400000);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const from = fmt(now);
+  const to = fmt(in90);
+  // release_date (non primary_release_date): con region conta l'uscita in
+  // quel paese, così entra anche il film uscito in USA il mese scorso che
+  // arriva da noi la settimana prossima.
+  const pages = await Promise.all([1, 2].map(page => tmdb<any>(`/discover/movie`, {
+    region,
+    sort_by: "popularity.desc",
+    "release_date.gte": from,
+    "release_date.lte": to,
+    with_release_type: "3|2",
+    include_adult: "false",
+    page,
+  })));
+  const seen = new Set<number>();
+  const minYear = now.getFullYear() - 1;
+  const raws = pages.flatMap(res => res.results ?? []).filter((r: any) => {
+    if (seen.has(r.id)) return false;
+    seen.add(r.id);
+    // Le riedizioni di film vecchi non sono uscite: in discover release_date
+    // è la prima uscita mondiale.
+    return Number(String(r.release_date ?? "").slice(0, 4)) >= minYear;
+  }).slice(0, 30);
+  const found = await Promise.all(raws.map(async (r: any): Promise<UpcomingMovie | null> => {
+    const releaseDate = await regionalReleaseDate(r.id, region);
+    if (!releaseDate || releaseDate < from || releaseDate > to) return null;
+    const base = mapMulti({ ...r, media_type: "movie" })!;
+    const title = await readableTitle("movie", r.id, base.title);
+    if (!title) return null;
+    return { ...base, title, releaseDate };
   }));
+  const items = found.filter((x): x is UpcomingMovie => x !== null);
+  // Ordine cronologico ascendente (prima le uscite più vicine).
+  items.sort((a, b) => {
+    if (!a.releaseDate) return 1;
+    if (!b.releaseDate) return -1;
+    return a.releaseDate.localeCompare(b.releaseDate);
+  });
+  return items.slice(0, 30);
+}
 
 export interface NextEpisodeInfo {
   tmdb_id: number;
@@ -1036,7 +1077,7 @@ function isDeadSeries(status: string): boolean {
 async function nextEventForTv(tmdbId: number, region: string, today: string): Promise<NextEpisodeInfo | null> {
   let det: any;
   try {
-    det = await tmdb<any>(`/tv/${tmdbId}`, { append_to_response: "next_episode_to_air" });
+    det = await tmdb<any>(`/tv/${tmdbId}`, { append_to_response: "watch/providers" });
   } catch {
     return null;
   }
@@ -1082,11 +1123,9 @@ async function nextEventForTv(tmdbId: number, region: string, today: string): Pr
   // (raro: TMDB a volte non aggiorna lo status), fidiamoci dell'evento.
   // Se invece non c'è evento e lo status è chiuso, siamo già usciti sopra.
 
-  let providers: ProviderInfo[] = [];
-  try {
-    const wp = await fetchProviders("tv", tmdbId, region);
-    providers = wp.flatrate.length ? wp.flatrate : wp.free.length ? wp.free : wp.ads;
-  } catch { /* ignore */ }
+  const wp = det["watch/providers"]?.results?.[region] ?? {};
+  const offers: any[] = wp.flatrate?.length ? wp.flatrate : wp.free?.length ? wp.free : (wp.ads ?? []);
+  const providers = offers.map(mapProvider);
 
   return { tmdb_id: tmdbId, title, posterUrl: poster, status, nextEpisode: event, providers };
 }
@@ -1112,46 +1151,50 @@ export const tmdbNextEpisodes = createServerFn({ method: "POST" })
   }));
 
 
-/** Serie con episodi in onda nei prossimi N giorni (nuove stagioni, premiere, ecc.). */
+/** Serie che debuttano nei prossimi N giorni. */
 export const tmdbUpcomingTv = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({
     region: z.string().length(2).default("IT"),
     days: z.number().int().min(1).max(120).default(45),
     locale: z.string().optional(),
   }).parse(data ?? {}))
-  .handler(async ({ data }) => runWithLocale(data.locale, async () => {
-    const now = new Date();
-    const later = new Date(now.getTime() + data.days * 86400000);
-    const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    // first_air_date (non air_date): vogliamo serie NUOVE che debuttano nella
-    // finestra, non serie qualsiasi con episodi in onda. 2 pagine per avere
-    // abbastanza candidati dopo i filtri.
-    const pages = await Promise.all([1, 2].map(page => tmdb<any>(`/discover/tv`, {
-      sort_by: "popularity.desc",
-      "first_air_date.gte": fmt(now),
-      "first_air_date.lte": fmt(later),
-      watch_region: data.region,
-      include_adult: "false",
-      page,
-    }).catch(() => ({ results: [] }))));
-    const raws = pages.flatMap(res => res.results ?? []).slice(0, 40);
-    const today = fmt(now);
-    // Riusa la stessa logica "episodio o premiere" delle serie seguite → coerenza garantita.
-    const details = await Promise.all(raws.map((r: any) => nextEventForTv(r.id, data.region, today)));
-    const items = details
-      .filter((x): x is NextEpisodeInfo => !!x && !!x.nextEpisode)
-      .filter(i => {
-        if (isDeadSeries(i.status) && !i.nextEpisode) return false;
-        const d = i.nextEpisode!.airDate;
-        return d >= today && d <= fmt(later);
-      });
-    items.sort((a, b) => a.nextEpisode!.airDate.localeCompare(b.nextEpisode!.airDate));
-    const titled = await Promise.all(items.map(async (i) => {
-      const title = await readableTitle("tv", i.tmdb_id, i.title);
-      return title ? { ...i, title } : null;
-    }));
-    return { items: titled.filter((i): i is NextEpisodeInfo => i !== null).slice(0, 20) };
+  .handler(async ({ data }) => runWithLocale(data.locale, async () => ({
+    items: await sharedList(`tv-${data.region}-${data.days}`, () => upcomingTv(data.region, data.days)),
+  })));
+
+async function upcomingTv(region: string, days: number): Promise<NextEpisodeInfo[]> {
+  const now = new Date();
+  const later = new Date(now.getTime() + days * 86400000);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  // first_air_date (non air_date): vogliamo serie NUOVE che debuttano nella
+  // finestra, non serie qualsiasi con episodi in onda. 2 pagine per avere
+  // abbastanza candidati dopo i filtri.
+  const pages = await Promise.all([1, 2].map(page => tmdb<any>(`/discover/tv`, {
+    sort_by: "popularity.desc",
+    "first_air_date.gte": fmt(now),
+    "first_air_date.lte": fmt(later),
+    watch_region: region,
+    include_adult: "false",
+    page,
+  })));
+  const raws = pages.flatMap(res => res.results ?? []).slice(0, 40);
+  const today = fmt(now);
+  // Riusa la stessa logica "episodio o premiere" delle serie seguite → coerenza garantita.
+  const details = await Promise.all(raws.map((r: any) => nextEventForTv(r.id, region, today)));
+  const items = details
+    .filter((x): x is NextEpisodeInfo => !!x && !!x.nextEpisode)
+    .filter(i => {
+      if (isDeadSeries(i.status) && !i.nextEpisode) return false;
+      const d = i.nextEpisode!.airDate;
+      return d >= today && d <= fmt(later);
+    });
+  items.sort((a, b) => a.nextEpisode!.airDate.localeCompare(b.nextEpisode!.airDate));
+  const titled = await Promise.all(items.map(async (i) => {
+    const title = await readableTitle("tv", i.tmdb_id, i.title);
+    return title ? { ...i, title } : null;
   }));
+  return titled.filter((i): i is NextEpisodeInfo => i !== null).slice(0, 30);
+}
 
 // ============================================================
 // Prossimo episodio "personale" per una serie seguita

@@ -4,8 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2 } from "lucide-react";
 import { Poster } from "@/components/nerdubbio/Cards";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PremiereReminderButton } from "@/components/nerdubbio/PremiereReminderButton";
 import { TrailerSection } from "@/components/nerdubbio/TrailerSection";
 import { useI18n } from "@/lib/i18n";
+import type { ReleaseReminder } from "@/lib/release-calendar";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
 import { tmdbVideos } from "@/lib/tmdb/tmdb.functions";
 import { useUserStore } from "@/lib/user-store";
@@ -20,6 +22,8 @@ export interface ReleasePreviewItem {
   when: string;
   overview?: string;
   year?: number;
+  /** Se c'è, la scheda offre «Avvisami». */
+  reminder?: ReleaseReminder;
 }
 
 /**
@@ -75,6 +79,10 @@ export function ReleasePreviewDialog({ item, onClose }: { item: ReleasePreviewIt
             </DialogHeader>
 
             {item.overview && <p>{item.overview}</p>}
+
+            {item.reminder && (
+              <PremiereReminderButton tmdbId={item.tmdbId} title={item.title} {...item.reminder} />
+            )}
 
             {videosQuery.isLoading && (
               <p role="status" className="text-muted-foreground">

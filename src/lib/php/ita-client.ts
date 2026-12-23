@@ -16,13 +16,23 @@ export interface ItaArriving {
   worldwide: boolean;
 }
 
-/** Una riga della mappa della libreria: tipo, stato in italiano, bollino, scelta dell'utente, in arrivo. */
+/** La prossima puntata in calendario di una serie in lista (TMDB, ogni notte). */
+export interface ItaNext {
+  date: string;
+  season: number;
+  episode: number;
+  where: string;
+  italy: boolean;
+}
+
+/** Una riga della mappa della libreria: tipo, stato in italiano, bollino, scelta dell'utente, in arrivo, prossima puntata. */
 export interface ItaMapItem {
   kind?: ItaKind;
   stato?: ItaState;
   short?: string;
   lang?: ItaLang;
   arriving?: ItaArriving;
+  next?: ItaNext;
 }
 
 export interface ItaSeason {

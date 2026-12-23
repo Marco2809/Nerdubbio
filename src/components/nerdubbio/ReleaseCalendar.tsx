@@ -1,61 +1,70 @@
 import { Link } from "@tanstack/react-router";
-import type { CalendarDayGroup, CalendarEvent } from "@/lib/release-calendar";
+import {
+  isoDay,
+  parseDay,
+  type CalendarDayGroup,
+  type CalendarEvent,
+} from "@/lib/release-calendar";
 import { useReturnPath } from "@/lib/media-nav";
 import { localeToBcp47, useI18n } from "@/lib/i18n";
 import { Poster } from "./Cards";
 import { PremiereReminderButton } from "./PremiereReminderButton";
 
-export type CalendarMode = "all" | "series" | "cinema";
-
-type Props = {
-  days: CalendarDayGroup[];
-  loading?: boolean;
-  mode: CalendarMode;
-  hasLibraryShows: boolean;
-};
-
-/** Le prossime quattro settimane, giorno per giorno. */
-export function ReleaseCalendar({ days, loading, mode, hasLibraryShows }: Props) {
-  const { t, locale } = useI18n();
+/** Le uscite giorno per giorno: la data a sinistra, i titoli a destra. */
+export function ReleaseCalendar({ days }: { days: CalendarDayGroup[] }) {
+  const { locale } = useI18n();
   const bcp47 = localeToBcp47(locale);
+  const today = isoDay();
+  const tomorrow = isoDay(1);
+  // Oltre undici mesi il giorno da solo non dice più di che anno si parla.
+  const farAway = isoDay(330);
 
-  if (loading) {
+  return days.map((day) => {
+    const date = parseDay(day.date);
+    const near = day.date === today || day.date === tomorrow;
     return (
-      <p role="status" className="my-8 text-muted-foreground">
-        {t("common.loading")}
-      </p>
+      <div key={day.date} className="day">
+        <time dateTime={day.date} aria-label={day.label}>
+          {near ? (
+            <span className="font-semibold text-foreground">{day.label}</span>
+          ) : (
+            date.toLocaleDateString(bcp47, { weekday: "short" })
+          )}
+          <b>{date.getDate()}</b>
+          {date.toLocaleDateString(bcp47, {
+            month: "short",
+            ...(day.date > farAway ? { year: "numeric" as const } : {}),
+          })}
+        </time>
+        <div className="min-w-0">
+          {day.events.map((ev) => (
+            <CalendarEventRow key={ev.id} ev={ev} />
+          ))}
+        </div>
+      </div>
     );
-  }
-  if (days.length === 0) {
-    return (
-      <p className="my-8 text-muted-foreground">
-        {mode === "cinema"
-          ? t("calendar.emptyCinema")
-          : t(hasLibraryShows ? "calendar.emptyPeriod" : "calendar.emptyShows")}
-      </p>
-    );
-  }
+  });
+}
+
+export function ReleaseCalendarSkeleton() {
+  const { t } = useI18n();
   return (
-    <section className="mb-9">
-      {days.map((day) => {
-        const [y, m, d] = day.date.split("-").map(Number);
-        const date = new Date(y!, m! - 1, d!);
-        return (
-          <div key={day.date} className="day">
-            <time dateTime={day.date} aria-label={day.label}>
-              {date.toLocaleDateString(bcp47, { weekday: "short" })}
-              <b>{d}</b>
-              {date.toLocaleDateString(bcp47, { month: "short" })}
-            </time>
-            <div className="min-w-0">
-              {day.events.map((ev) => (
-                <CalendarEventRow key={ev.id} ev={ev} />
-              ))}
-            </div>
+    <div role="status" className="animate-pulse">
+      <span className="sr-only">{t("common.loading")}</span>
+      {[0, 1, 2, 3].map((n) => (
+        <div key={n} className="day" aria-hidden>
+          <span className="mt-2.5 h-14 w-11 rounded-lg bg-surface" />
+          <div className="media-row">
+            <span className="poster" />
+            <span className="grid gap-2">
+              <span className="h-4 w-4/5 rounded bg-surface" />
+              <span className="h-3.5 w-1/2 rounded bg-surface" />
+            </span>
+            <span className="size-[50px]" />
           </div>
-        );
-      })}
-    </section>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -74,20 +83,15 @@ function CalendarEventRow({ ev }: { ev: CalendarEvent }) {
           <span className="line-clamp-2 text-[1.0625rem] font-bold leading-tight break-words">
             {ev.title}
           </span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">
-            {[ev.subtitle, ev.providers[0]?.name].filter(Boolean).join(", ")}
-          </span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">{ev.what}</span>
+          {ev.where && (
+            <span className="block text-sm text-muted-foreground first-letter:uppercase">
+              {ev.where}
+            </span>
+          )}
         </span>
       </Link>
-      <PremiereReminderButton
-        compact
-        id={ev.reminder.id}
-        tmdbId={ev.tmdbId}
-        title={ev.title}
-        label={ev.subtitle}
-        airDate={ev.date}
-        href={ev.reminder.href}
-      />
+      <PremiereReminderButton compact tmdbId={ev.tmdbId} title={ev.title} {...ev.reminder} />
     </div>
   );
 }

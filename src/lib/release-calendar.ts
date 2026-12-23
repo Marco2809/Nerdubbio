@@ -1,22 +1,29 @@
-import { serviceKey } from "@/lib/platforms";
-import type { NextEpisodeInfo, ProviderInfo, UpcomingMovie } from "@/lib/tmdb/tmdb.functions";
+import { arrivingWhat } from "@/lib/ita-format";
 import { localeToBcp47, translate, type Locale } from "@/lib/i18n";
+import { entryToDisplayItem } from "@/lib/library-display";
+import type { ItaMapItem, ItaNext } from "@/lib/php/ita-client";
+import type { NextEpisodeInfo } from "@/lib/tmdb/tmdb.functions";
+import type { UserMediaEntry } from "@/lib/user-store";
 
-export type CalendarEventKind = "tv_episode" | "tv_premiere" | "movie_cinema";
+export interface ReleaseReminder {
+  id: string;
+  label: string;
+  airDate: string;
+  href: string;
+}
 
 export interface CalendarEvent {
   id: string;
-  kind: CalendarEventKind;
   date: string;
   title: string;
   tmdbId: number;
   mediaType: "tv" | "movie";
   posterUrl: string | null;
-  followed: boolean;
-  subtitle: string;
-  providers: ProviderInfo[];
+  /** «Stagione 2, episodio 4» e, se si sa, «in originale su HBO». */
+  what: string;
+  where: string;
   /** Chiave e destinazione del promemoria, le stesse della scheda. */
-  reminder: { id: string; href: string };
+  reminder: ReleaseReminder;
 }
 
 export interface CalendarDayGroup {
@@ -25,146 +32,158 @@ export interface CalendarDayGroup {
   events: CalendarEvent[];
 }
 
-const CALENDAR_DAYS = 28;
+/** Le uscite entro quattro settimane stanno in cima, le altre sotto «Più avanti». */
+export const NEAR_DAYS = 28;
 
-function todayIso(): string {
+const RECENT_MS = 48 * 60 * 60 * 1000;
+
+export function isoDay(offset = 0): string {
   const d = new Date();
-  const y = d.getFullYear();
+  d.setDate(d.getDate() + offset);
   const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${m}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function parseDay(iso: string): Date {
+export function parseDay(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y!, m! - 1, d!);
 }
 
-function dayDiff(fromIso: string, toIso: string): number {
-  const a = parseDay(fromIso).getTime();
-  const b = parseDay(toIso).getTime();
-  return Math.round((b - a) / 86400000);
-}
-
-export function formatCalendarDayLabel(dateIso: string, refIso = todayIso(), locale: Locale = "it"): string {
-  const diff = dayDiff(refIso, dateIso);
-  const bcp = localeToBcp47(locale);
-  if (diff === 0) return translate(locale, "calendar.today");
-  if (diff === 1) return translate(locale, "calendar.tomorrow");
-  const d = parseDay(dateIso);
-  const weekday = d.toLocaleDateString(bcp, { weekday: "long" });
-  const cap = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  if (diff >= 2 && diff <= 6) {
-    return `${cap} ${d.toLocaleDateString(bcp, { day: "numeric", month: "short" })}`;
-  }
-  return d.toLocaleDateString(bcp, {
+/** «Oggi», «Domani» o «giovedì 24 dicembre». */
+export function dayLabel(iso: string, locale: Locale): string {
+  if (iso === isoDay()) return translate(locale, "calendar.today");
+  if (iso === isoDay(1)) return translate(locale, "calendar.tomorrow");
+  return parseDay(iso).toLocaleDateString(localeToBcp47(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
 }
 
-export function eventsFromNextEpisodes(
-  items: NextEpisodeInfo[],
-  followedIds: Set<number>,
-  refIso = todayIso(),
-  locale: Locale = "it",
-): CalendarEvent[] {
-  const max = parseDay(refIso);
-  max.setDate(max.getDate() + CALENDAR_DAYS);
-  const maxIso = max.toISOString().slice(0, 10);
+function parseKey(id: string): { type: "tv" | "movie"; tmdbId: number } | null {
+  const m = /^(tv|movie)-(\d+)$/.exec(id);
+  return m ? { type: m[1] as "tv" | "movie", tmdbId: Number(m[2]) } : null;
+}
 
-  return items
-    .filter(it => {
-      const d = it.nextEpisode?.airDate;
-      return d && d >= refIso && d <= maxIso;
+/** Interessa ancora: non l'ho lasciato e, se è un film, non l'ho già visto. */
+function isAwaited(entry: UserMediaEntry, type: "tv" | "movie"): boolean {
+  return entry.status !== "dropped" && !(type === "movie" && entry.status === "completed");
+}
+
+/**
+ * Le serie aggiunte da poco: il server le legge la notte dopo, quindi per loro
+ * (e solo per loro) la prossima puntata si chiede subito a TMDB.
+ */
+export function recentlyAddedTvIds(
+  media: Record<string, UserMediaEntry>,
+  map: Record<string, ItaMapItem>,
+): number[] {
+  return Object.values(media)
+    .filter((e) => Date.now() - Date.parse(e.addedAt) < RECENT_MS)
+    .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+    .flatMap((e) => {
+      const key = parseKey(e.id);
+      if (key?.type !== "tv" || !isAwaited(e, "tv")) return [];
+      return map[e.id]?.next || map[e.id]?.arriving ? [] : [key.tmdbId];
     })
-    .map(it => {
-      const ev = it.nextEpisode!;
-      const kind: CalendarEventKind = ev.kind === "premiere" ? "tv_premiere" : "tv_episode";
-      const subtitle =
-        kind === "tv_premiere"
-          ? translate(locale, "prossimi.newSeason", { n: ev.season })
-          : translate(locale, "nextEpisodes.episode", { s: ev.season, e: ev.episode ?? 1 });
-
-      return {
-        id: `tv-${it.tmdb_id}-${ev.airDate}-${ev.season}-${ev.episode ?? 0}`,
-        kind,
-        date: ev.airDate,
-        title: it.title,
-        tmdbId: it.tmdb_id,
-        mediaType: "tv" as const,
-        posterUrl: it.posterUrl,
-        followed: followedIds.has(it.tmdb_id),
-        subtitle,
-        providers: it.providers,
-        reminder: {
-          id: `${it.tmdb_id}:S${ev.season}E${ev.episode}`,
-          href: `/media/tv/${it.tmdb_id}#ep-S${ev.season}E${ev.episode}`,
-        },
-      };
-    });
+    .slice(0, 30);
 }
 
-export function eventsFromMovies(
-  items: UpcomingMovie[],
-  refIso = todayIso(),
-  locale: Locale = "it",
-): CalendarEvent[] {
-  const max = parseDay(refIso);
-  max.setDate(max.getDate() + CALENDAR_DAYS);
-  const maxIso = max.toISOString().slice(0, 10);
-
-  return items
-    .filter(m => m.releaseDate && m.releaseDate >= refIso && m.releaseDate <= maxIso)
-    .map(m => ({
-      id: `movie-${m.tmdb_id}-${m.releaseDate}`,
-      kind: "movie_cinema" as const,
-      date: m.releaseDate,
-      title: m.title,
-      tmdbId: m.tmdb_id,
-      mediaType: "movie" as const,
-      posterUrl: m.posterUrl,
-      followed: false,
-      subtitle: translate(locale, "calendar.cinemaIt"),
-      providers: m.providers,
-      reminder: { id: `movie-${m.tmdb_id}`, href: `/media/movie/${m.tmdb_id}` },
-    }));
+function fromLive(info: NextEpisodeInfo | undefined): ItaNext | undefined {
+  const ev = info?.nextEpisode;
+  if (!ev) return undefined;
+  return {
+    date: ev.airDate,
+    season: ev.season,
+    episode: ev.episode ?? 1,
+    where: info.providers[0]?.name ?? "",
+    italy: true,
+  };
 }
 
-export function groupCalendarEvents(
-  events: CalendarEvent[],
-  refIso = todayIso(),
-  locale: Locale = "it",
+/** Tutto quello che deve uscire fra i titoli in libreria, giorno per giorno. */
+export function myReleases(
+  media: Record<string, UserMediaEntry>,
+  map: Record<string, ItaMapItem>,
+  live: NextEpisodeInfo[],
+  options: { seasonPremieres: boolean; locale: Locale },
 ): CalendarDayGroup[] {
+  const { locale, seasonPremieres } = options;
+  const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const liveById = new Map(live.map((i) => [i.tmdb_id, i]));
+  const today = isoDay();
   const byDate = new Map<string, CalendarEvent[]>();
-  for (const ev of events) {
-    const list = byDate.get(ev.date) ?? [];
-    list.push(ev);
-    byDate.set(ev.date, list);
+
+  for (const entry of Object.values(media)) {
+    const key = parseKey(entry.id);
+    if (!key || !isAwaited(entry, key.type)) continue;
+    const info = map[entry.id];
+    const next = info?.next ?? (key.type === "tv" ? fromLive(liveById.get(key.tmdbId)) : undefined);
+    const arriving = info?.arriving;
+    if (!next && !arriving) continue;
+    const item = entryToDisplayItem(entry);
+    if (!item) continue;
+
+    const add = (
+      date: string,
+      what: string,
+      where: string,
+      reminder: Pick<ReleaseReminder, "id" | "href">,
+    ) => {
+      if (date < today) return;
+      const event: CalendarEvent = {
+        id: `${entry.id}-${date}-${reminder.id}`,
+        date,
+        title: item.title,
+        tmdbId: key.tmdbId,
+        mediaType: key.type,
+        posterUrl: item.posterUrl ?? null,
+        what,
+        where,
+        reminder: { ...reminder, label: what, airDate: date },
+      };
+      byDate.set(date, [...(byDate.get(date) ?? []), event]);
+    };
+    const episode = (season: number, number: number) => ({
+      id: `${key.tmdbId}:S${season}E${number}`,
+      href: `/media/tv/${key.tmdbId}#ep-S${season}E${number}`,
+    });
+
+    if (next) {
+      const premiere = next.episode === 1;
+      const [what, where] = arrivingWhat(
+        {
+          kind: next.season === 1 ? "series" : "season",
+          season: next.season,
+          where: next.where,
+          italy: next.italy,
+        },
+        t,
+      );
+      if (!premiere || seasonPremieres) {
+        add(
+          next.date,
+          premiere ? what : t("nextEpisodes.episode", { s: next.season, e: next.episode }),
+          where,
+          episode(next.season, next.episode),
+        );
+      }
+    }
+    if (arriving && !(next && next.season === arriving.season)) {
+      const [what, where] = arrivingWhat(arriving, t);
+      if (key.type === "movie") {
+        add(arriving.date, what, where, { id: entry.id, href: `/media/movie/${key.tmdbId}` });
+      } else if (seasonPremieres) {
+        add(arriving.date, what, where, episode(arriving.season ?? 1, 1));
+      }
+    }
   }
 
   return [...byDate.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, dayEvents]) => ({
+    .map(([date, events]) => ({
       date,
-      label: formatCalendarDayLabel(date, refIso, locale),
-      events: dayEvents.sort((a, b) => {
-        if (a.followed !== b.followed) return a.followed ? -1 : 1;
-        return a.title.localeCompare(b.title, localeToBcp47(locale));
-      }),
+      label: dayLabel(date, locale),
+      events: events.sort((a, b) => a.title.localeCompare(b.title, localeToBcp47(locale))),
     }));
 }
-
-export function filterCalendarByProvider(
-  events: CalendarEvent[],
-  /** Chiave di `serviceKey`: con e senza pubblicità sono lo stesso servizio. */
-  service?: string,
-): CalendarEvent[] {
-  if (!service) return events;
-  return events.filter(
-    ev => ev.mediaType === "movie" || ev.providers.some(p => serviceKey(p.name) === service),
-  );
-}
-
-export { CALENDAR_DAYS };

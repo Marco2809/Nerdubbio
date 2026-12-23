@@ -1,36 +1,42 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { Check } from "lucide-react";
 import { z } from "zod";
 import { AppShell } from "@/components/nerdubbio/AppShell";
-import { useUserStore } from "@/lib/user-store";
-import { useI18n, localeToBcp47, pageTitle } from "@/lib/i18n";
-import { findById } from "@/lib/mock-catalog";
+import { Poster } from "@/components/nerdubbio/Cards";
+import { MyCinemasSection, useMyCinemaFilms } from "@/components/nerdubbio/MyCinemasSection";
+import { ReleaseCalendar, ReleaseCalendarSkeleton } from "@/components/nerdubbio/ReleaseCalendar";
 import {
-  tmdbUpcomingMovies,
+  ReleasePreviewDialog,
+  type ReleasePreviewItem,
+} from "@/components/nerdubbio/ReleasePreviewDialog";
+import { ShowMore } from "@/components/nerdubbio/ShowMore";
+import { useI18n, localeToBcp47, pageTitle } from "@/lib/i18n";
+import { itaApi } from "@/lib/php/ita-client";
+import { serviceKey } from "@/lib/platforms";
+import {
+  dayLabel,
+  isoDay,
+  myReleases,
+  NEAR_DAYS,
+  parseDay,
+  recentlyAddedTvIds,
+} from "@/lib/release-calendar";
+import {
   tmdbNextEpisodes,
+  tmdbUpcomingMovies,
   tmdbUpcomingTv,
   type ProviderInfo,
-  type UpcomingMovie,
-  type NextEpisodeInfo,
 } from "@/lib/tmdb/tmdb.functions";
-import { ReleaseCalendar, type CalendarMode } from "@/components/nerdubbio/ReleaseCalendar";
-import { ReleasePreviewDialog, type ReleasePreviewItem } from "@/components/nerdubbio/ReleasePreviewDialog";
-import { MyCinemasSection, useMyCinemaFilms } from "@/components/nerdubbio/MyCinemasSection";
-import {
-  eventsFromMovies,
-  eventsFromNextEpisodes,
-  filterCalendarByProvider,
-  groupCalendarEvents,
-  type CalendarEvent,
-} from "@/lib/release-calendar";
-import { listTvShowsForNextEpisode, tmdbIdFromMediaKey } from "@/lib/next-episode";
-import { ChevronRight } from "lucide-react";
-import { serviceKey } from "@/lib/platforms";
-import { Poster } from "@/components/nerdubbio/Cards";
+import { useUserStore } from "@/lib/user-store";
+
+const TABS = ["mine", "cinema", "series"] as const;
+type Tab = (typeof TABS)[number];
 
 const searchSchema = z.object({
+  tab: fallback(z.enum(TABS).optional(), undefined),
   provider: fallback(z.number().int().positive().optional(), undefined),
 });
 
@@ -39,199 +45,277 @@ export const Route = createFileRoute("/_authenticated/prossimi")({
   head: () => ({
     meta: [
       { title: pageTitle("upcoming") },
-      { name: "description", content: "Calendario giorno per giorno dei prossimi episodi, premiere su streaming e film al cinema in Italia." },
+      {
+        name: "description",
+        content: "Le uscite dei tuoi titoli giorno per giorno, i film al cinema e le serie nuove.",
+      },
     ],
   }),
   component: ProssimiPage,
 });
 
+const HOUR = 1000 * 60 * 60;
 
-/** Estrae {type, tmdb_id} da un id user-store: "tv-123" | "movie-45" | catalog id. */
-function resolveMedia(id: string): { type: "tv" | "movie"; tmdbId: number; title?: string; poster?: string } | null {
-  const m = /^(tv|movie)-(\d+)$/.exec(id);
-  if (m) return { type: m[1] as "tv" | "movie", tmdbId: Number(m[2]) };
-  const c = findById(id);
-  if (c) return { type: c.type, tmdbId: c.tmdb_id, title: c.title, poster: c.poster };
-  return null;
-}
+const moviesQuery = (locale: string) =>
+  queryOptions({
+    queryKey: ["tmdb", "upcoming-it", locale],
+    queryFn: () => tmdbUpcomingMovies({ data: { region: "IT", locale } }),
+    staleTime: HOUR,
+  });
+
+const newSeriesQuery = (locale: string) =>
+  queryOptions({
+    queryKey: ["tmdb", "upcoming-tv-it", locale],
+    queryFn: () => tmdbUpcomingTv({ data: { region: "IT", days: 45, locale } }),
+    staleTime: HOUR,
+  });
+
+type OpenPreview = (item: ReleasePreviewItem) => void;
 
 function ProssimiPage() {
   const { state } = useUserStore();
-  const { t, locale } = useI18n();
-  const { provider: providerId } = Route.useSearch();
+  const { t } = useI18n();
   const navigate = useNavigate({ from: "/prossimi" });
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>("all");
   const [preview, setPreview] = useState<ReleasePreviewItem | null>(null);
-  const showSeries = calendarMode !== "cinema";
-  const showCinema = calendarMode !== "series";
+  const showNewSeries = state.upcomingFilters?.newSeries ?? true;
 
-  const calendarTvEntries = useMemo(
-    () => listTvShowsForNextEpisode(state.media).slice(0, 30),
-    [state.media],
-  );
-  const calendarTvIds = useMemo(
-    () => calendarTvEntries.map(e => tmdbIdFromMediaKey(e.id)).filter((id): id is number => id != null),
-    [calendarTvEntries],
-  );
-
-  const followedTv = Object.values(state.media)
-    .filter(m => m.status === "watching" || m.status === "plan_to_watch")
-    .map(m => ({
-      media: resolveMedia(m.id),
-      recency: Date.parse(m.lastWatchedAt ?? m.addedAt ?? "") || 0,
-    }))
-    .filter((x): x is { media: { type: "tv"; tmdbId: number }; recency: number } =>
-      !!x.media && x.media.type === "tv");
-
-  const allFollowedIds = Array.from(new Set(followedTv.map(x => x.media.tmdbId)));
-  // L'API next-episodes accetta max 30 id: interroga le serie toccate più di recente.
-  const uniqueTvIds = Array.from(new Set(
-    [...followedTv].sort((a, b) => b.recency - a.recency).map(x => x.media.tmdbId),
-  )).slice(0, 30);
-
-  const tmdbLocale = localeToBcp47(locale);
-
-  const upcomingQuery = useQuery({
-    queryKey: ["tmdb", "upcoming-it", tmdbLocale],
-    queryFn: () => tmdbUpcomingMovies({ data: { region: "IT", locale: tmdbLocale } }),
-    staleTime: 1000 * 60 * 60,
-  });
-
-  const nextEpQuery = useQuery({
-    queryKey: ["tmdb", "next-eps", uniqueTvIds, tmdbLocale],
-    queryFn: () => tmdbNextEpisodes({ data: { tvIds: uniqueTvIds, region: "IT", locale: tmdbLocale } }),
-    enabled: uniqueTvIds.length > 0,
-    staleTime: 1000 * 60 * 30,
-  });
-
-  const calendarEpQuery = useQuery({
-    queryKey: ["tmdb", "calendar-eps", calendarTvIds, tmdbLocale],
-    queryFn: () => tmdbNextEpisodes({ data: { tvIds: calendarTvIds, region: "IT", locale: tmdbLocale } }),
-    enabled: calendarTvIds.length > 0,
-    staleTime: 1000 * 60 * 30,
-  });
-
-  const upcomingTvQuery = useQuery({
-    queryKey: ["tmdb", "upcoming-tv-it", tmdbLocale],
-    queryFn: () => tmdbUpcomingTv({ data: { region: "IT", days: 45, locale: tmdbLocale } }),
-    staleTime: 1000 * 60 * 60,
-  });
-
-  // Filtri "In arrivo su streaming" configurabili dalle Impostazioni.
-  const filters = state.upcomingFilters ?? { newSeries: true, seasonPremieres: true, includeMovies: true };
-  const followedSet = new Set(allFollowedIds);
-
-  // Solo "prime": serie nuove (stagione 1) per tutti; nuove stagioni SOLO di
-  // serie che segui, e solo con l'episodio 1. Gli episodi correnti delle serie
-  // seguite vivono in home, non qui.
-  const isPremiereEvent = (i: NextEpisodeInfo) => {
-    const ev = i.nextEpisode;
-    return !!ev && (ev.kind === "premiere" || ev.episode === 1);
-  };
-  const passesSeasonRule = (i: NextEpisodeInfo, followed: boolean) => {
-    const season = i.nextEpisode!.season;
-    if (season <= 1) return filters.newSeries;
-    return followed && filters.seasonPremieres;
-  };
-
-  const followedPremieres = (nextEpQuery.data?.items ?? [])
-    .filter(i => isPremiereEvent(i) && passesSeasonRule(i, true));
-  const discoverPremieres = (upcomingTvQuery.data?.items ?? [])
-    .filter(i => !followedSet.has(i.tmdb_id) && isPremiereEvent(i) && passesSeasonRule(i, false));
-
-  const rawUpcomingTv = [...followedPremieres, ...discoverPremieres]
-    .sort((a, b) => (a.nextEpisode?.airDate ?? "").localeCompare(b.nextEpisode?.airDate ?? ""));
-  const rawMovies = filters.includeMovies ? (upcomingQuery.data?.items ?? []) : [];
-
-  // Provider disponibili: unione da tutte le sezioni, ordinati per frequenza (più comuni prima).
-  const availableProviders = useMemo(() => {
-    const freq = new Map<string, { info: ProviderInfo; count: number }>();
-    const bump = (p: ProviderInfo) => {
-      const cur = freq.get(serviceKey(p.name));
-      if (cur) cur.count += 1;
-      else freq.set(serviceKey(p.name), { info: p, count: 1 });
-    };
-    rawUpcomingTv.forEach(i => i.providers.forEach(bump));
-    return Array.from(freq.values())
-      .sort((a, b) => b.count - a.count || a.info.name.localeCompare(b.info.name))
-      .map(x => x.info);
-  }, [rawUpcomingTv]);
-
-  const activeProvider = availableProviders.find(p => p.id === providerId);
-  const activeKey = activeProvider && serviceKey(activeProvider.name);
-  const matchesProvider = <T extends { providers: ProviderInfo[] }>(x: T) =>
-    !activeKey || x.providers.some(p => serviceKey(p.name) === activeKey);
-
-  const upcomingTvItems = rawUpcomingTv.filter(matchesProvider);
-  // il filtro provider non si applica ai film al cinema. Prima quelli già in
-  // programmazione ai miei cinema (Marco, 12/11), poi in ordine di uscita.
-  const { matchOf: cinemaMatchOf } = useMyCinemaFilms();
-  const atMyCinema = useMemo(() => new Set(Array.from(cinemaMatchOf.values(), m => m.tmdb_id)), [cinemaMatchOf]);
-  const movies = useMemo(
-    () => [...rawMovies].sort((a, b) => Number(atMyCinema.has(b.tmdb_id)) - Number(atMyCinema.has(a.tmdb_id))),
-    [rawMovies, atMyCinema],
-  );
-
-  const setProvider = (id: number | undefined) =>
-    navigate({ search: { provider: id }, replace: true });
-
-
-  const calendarEvents = useMemo(() => {
-    let events: CalendarEvent[] = [];
-    if (showSeries) {
-      const tvItems = calendarEpQuery.data?.items ?? [];
-      events = eventsFromNextEpisodes(tvItems, followedSet, undefined, locale);
-    }
-    if (showCinema && filters.includeMovies) {
-      events = [...events, ...eventsFromMovies(upcomingQuery.data?.items ?? [], undefined, locale)];
-    }
-    events = filterCalendarByProvider(events, activeKey);
-    return groupCalendarEvents(events, undefined, locale);
-  }, [
-    calendarEpQuery.data,
-    showSeries,
-    showCinema,
-    filters.includeMovies,
-    followedSet,
-    activeKey,
-    upcomingQuery.data,
-    locale,
-  ]);
-
-  const calendarLoading =
-    (showSeries && calendarTvIds.length > 0 && calendarEpQuery.isLoading)
-    || (showCinema && filters.includeMovies && upcomingQuery.isLoading);
-
-  const modes: { key: CalendarMode; label: string }[] = [
-    { key: "all", label: t("common.all") },
-    { key: "series", label: t("calendar.series") },
-    { key: "cinema", label: t("calendar.cinema") },
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "mine", label: t("prossimi.tabMine") },
+    { id: "cinema", label: t("calendar.cinemaIt") },
+    ...(showNewSeries ? [{ id: "series" as const, label: t("settings.newSeries") }] : []),
   ];
+  // La scheda sta nell'indirizzo: tornando da un titolo si ritrova quella di prima.
+  const wanted = Route.useSearch().tab;
+  const tab = tabs.find((x) => x.id === wanted)?.id ?? "mine";
 
   return (
     <AppShell title={t("prossimi.title")}>
-      <div className="segments">
-        {modes.map((m) => (
+      <div className="segments mb-4">
+        {tabs.map(({ id, label }) => (
           <button
-            key={m.key}
+            key={id}
             type="button"
-            aria-pressed={calendarMode === m.key}
-            onClick={() => setCalendarMode(m.key)}
+            aria-pressed={tab === id}
+            onClick={() =>
+              void navigate({ search: { tab: id === "mine" ? undefined : id }, replace: true })
+            }
           >
-            {m.label}
+            {label}
           </button>
         ))}
       </div>
 
-      {showSeries && availableProviders.length > 0 && (
-        <div className="pills mt-2" role="group" aria-label={t("prossimi.filterProvider")}>
-          {availableProviders.map((p) => (
+      {tab === "mine" && <MineTab />}
+      {tab === "cinema" && <CinemaTab onOpen={setPreview} />}
+      {tab === "series" && <NewSeriesTab onOpen={setPreview} />}
+
+      <ReleasePreviewDialog item={preview} onClose={() => setPreview(null)} />
+    </AppShell>
+  );
+}
+
+/** Cosa esce fra i titoli in libreria: tutto dal nostro server, che lo legge di notte. */
+function MineTab() {
+  const { t, locale } = useI18n();
+  const tmdbLocale = localeToBcp47(locale);
+  const queryClient = useQueryClient();
+  const { state, loading } = useUserStore();
+  const hasLibrary = Object.keys(state.media).length > 0;
+
+  const map = useQuery({
+    queryKey: ["ita", "map"],
+    queryFn: () => itaApi.map(),
+    staleTime: HOUR / 2,
+  });
+  const recentIds = useMemo(
+    () => (map.data ? recentlyAddedTvIds(state.media, map.data.items) : []),
+    [state.media, map.data],
+  );
+  const recent = useQuery({
+    queryKey: ["tmdb", "next-eps", recentIds, tmdbLocale],
+    queryFn: () =>
+      tmdbNextEpisodes({ data: { tvIds: recentIds, region: "IT", locale: tmdbLocale } }),
+    enabled: recentIds.length > 0,
+    staleTime: HOUR / 2,
+  });
+
+  // Le altre due schede si preparano dopo questa, così al tocco sono già pronte.
+  useEffect(() => {
+    if (!map.isFetched) return;
+    void queryClient.prefetchQuery(moviesQuery(tmdbLocale));
+    void queryClient.prefetchQuery(newSeriesQuery(tmdbLocale));
+  }, [map.isFetched, queryClient, tmdbLocale]);
+
+  const seasonPremieres = state.upcomingFilters?.seasonPremieres ?? true;
+  const days = useMemo(
+    () =>
+      myReleases(state.media, map.data?.items ?? {}, recent.data?.items ?? [], {
+        seasonPremieres,
+        locale,
+      }),
+    [state.media, map.data, recent.data, seasonPremieres, locale],
+  );
+
+  if (map.isLoading || (loading && !hasLibrary)) return <ReleaseCalendarSkeleton />;
+  if (map.isError) {
+    return <LoadError text={t("prossimi.loadMineError")} onRetry={() => void map.refetch()} />;
+  }
+  if (!hasLibrary) {
+    return (
+      <div className="mt-8 text-center">
+        <p className="mb-5 text-muted-foreground">{t("calendar.emptyShows")}</p>
+        <Link to="/search" className="btn-line">
+          {t("home.emptyCta")}
+        </Link>
+      </div>
+    );
+  }
+
+  const limit = isoDay(NEAR_DAYS);
+  const near = days.filter((d) => d.date <= limit);
+  const later = days.filter((d) => d.date > limit);
+  return (
+    <>
+      {near.length > 0 ? (
+        <ReleaseCalendar days={near} />
+      ) : (
+        <p className="my-6 text-muted-foreground">{t("calendar.emptyPeriod")}</p>
+      )}
+      {later.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-1 text-[1.9rem]">{t("prossimi.later")}</h2>
+          <ReleaseCalendar days={later} />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Prima gli orari dei miei cinema, poi i film che devono ancora uscire. */
+function CinemaTab({ onOpen }: { onOpen: OpenPreview }) {
+  const { t, locale } = useI18n();
+  const { state } = useUserStore();
+  const { matchOf } = useMyCinemaFilms();
+  const wanted = state.upcomingFilters?.includeMovies ?? true;
+  const query = useQuery({ ...moviesQuery(localeToBcp47(locale)), enabled: wanted });
+  const atMyCinema = useMemo(
+    () => new Set(Array.from(matchOf.values(), (m) => m.tmdb_id)),
+    [matchOf],
+  );
+  const today = isoDay();
+  const movies = (query.data?.items ?? []).filter((m) => m.releaseDate >= today);
+
+  return (
+    <>
+      <MyCinemasSection onOpen={onOpen} />
+      {wanted && (
+        <section>
+          <h2 className="mb-3 text-[1.9rem]">{t("prossimi.nextFilms")}</h2>
+          {query.isLoading && <GridSkeleton />}
+          {query.isError && (
+            <LoadError text={t("prossimi.loadCinemaError")} onRetry={() => void query.refetch()} />
+          )}
+          {query.isSuccess && movies.length === 0 && (
+            <p className="text-muted-foreground">{t("prossimi.noCinema")}</p>
+          )}
+          <ShowMore
+            items={movies}
+            initial={12}
+            className={GRID}
+            render={(m) => (
+              <ReleaseCard
+                key={m.tmdb_id}
+                title={m.title}
+                posterUrl={m.posterUrl}
+                date={m.releaseDate}
+                note={atMyCinema.has(m.tmdb_id) ? t("prossimi.atMyCinema") : undefined}
+                inLibrary={!!state.media[`movie-${m.tmdb_id}`]}
+                onOpen={() =>
+                  onOpen({
+                    type: "movie",
+                    tmdbId: m.tmdb_id,
+                    title: m.title,
+                    posterUrl: m.posterUrl,
+                    year: m.year,
+                    when: `${dayLabel(m.releaseDate, locale)}, ${t("calendar.cinemaIt")}`,
+                    overview: m.overview || undefined,
+                    reminder: {
+                      id: `movie-${m.tmdb_id}`,
+                      label: t("calendar.cinemaIt"),
+                      airDate: m.releaseDate,
+                      href: `/media/movie/${m.tmdb_id}`,
+                    },
+                  })
+                }
+              />
+            )}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Le serie che debuttano nelle prossime settimane, filtrabili per servizio. */
+function NewSeriesTab({ onOpen }: { onOpen: OpenPreview }) {
+  const { t, locale } = useI18n();
+  const { state } = useUserStore();
+  const { provider: providerId } = Route.useSearch();
+  const navigate = useNavigate({ from: "/prossimi" });
+  const query = useQuery(newSeriesQuery(localeToBcp47(locale)));
+
+  const series = useMemo(() => {
+    const today = isoDay();
+    return (query.data?.items ?? []).flatMap((i) =>
+      i.nextEpisode && i.nextEpisode.season <= 1 && i.nextEpisode.airDate >= today
+        ? [{ ...i, date: i.nextEpisode.airDate, plot: i.nextEpisode.overview }]
+        : [],
+    );
+  }, [query.data]);
+
+  // I servizi con più uscite per primi; con e senza pubblicità sono lo stesso.
+  const services = useMemo(() => {
+    const seen = new Map<string, { info: ProviderInfo; count: number }>();
+    for (const p of series.flatMap((i) => i.providers)) {
+      const hit = seen.get(serviceKey(p.name));
+      if (hit) hit.count += 1;
+      else seen.set(serviceKey(p.name), { info: p, count: 1 });
+    }
+    return [...seen.values()]
+      .sort((a, b) => b.count - a.count || a.info.name.localeCompare(b.info.name))
+      .map((x) => x.info);
+  }, [series]);
+
+  const active = services.find((p) => p.id === providerId);
+  const shown = active
+    ? series.filter((i) => i.providers.some((p) => serviceKey(p.name) === serviceKey(active.name)))
+    : series;
+
+  if (query.isLoading) return <GridSkeleton />;
+  if (query.isError) {
+    return (
+      <LoadError text={t("prossimi.loadStreamingError")} onRetry={() => void query.refetch()} />
+    );
+  }
+  if (series.length === 0) {
+    return <p className="my-6 text-muted-foreground">{t("prossimi.noStreaming")}</p>;
+  }
+  return (
+    <>
+      {services.length > 1 && (
+        <div className="pills mb-4" role="group" aria-label={t("prossimi.filterProvider")}>
+          {services.map((p) => (
             <button
               key={p.id}
               type="button"
               className="pill"
-              aria-pressed={p.id === providerId}
-              onClick={() => setProvider(p.id === providerId ? undefined : p.id)}
+              aria-pressed={p.id === active?.id}
+              onClick={() =>
+                void navigate({
+                  search: { tab: "series", provider: p.id === active?.id ? undefined : p.id },
+                  replace: true,
+                })
+              }
             >
               {p.logoUrl && <img src={p.logoUrl} alt="" className="size-6 rounded-md" />}
               {p.name}
@@ -239,229 +323,119 @@ function ProssimiPage() {
           ))}
         </div>
       )}
-
-      <ReleaseCalendar
-        days={calendarEvents}
-        loading={calendarLoading}
-        mode={calendarMode}
-        hasLibraryShows={calendarTvIds.length > 0}
+      <ShowMore
+        key={active?.id ?? 0}
+        items={shown}
+        initial={12}
+        className={GRID}
+        render={(i) => (
+          <ReleaseCard
+            key={i.tmdb_id}
+            title={i.title}
+            posterUrl={i.posterUrl}
+            date={i.date}
+            note={i.providers[0]?.name}
+            inLibrary={!!state.media[`tv-${i.tmdb_id}`]}
+            onOpen={() =>
+              onOpen({
+                type: "tv",
+                tmdbId: i.tmdb_id,
+                title: i.title,
+                posterUrl: i.posterUrl,
+                when: [
+                  dayLabel(i.date, locale),
+                  i.providers
+                    .slice(0, 3)
+                    .map((p) => p.name)
+                    .join(", ") || t("prossimi.noProvider"),
+                ].join(", "),
+                overview: i.plot || undefined,
+                reminder: {
+                  id: `${i.tmdb_id}:S1E1`,
+                  label: t("ita.arriving.series"),
+                  airDate: i.date,
+                  href: `/media/tv/${i.tmdb_id}`,
+                },
+              })
+            }
+          />
+        )}
       />
-
-      {showSeries && (
-        <section className="mb-9">
-          <h2 className="mb-1 text-[1.9rem]">{t("prossimi.streamingSection")}</h2>
-          {(upcomingTvQuery.isLoading || nextEpQuery.isLoading) && (
-            <p role="status" className="text-muted-foreground">
-              {t("common.loading")}
-            </p>
-          )}
-          {upcomingTvQuery.error && (
-            <p role="alert" className="text-destructive">
-              {t("prossimi.loadStreamingError")}
-            </p>
-          )}
-          {upcomingTvQuery.data && !nextEpQuery.isLoading && upcomingTvItems.length === 0 && (
-            <p className="text-muted-foreground">
-              {activeProvider
-                ? t("prossimi.noStreamingProvider", { provider: activeProvider.name })
-                : t("prossimi.noStreaming")}
-            </p>
-          )}
-          <ShowMoreList
-            items={upcomingTvItems}
-            render={(it) => (
-              <NextEpisodeRow
-                key={it.tmdb_id}
-                it={it}
-                followed={followedSet.has(it.tmdb_id)}
-                onOpen={() => setPreview(previewFromEpisode(it, t, tmdbLocale))}
-              />
-            )}
-          />
-        </section>
-      )}
-
-      {showCinema && <MyCinemasSection onOpen={setPreview} />}
-
-      {/* In «Tutti» gli stessi film sono già nel calendario qui sopra. */}
-      {calendarMode === "cinema" && filters.includeMovies && (
-        <section className="mb-9">
-          <h2 className="mb-1 text-[1.9rem]">{t("prossimi.cinemaSection")}</h2>
-          {upcomingQuery.isLoading && (
-            <p role="status" className="text-muted-foreground">
-              {t("common.loading")}
-            </p>
-          )}
-          {upcomingQuery.error && (
-            <p role="alert" className="text-destructive">
-              {t("prossimi.loadCinemaError")}
-            </p>
-          )}
-          {upcomingQuery.data && movies.length === 0 && (
-            <p className="text-muted-foreground">{t("prossimi.noCinema")}</p>
-          )}
-          <ShowMoreList
-            items={movies}
-            render={(m) => (
-              <MovieRow
-                key={m.tmdb_id}
-                m={m}
-                inLibrary={!!state.media[`movie-${m.tmdb_id}`]}
-                atMyCinema={atMyCinema.has(m.tmdb_id)}
-                onOpen={() => setPreview(previewFromMovie(m, t, tmdbLocale))}
-              />
-            )}
-          />
-        </section>
-      )}
-
-      <ReleasePreviewDialog item={preview} onClose={() => setPreview(null)} />
-    </AppShell>
-  );
-}
-
-type T = ReturnType<typeof useI18n>["t"];
-
-function whatIsOut(ev: NonNullable<NextEpisodeInfo["nextEpisode"]>, t: T) {
-  return ev.kind === "episode"
-    ? t("nextEpisodes.episode", { s: ev.season, e: ev.episode ?? 1 })
-    : t("prossimi.newSeason", { n: ev.season });
-}
-
-function previewFromEpisode(it: NextEpisodeInfo, t: T, locale: string): ReleasePreviewItem {
-  const ev = it.nextEpisode;
-  return {
-    type: "tv",
-    tmdbId: it.tmdb_id,
-    title: it.title,
-    posterUrl: it.posterUrl,
-    when: ev ? `${formatDate(ev.airDate, locale)}, ${whatIsOut(ev, t)}` : "",
-    overview: ev?.overview || undefined,
-  };
-}
-
-function previewFromMovie(m: UpcomingMovie, t: T, locale: string): ReleasePreviewItem {
-  return {
-    type: "movie",
-    tmdbId: m.tmdb_id,
-    title: m.title,
-    posterUrl: m.posterUrl,
-    year: m.year,
-    when: `${formatDate(m.releaseDate, locale)}, ${t("prossimi.cinemaBadge")}`,
-    overview: m.overview || undefined,
-  };
-}
-
-const SHOWN = 4;
-
-function ShowMoreList<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {
-  const { t } = useI18n();
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <>
-      {(expanded ? items : items.slice(0, SHOWN)).map(render)}
-      {items.length > SHOWN && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="min-h-11 w-full font-semibold text-accent"
-        >
-          {expanded ? t("common.showLess") : t("common.showMore", { count: items.length - SHOWN })}
-        </button>
-      )}
     </>
   );
 }
 
-function formatDate(iso: string, locale: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return y && m && d
-    ? new Date(y, m - 1, d).toLocaleDateString(locale, { day: "numeric", month: "long" })
-    : iso;
-}
+const GRID = "grid grid-cols-3 gap-x-3 gap-y-5";
 
-function ReleaseRow({
+function ReleaseCard({
   title,
   posterUrl,
-  lines,
+  date,
   note,
+  inLibrary,
   onOpen,
 }: {
   title: string;
   posterUrl: string | null;
-  lines: (string | undefined)[];
+  date: string;
   note?: string;
+  inLibrary: boolean;
   onOpen: () => void;
 }) {
+  const { t, locale } = useI18n();
+  const near = date <= isoDay(1);
   return (
-    <button type="button" onClick={onOpen} className="media-row">
-      <Poster src={posterUrl} title={title} />
-      <span className="min-w-0">
-        <span className="line-clamp-2 text-[1.0625rem] font-bold leading-tight break-words">
-          {title}
-        </span>
-        {lines.filter(Boolean).map((line) => (
-          <span key={line} className="mt-0.5 block text-sm text-muted-foreground">
-            {line}
+    <button type="button" onClick={onOpen} className="block min-w-0 self-start text-left">
+      <span className="relative block">
+        <Poster src={posterUrl} title={title} />
+        {inLibrary && (
+          <span
+            role="img"
+            aria-label={t("prossimi.inLibrary")}
+            className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-neon text-background"
+          >
+            <Check className="size-3.5" strokeWidth={3} aria-hidden />
           </span>
-        ))}
-        {note && <span className="mt-0.5 block text-sm font-semibold text-neon">{note}</span>}
+        )}
       </span>
-      <ChevronRight className="size-5 text-accent" aria-hidden />
+      <span className="mt-1.5 block text-sm font-bold tabular-nums first-letter:uppercase">
+        {near
+          ? dayLabel(date, locale)
+          : parseDay(date).toLocaleDateString(localeToBcp47(locale), {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+            })}
+      </span>
+      <span className="line-clamp-2 text-sm leading-tight break-words">{title}</span>
+      {note && <span className="mt-0.5 block text-xs text-muted-foreground">{note}</span>}
     </button>
   );
 }
 
-function NextEpisodeRow({
-  it,
-  followed,
-  onOpen,
-}: {
-  it: NextEpisodeInfo;
-  followed: boolean;
-  onOpen: () => void;
-}) {
-  const { t, locale } = useI18n();
-  const ev = it.nextEpisode;
+function GridSkeleton() {
+  const { t } = useI18n();
   return (
-    <ReleaseRow
-      title={it.title}
-      posterUrl={it.posterUrl}
-      onOpen={onOpen}
-      lines={[
-        ev ? `${formatDate(ev.airDate, localeToBcp47(locale))}, ${whatIsOut(ev, t)}` : undefined,
-        it.providers
-          .slice(0, 3)
-          .map((p) => p.name)
-          .join(", ") || t("prossimi.noProvider"),
-      ]}
-      note={followed ? t("prossimi.follows") : undefined}
-    />
+    <div role="status" className={`${GRID} animate-pulse`}>
+      <span className="sr-only">{t("common.loading")}</span>
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="block" aria-hidden>
+          <span className="poster" />
+          <span className="mt-2 block h-3.5 w-3/4 rounded bg-surface" />
+        </span>
+      ))}
+    </div>
   );
 }
 
-function MovieRow({
-  m,
-  inLibrary,
-  atMyCinema,
-  onOpen,
-}: {
-  m: UpcomingMovie;
-  inLibrary: boolean;
-  atMyCinema: boolean;
-  onOpen: () => void;
-}) {
-  const { t, locale } = useI18n();
+function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  const { t } = useI18n();
   return (
-    <ReleaseRow
-      title={m.title}
-      posterUrl={m.posterUrl}
-      onOpen={onOpen}
-      lines={[
-        formatDate(m.releaseDate, localeToBcp47(locale)),
-        atMyCinema ? t("prossimi.atMyCinema") : undefined,
-      ]}
-      note={inLibrary ? t("prossimi.inLibrary") : undefined}
-    />
+    <div role="alert" className="my-6">
+      <p className="mb-4">{text}</p>
+      <button type="button" className="btn-line" onClick={onRetry}>
+        {t("common.tryAgain")}
+      </button>
+    </div>
   );
 }

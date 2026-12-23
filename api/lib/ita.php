@@ -175,7 +175,7 @@ function ita_arriving(string $type, array $d, array $providers, string $today): 
             if (($p['iso_3166_1'] ?? '') !== 'IT') continue;
             foreach ($p['release_dates'] ?? [] as $x) {
                 $date = substr((string) ($x['release_date'] ?? ''), 0, 10);
-                if ($date > $today) $future[] = [$date, (int) ($x['type'] ?? 0), trim((string) ($x['note'] ?? ''))];
+                if ($date >= $today) $future[] = [$date, (int) ($x['type'] ?? 0), trim((string) ($x['note'] ?? ''))];
             }
         }
         sort($future);
@@ -186,24 +186,39 @@ function ita_arriving(string $type, array $d, array $providers, string $today): 
             return ['date' => $date, 'season' => null, 'where' => $where, 'kind' => $kind, 'italy' => true, 'worldwide' => false];
         }
         $rel = (string) ($d['release_date'] ?? '');
-        return $rel > $today ? ['date' => $rel, 'season' => null, 'where' => '', 'kind' => 'release', 'italy' => false, 'worldwide' => false] : null;
+        return $rel >= $today ? ['date' => $rel, 'season' => null, 'where' => '', 'kind' => 'release', 'italy' => false, 'worldwide' => false] : null;
     }
-    $network = (string) ($d['networks'][0]['name'] ?? ($providers[0] ?? ''));
+    [$network, $worldwide] = ita_tv_where($d, $providers);
     $next = $d['next_episode_to_air'] ?? null;
     $season = null;
     $date = null;
-    if ($next && (int) ($next['episode_number'] ?? 0) === 1 && (string) ($next['air_date'] ?? '') > $today) {
+    if ($next && (int) ($next['episode_number'] ?? 0) === 1 && (string) ($next['air_date'] ?? '') >= $today) {
         $season = (int) $next['season_number'];
         $date = (string) $next['air_date'];
     } else {
         foreach ($d['seasons'] ?? [] as $x) {
             $a = (string) ($x['air_date'] ?? '');
-            if ((int) ($x['season_number'] ?? 0) > 0 && $a > $today && (!$date || $a < $date)) { $date = $a; $season = (int) $x['season_number']; }
+            if ((int) ($x['season_number'] ?? 0) > 0 && $a >= $today && (!$date || $a < $date)) { $date = $a; $season = (int) $x['season_number']; }
         }
     }
     if (!$date) return null;
+    return ['date' => $date, 'season' => $season, 'where' => $network, 'kind' => $season === 1 ? 'series' : 'season', 'italy' => $worldwide, 'worldwide' => $worldwide];
+}
+
+/** Dove esce una serie e se la data vale ovunque: [rete, uscita mondiale]. */
+function ita_tv_where(array $d, array $providers): array {
+    $network = (string) ($d['networks'][0]['name'] ?? ($providers[0] ?? ''));
     $worldwide = $network !== '' && (in_array($network, $providers, true) || preg_match('/netflix|prime video|amazon|disney|apple tv|paramount|hbo max|crunchyroll/i', $network));
-    return ['date' => $date, 'season' => $season, 'where' => $network, 'kind' => $season === 1 ? 'series' : 'season', 'italy' => (bool) $worldwide, 'worldwide' => (bool) $worldwide];
+    return [$network, (bool) $worldwide];
+}
+
+/** La prossima puntata in calendario (da oggi in poi): {date, season, episode, where, italy} o null. */
+function ita_next(array $d, array $providers, string $today): ?array {
+    $n = $d['next_episode_to_air'] ?? null;
+    $date = (string) ($n['air_date'] ?? '');
+    if ($date < $today || (int) ($n['season_number'] ?? 0) < 1) return null;
+    [$network, $worldwide] = ita_tv_where($d, $providers);
+    return ['date' => $date, 'season' => (int) $n['season_number'], 'episode' => (int) ($n['episode_number'] ?? 1), 'where' => $network, 'italy' => $worldwide];
 }
 
 /** Film, serie o anime, da un dettaglio TMDB. */
@@ -513,12 +528,13 @@ function ita_get(PDO $pdo, string $key, bool $force = false): ?array {
     }
     $pdo->prepare('REPLACE INTO media_ita (media_key, data, stato, airing, fetched_at) VALUES (?, ?, ?, ?, NOW())')
         ->execute([$key, to_json($data), $data['stato'], $data['airing'] ? 1 : 0]);
-    $pdo->prepare('INSERT INTO media_kind (media_key, kind, fetched_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE kind = VALUES(kind)')
-        ->execute([$key, $data['kind']]);
+    // data vecchia apposta: «in arrivo» e prossima puntata li legge il cron la notte stessa
+    $pdo->prepare('INSERT INTO media_kind (media_key, kind, fetched_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE kind = VALUES(kind)')
+        ->execute([$key, $data['kind'], '2000-01-01']);
     return $data;
 }
 
-/** Il tipo di un titolo (film/serie/anime), con una sola lettura TMDB. */
+/** Tipo (film/serie/anime), «in arrivo» e prossima puntata di un titolo, con una sola lettura TMDB. */
 function ita_kind(PDO $pdo, string $key): ?string {
     if (!preg_match('/^(movie|tv)-(\d+)$/', $key, $m)) return null;
     $d = ita_tmdb("$m[1]/$m[2]", ['append_to_response' => $m[1] === 'movie' ? 'release_dates,watch/providers' : 'watch/providers']);
@@ -526,15 +542,16 @@ function ita_kind(PDO $pdo, string $key): ?string {
     $kind = ita_kind_of($d, $m[1]);
     $providers = array_column($d['watch/providers']['results']['IT']['flatrate'] ?? [], 'provider_name');
     $arriving = ita_arriving($m[1], $d, $providers, ita_today());
-    $pdo->prepare('REPLACE INTO media_kind (media_key, kind, arriving, fetched_at) VALUES (?, ?, ?, NOW())')
-        ->execute([$key, $kind, $arriving ? to_json($arriving) : null]);
+    $next = $m[1] === 'tv' ? ita_next($d, $providers, ita_today()) : null;
+    $pdo->prepare('REPLACE INTO media_kind (media_key, kind, arriving, next_ep, fetched_at) VALUES (?, ?, ?, ?, NOW())')
+        ->execute([$key, $kind, $arriving ? to_json($arriving) : null, $next ? to_json($next) : null]);
     return $kind;
 }
 
 /** Per la lista dell'utente: tipo, bollino e scelta Doppiato/Solo sub, solo da cache. */
 function ita_map(PDO $pdo, string $userId): array {
     $today = ita_today();
-    $st = $pdo->prepare("SELECT um.media_key, mk.kind, mk.arriving, mi.stato, mi.data, ul.lang FROM user_media um
+    $st = $pdo->prepare("SELECT um.media_key, mk.kind, mk.arriving, mk.next_ep, mi.stato, mi.data, ul.lang FROM user_media um
         LEFT JOIN media_kind mk ON mk.media_key = um.media_key
         LEFT JOIN media_ita mi ON mi.media_key = um.media_key
         LEFT JOIN user_ita_lang ul ON ul.user_id = um.user_id AND ul.media_key = um.media_key
@@ -544,9 +561,13 @@ function ita_map(PDO $pdo, string $userId): array {
     foreach ($st->fetchAll() as $r) {
         if (!$r['kind'] && !$r['stato'] && !$r['lang']) continue;
         $d = $r['data'] ? (json_decode((string) $r['data'], true) ?: []) : [];
-        $arr = $r['arriving'] ? json_decode((string) $r['arriving'], true) : null;
-        if (!is_array($arr) || ($arr['date'] ?? '') <= $today) $arr = null;    // uscito da ieri: niente bollino vecchio
-        $out[$r['media_key']] = array_filter(['kind' => $r['kind'], 'stato' => $r['stato'], 'short' => $d['short'] ?? null, 'lang' => $r['lang'], 'arriving' => $arr],
+        // uscito ieri: niente bollino vecchio
+        $future = function (?string $json) use ($today): ?array {
+            $x = $json ? json_decode($json, true) : null;
+            return is_array($x) && ($x['date'] ?? '') >= $today ? $x : null;
+        };
+        $out[$r['media_key']] = array_filter(['kind' => $r['kind'], 'stato' => $r['stato'], 'short' => $d['short'] ?? null, 'lang' => $r['lang'],
+            'arriving' => $future($r['arriving']), 'next' => $future($r['next_ep'])],
             fn($v) => $v !== null && $v !== '');
     }
     return $out;
@@ -556,7 +577,7 @@ function ita_arriving_of(PDO $pdo, string $key): ?array {
     $st = $pdo->prepare('SELECT arriving FROM media_kind WHERE media_key = ?');
     $st->execute([$key]);
     $a = json_decode((string) ($st->fetchColumn() ?: ''), true);
-    return is_array($a) && ($a['date'] ?? '') > ita_today() ? $a : null;
+    return is_array($a) && ($a['date'] ?? '') >= ita_today() ? $a : null;
 }
 
 function ita_lang(PDO $pdo, string $userId, string $key): ?string {
