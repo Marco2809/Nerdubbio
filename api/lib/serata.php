@@ -7,8 +7,9 @@ const ROOM_PLAYERS = 8;
 const ROOM_CARDS = 24;
 
 function room_code(mixed $code): string {
-    // Senza I, L e O: dal divano si confondono con 1 e 0.
-    if (!is_string($code) || !preg_match('/^[A-HJKMNP-Z]{5}$/D', $code)) {
+    // Senza I, L e O: dal divano si confondono con 1 e 0. Sette lettere sono 3,4 miliardi di codici:
+    // chi non vede la TV non ne trova uno per tentativi nelle poche ore in cui vale.
+    if (!is_string($code) || !preg_match('/^[A-HJKMNP-Z]{7}$/D', $code)) {
         throw new DomainException('invalid_code', 400);
     }
     return $code;

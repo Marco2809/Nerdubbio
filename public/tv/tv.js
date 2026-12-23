@@ -292,15 +292,15 @@
     }
   }
   function newCode() {
-    var random = crypto.getRandomValues(new Uint32Array(5));
+    var random = crypto.getRandomValues(new Uint32Array(7));
     var c = "";
-    for (var i = 0; i < 5; i++) c += LETTERS[random[i] % LETTERS.length];
+    for (var i = 0; i < 7; i++) c += LETTERS[random[i] % LETTERS.length];
     saved(c);
     return c;
   }
 
   var code = saved();
-  if (!/^[A-HJKMNP-Z]{5}$/.test(code || "")) code = newCode();
+  if (!/^[A-HJKMNP-Z]{7}$/.test(code || "")) code = newCode();
   var room = null;
   var scene = "";
   var timers = [];

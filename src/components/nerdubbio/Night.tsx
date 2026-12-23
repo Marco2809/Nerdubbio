@@ -76,14 +76,14 @@ export function OneField({
         <span className="field">
           <input
             value={value}
-            maxLength={code ? 5 : 14}
+            maxLength={code ? 7 : 14}
             autoComplete="off"
             aria-invalid={invalid}
             aria-describedby={invalid ? "night-alert" : undefined}
             autoCapitalize={code ? "characters" : "words"}
             autoCorrect="off"
             spellCheck={false}
-            className={code ? "text-center text-2xl! font-bold tracking-[0.4em] uppercase" : ""}
+            className={code ? "text-center text-2xl! font-bold tracking-[0.3em] uppercase" : ""}
             onChange={(e) =>
               setValue(code ? e.target.value.toUpperCase().replace(/[^A-Z]/g, "") : e.target.value)
             }

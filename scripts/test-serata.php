@@ -11,14 +11,14 @@ function rejected(callable $fn, int $code): bool {
     try { $fn(); } catch (DomainException $e) { return $e->getCode() === $code; }
     return false;
 }
-$do = fn(string $action, array $data = [], ?string $owner = null, mixed $code = 'ABCDE') => room_action($pdo, $action, $owner, $data + ['code' => $code]);
+$do = fn(string $action, array $data = [], ?string $owner = null, mixed $code = 'ABCDEFG') => room_action($pdo, $action, $owner, $data + ['code' => $code]);
 $cards = fn(int $n) => array_map(fn($i) => ['key' => "movie-$i", 'title' => "Titolo $i", 'services' => ['RaiPlay'],
     'image' => 'https://example.org/pixel.jpg', 'becauseOf' => 'privato'], range(1, $n));
 $r = fn(string $c) => ['receipt' => str_repeat($c, 48)];
 
 check($do('state') === null && !$pdo->query('SELECT COUNT(*) FROM nerdacolo_room')->fetchColumn(), 'La TV guarda senza scrivere nulla');
 check(rejected(fn() => $do('open', $r('a') + ['name' => 'Ada']), 401), 'Solo un account apre la serata');
-foreach (['abcde', 'ABCDO', 'ABCD', "ABCDE\n", ['A']] as $bad) check(rejected(fn() => $do('state', [], null, $bad) ?? 0, 400), 'Codice non valido: ' . json_encode($bad));
+foreach (['abcdefg', 'ABCDEFO', 'ABCDE', "ABCDEFG\n", ['A']] as $bad) check(rejected(fn() => $do('state', [], null, $bad) ?? 0, 400), 'Codice non valido: ' . json_encode($bad));
 $do('open', $r('a') + ['name' => "  Ada\u{202E}  "], 'u1');
 check($do('state')['players'][0]['name'] === 'Ada', 'Nome ripulito');
 check(rejected(fn() => $do('open', $r('b') + ['name' => 'Bo'], 'u2'), 409), 'Codice occupato: nessuno ruba la serata');
@@ -79,8 +79,8 @@ check(rejected(fn() => $do('next', $r('a') + ['from' => 'vote'], 'u1'), 409), 'S
 $do('vote', $r('0') + ['votes' => [0, 0, 0]]);
 check($do('next', $r('a') + ['from' => 'vote'], 'u1')['result']['win'] === false, 'Tutti «passo»: nessuna carta');
 
-$do('open', $r('a') + ['name' => 'Ada'], 'u1', 'FGHJK');
-check(!$do('state', $r('a'), null, 'FGHJK')['tv'] && $do('state', ['tv' => true], null, 'FGHJK')['tv'] && $do('state', $r('a'), null, 'FGHJK')['tv'], 'Si sa se una TV mostra il codice');
-check($do('state') === null && $do('state', [], null, 'FGHJK') !== null, 'Una serata per profilo');
+$do('open', $r('a') + ['name' => 'Ada'], 'u1', 'FGHJKMN');
+check(!$do('state', $r('a'), null, 'FGHJKMN')['tv'] && $do('state', ['tv' => true], null, 'FGHJKMN')['tv'] && $do('state', $r('a'), null, 'FGHJKMN')['tv'], 'Si sa se una TV mostra il codice');
+check($do('state') === null && $do('state', [], null, 'FGHJKMN') !== null, 'Una serata per profilo');
 $pdo->exec('UPDATE nerdacolo_room SET expires_at = 0');
-check($do('state', [], null, 'FGHJK') === null && rejected(fn() => $do('join', $r('b') + ['name' => 'Bo'], null, 'FGHJK'), 410), 'Serata scaduta');
+check($do('state', [], null, 'FGHJKMN') === null && rejected(fn() => $do('join', $r('b') + ['name' => 'Bo'], null, 'FGHJKMN'), 410), 'Serata scaduta');

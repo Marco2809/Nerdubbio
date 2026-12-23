@@ -16,7 +16,7 @@ export type NightRoom = {
   me: { id: number; left: number; done: boolean; hand: DuoCard[] } | null;
 };
 
-export const NIGHT_CODE = /^[A-HJKMNP-Z]{5}$/;
+export const NIGHT_CODE = /^[A-HJKMNP-Z]{7}$/;
 export const NIGHT_CARDS = 24;
 
 /** Quanto dura lo svelamento sulla TV (tempi di public/tv/tv.js): prima, il telefono non anticipa. */
