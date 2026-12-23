@@ -28,7 +28,7 @@ function jwt_verify(string $token): ?array {
 
 /**
  * Chi sta chiamando, o null. Il token da solo non basta: l'account deve esistere ancora, non essere
- * sospeso e non aver chiuso le sessioni dopo che il token è stato creato (cambio password).
+ * sospeso ed essere ancora alla stessa versione delle sessioni: un cambio password la alza e chiude le altre.
  */
 function current_auth(): ?array {
     global $pdo;
@@ -37,11 +37,12 @@ function current_auth(): ?array {
     $payload = $token ? jwt_verify($token) : null;
     if (!$payload) return null;
 
-    $q = $pdo->prepare('SELECT sessions_from, suspended_at FROM users WHERE id = ?');
+    $q = $pdo->prepare('SELECT session_version, suspended_at FROM users WHERE id = ?');
     $q->execute([(string) ($payload['sub'] ?? '')]);
     $account = $q->fetch();
     if (!$account || $account['suspended_at'] !== null) return null;
-    return (int) ($payload['iat'] ?? 0) >= (int) $account['sessions_from'] ? $payload : null;
+    // I token creati prima che esistesse la versione valgono come versione zero.
+    return (int) ($payload['sv'] ?? 0) === (int) $account['session_version'] ? $payload : null;
 }
 
 function require_auth(): array {
@@ -54,9 +55,13 @@ function require_auth(): array {
 }
 
 function make_token(string $userId, string $email): string {
+    global $pdo;
+    $q = $pdo->prepare('SELECT session_version FROM users WHERE id = ?');
+    $q->execute([$userId]);
     return jwt_create([
         'sub'   => $userId,
         'email' => $email,
+        'sv'    => (int) $q->fetchColumn(),
         'iat'   => time(),
         'exp'   => time() + 86400 * 30,
     ]);

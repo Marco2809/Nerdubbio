@@ -70,10 +70,7 @@ if ($action === 'login') {
     throttle_check($pdo, 'login-email', $email, 40, 15);
     throttle_check($pdo, 'login-ip', client_ip(), 60, 15);
 
-    $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ?');
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-
+    $user = account_by_email($pdo, $email);
     if (!$user || !$user['password_hash'] || !password_verify($pass, $user['password_hash'])) {
         throttle_hit($pdo, 'login', $here);
         throttle_hit($pdo, 'login-email', $email);
@@ -125,8 +122,8 @@ if ($action === 'google') {
             // Primo accesso con Google su un account la cui email non è mai stata verificata: chi l'ha
             // creato potrebbe non esserne il titolare. La sua password e le sue sessioni finiscono qui.
             if (!$user['google_id'] && $user['password_hash'] && !$user['email_verified_at']) {
-                $pdo->prepare('UPDATE users SET password_hash = NULL, sessions_from = ? WHERE id = ?')
-                    ->execute([time(), $user['id']]);
+                $pdo->prepare('UPDATE users SET password_hash = NULL, session_version = session_version + 1 WHERE id = ?')
+                    ->execute([$user['id']]);
             }
             $pdo->prepare(
                 'UPDATE users SET google_id = COALESCE(google_id, ?),
@@ -278,8 +275,8 @@ if ($action === 'reset') {
     $uid = account_use_link($pdo, (string) ($body['token'] ?? ''), 'reset');
 
     // Una password nuova chiude le sessioni aperte ovunque; il link arrivato per mail verifica l'indirizzo.
-    $pdo->prepare('UPDATE users SET password_hash = ?, sessions_from = ?, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?')
-        ->execute([password_hash($pass, PASSWORD_BCRYPT), time(), $uid]);
+    $pdo->prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?')
+        ->execute([password_hash($pass, PASSWORD_BCRYPT), $uid]);
 
     $user = $pdo->prepare('SELECT email, suspended_at FROM users WHERE id = ?');
     $user->execute([$uid]);

@@ -48,14 +48,23 @@ const ACCOUNT_MAIL = [
 ];
 
 /**
+ * L'account con esattamente quell'indirizzo. Per il database «josé» e «jose» sono uguali: senza questo
+ * confronto basterebbe cambiare un accento per aggirare i limiti ai tentativi, che contano per indirizzo.
+ */
+function account_by_email(PDO $pdo, string $email): ?array {
+    $q = $pdo->prepare('SELECT * FROM users WHERE email = ?');
+    $q->execute([$email]);
+    $user = $q->fetch();
+    return $user && strtolower($user['email']) === $email ? $user : null;
+}
+
+/**
  * Manda a quell'indirizzo un link valido un'ora, se c'è un account. La risposta è sempre la stessa:
  * chi prova indirizzi a caso non scopre chi è registrato. Nel database resta solo l'impronta del codice.
  */
 function account_send_link(PDO $pdo, string $email, string $purpose, string $lang): void {
     if ((string) app_config('smtp_host') === '') api_err('mail_unavailable', 503);
-    $stmt = $pdo->prepare('SELECT id, email FROM users WHERE email = ?');
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
+    $user = account_by_email($pdo, $email);
     if (!$user) return;
     $uid = $user['id'];
 
