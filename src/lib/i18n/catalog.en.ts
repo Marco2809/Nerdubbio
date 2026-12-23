@@ -48,6 +48,7 @@ export default {
     trailerOpen: "Watch the trailer",
     trailerOf: "Trailer for {{title}}",
     trailerIntro: "The whole story in a minute and a half, ending included.",
+    trailerHint: "Tap the sides to change scene.",
     trailerLoading: "Getting the trailer ready…",
     trailerError: "The trailer didn’t load. Check your connection.",
     trailerPause: "Pause. Use the arrow keys to change scene",

@@ -48,6 +48,7 @@ export default {
     trailerOpen: "Regarder la bande-annonce",
     trailerOf: "Bande-annonce de {{title}}",
     trailerIntro: "Toute l’histoire en une minute et demie, fin comprise.",
+    trailerHint: "Touche les côtés pour changer de scène.",
     trailerLoading: "Préparation de la bande-annonce…",
     trailerError: "La bande-annonce ne s’est pas chargée. Vérifie ta connexion.",
     trailerPause: "Pause. Flèches pour changer de scène",

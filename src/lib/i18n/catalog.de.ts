@@ -48,6 +48,7 @@ export default {
     trailerOpen: "Trailer ansehen",
     trailerOf: "Trailer zu {{title}}",
     trailerIntro: "Die ganze Geschichte in anderthalb Minuten, Ende inklusive.",
+    trailerHint: "Tippe auf die Seiten, um die Szene zu wechseln.",
     trailerLoading: "Trailer wird vorbereitet…",
     trailerError: "Der Trailer wurde nicht geladen. Prüfe deine Verbindung.",
     trailerPause: "Pause. Mit den Pfeiltasten die Szene wechseln",

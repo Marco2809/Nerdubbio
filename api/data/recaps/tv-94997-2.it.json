@@ -84,7 +84,7 @@
       {"b":5,"volto":"Aemond","colpo":1,"r":[[2,"Ora governa lui."]]},
       {"atto":1,"b":7,"foto":"harrenhal","f":[0.55,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"Ad Harrenhal"],[3,"le visioni"],[4,"tormentano Daemon."]]},
       {"b":6,"foto":"drago","f":[0.24,0.4],"f2":[0.6,0.4],"z":[1.02,1.08],"r":[[0.5,"A Rhaenyra mancano"],[2,"cavalieri di draghi."]]},
-      {"atto":1,"b":6,"foto":"locandina","f":[0.5,0.33],"z":[1.75,1.85],"fessure":1,"colpo":0,"r":[[0.5,"Li cerca tra"],[1.5,"i bastardi."],[3,"È un massacro.",1]]},
+      {"atto":1,"b":6,"foto":"locandina","f":[0.5,0.37],"z":[1.95,2.05],"fessure":1,"colpo":0,"r":[[0.5,"Li cerca tra"],[1.5,"i bastardi."],[3,"È un massacro.",1]]},
       {"b":4,"volto":"Hugh","colpo":1,"r":[[1.8,"Doma Vermithor."]]},
       {"b":4,"volto":"Ulf","colpo":1,"r":[[1.8,"Doma Silverwing."]]},
       {"b":6,"foto":"giuramento","f":[0.54,0.4],"z":[1,1.05],"colpo":0,"r":[[0.5,"E Daemon"],[1.5,"le giura fedeltà."]]},

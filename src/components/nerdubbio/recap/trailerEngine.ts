@@ -317,6 +317,7 @@ export async function createTrailer(
     rot: number,
     turn: number,
     s = 1,
+    named = false,
   ) {
     const h = (w * 4) / 3;
     const a = Math.cos(turn * Math.PI);
@@ -337,6 +338,15 @@ export async function createTrailer(
       box(c, -w / 2, -h / 2, w, h, w * 0.07);
       c.clip();
       c.drawImage(img, -w / 2, -h / 2, w, h);
+      if (named) {
+        // Il nome giallo cade sul bordo basso: anche sui ritratti chiari deve staccare.
+        const g = c.createLinearGradient(0, h * 0.1, 0, h / 2);
+        g.addColorStop(0, "rgba(27,18,48,0)");
+        g.addColorStop(0.6, "rgba(27,18,48,.8)");
+        g.addColorStop(1, "rgba(27,18,48,.92)");
+        c.fillStyle = g;
+        c.fillRect(-w / 2, 0, w, h / 2);
+      }
       c.restore();
       box(c, -w / 2, -h / 2, w, h, w * 0.07);
       c.strokeStyle = "rgba(246,241,255,.9)";
@@ -362,6 +372,7 @@ export async function createTrailer(
       calm ? 0 : mix(0.5, -0.045, easeOut(dt / 0.8)) + after * 0.004,
       smooth((dt - 0.08) / (beat - 0.08)),
       calm ? 1 : 1 + after * 0.012,
+      true,
     );
     if (after > 0) {
       const px = fit([name], 430, W - 150);
@@ -456,10 +467,12 @@ export async function createTrailer(
 
   function drawEnd(lines: string[], dt: number) {
     const e = easeOut(dt / 0.6);
+    // Sugli schermi bassi i pulsanti della fine arrivano a metà: logo e testo stanno più in alto.
+    const up = !cardsOnly && H < 2150 ? H * 0.14 : 0;
     cover(blurred.locandina, 0, 0, W, H, [0.5, 0.7], 1.2);
     shade(0, H, 0.7, 0.95);
     c.save();
-    c.translate(W / 2, H * 0.3);
+    c.translate(W / 2, H * 0.3 - up);
     const z = calm ? 1 : mix(1.5, 1, e);
     c.scale(z, z);
     c.globalAlpha = e;
@@ -467,7 +480,8 @@ export async function createTrailer(
     c.restore();
     const px = fit(lines, 260);
     lines.forEach((l, i) => {
-      if (dt > i * 0.3) words(l, W / 2, H * 0.5 + i * px * 0.88, px, dt - i * 0.3, PAPER, true);
+      if (dt > i * 0.3)
+        words(l, W / 2, H * 0.5 - up + i * px * 0.88, px, dt - i * 0.3, PAPER, true);
     });
   }
 

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Clapperboard,
   Loader2,
+  Pause,
   Play,
   RotateCcw,
   Volume2,
@@ -12,12 +13,32 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import type { TrailerScript } from "@/lib/php/recap-client";
+import type { TrailerScene, TrailerScript } from "@/lib/php/recap-client";
 import { createTrailer, sceneAt, type Trailer } from "./trailerEngine";
 import { recordCanvas, shareVideoFile, type ExportHandle } from "./videoExport";
 
 type Phase = "loading" | "error" | "ready" | "playing" | "paused" | "ended";
 type Video = { blob: Blob; ext: string };
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** Le parole della scena per chi usa un lettore di schermo: sul canvas sono solo disegnate. */
+const spoken = (s: TrailerScene) =>
+  [
+    s.volto && `${s.volto}.`,
+    ...(s.titolo ?? []),
+    s.sotto,
+    ...(s.r ?? []).map((l) => l[1]),
+    // Nel mazzo chi si gira di spalle è morto: si leggono solo gli altri.
+    s.mazzo &&
+      `${s.mazzo
+        .filter((c) => !c[1])
+        .map((c) => c[0])
+        .join(", ")}.`,
+    ...(s.coda ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -32,10 +53,14 @@ type TrailerProps = {
 
 /** Trailer della stagione a schermo intero. */
 export function TrailerReel({ onClose, ...props }: TrailerProps & { onClose: () => void }) {
+  // Senza un Trigger il Dialog non sa dove rimettere il fuoco alla chiusura.
+  const [opener] = useState(() => document.activeElement);
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <TrailerStage {...props} />
+        {/* L'Overlay blocca anche lo scorrimento della pagina dietro. */}
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#0d0818]" />
+        <TrailerStage {...props} opener={opener} />
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
@@ -46,26 +71,39 @@ export function TrailerReel({ onClose, ...props }: TrailerProps & { onClose: () 
  * anche con l'iPhone in silenzioso, il Web Audio no. Sta dentro il Portal perché gli effetti
  * trovino il canvas già montato.
  */
-function TrailerStage({ script, tmdbId, season, title, storyLink = false }: TrailerProps) {
+function TrailerStage({
+  script,
+  tmdbId,
+  season,
+  title,
+  storyLink = false,
+  opener,
+}: TrailerProps & { opener: Element | null }) {
   const { t } = useI18n();
   const music = `/recap-music/trailer-${tmdbId}-${season}.mp3`;
   const [phase, setPhase] = useState<Phase>("loading");
   const [attempt, setAttempt] = useState(0);
   const [muted, setMuted] = useState(false);
   const [acts, setActs] = useState(1);
+  const [scene, setScene] = useState(0);
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bars = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const trailer = useRef<Trailer | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const time = useRef(0);
+  /** Istante disegnato: da fermi può essere più avanti di `time`, per vedere la scena completa. */
+  const shown = useRef(0);
 
   const draw = useCallback((seconds: number) => {
     const tr = trailer.current;
     if (!tr) return;
+    shown.current = seconds;
     tr.draw(seconds);
+    setScene(sceneAt(tr.starts, seconds));
     bars.current?.querySelectorAll<HTMLElement>("b").forEach((b, i) => {
       const [from, to] = [tr.acts[i] ?? 0, tr.acts[i + 1] ?? tr.duration];
       b.style.width = `${Math.min(1, Math.max(0, (seconds - from) / (to - from))) * 100}%`;
@@ -92,6 +130,7 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
       audio.current = new Audio(url);
       trailer.current = tr;
       time.current = 0;
+      shown.current = tr.cover;
       setActs(tr.acts.length - 1);
       setPhase("ready");
     };
@@ -122,7 +161,7 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
         Math.round(el.clientWidth * Math.min(devicePixelRatio || 1, 2.5)),
       );
       tr.resize(width, Math.round((width * el.clientHeight) / el.clientWidth));
-      draw(time.current || tr.cover);
+      draw(shown.current);
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -176,9 +215,11 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [pause]);
 
-  // All'inizio e alla fine ci sono solo pulsanti: chi usa la tastiera li trova già a fuoco.
+  // Il pulsante premuto sparisce a ogni cambio di fase: il fuoco passa a quello che serve ora.
   useEffect(() => {
     if (phase === "ready" || phase === "ended") main.current?.focus({ preventScroll: true });
+    else if (phase === "playing" && !(document.activeElement instanceof HTMLButtonElement))
+      toggle.current?.focus({ preventScroll: true });
   }, [phase]);
 
   const seek = (seconds: number) => {
@@ -195,7 +236,15 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
     const i = sceneAt(tr.starts, time.current + 0.01);
     if (dir > 0) seek(tr.starts[i + 1] ?? tr.duration);
     // Come nelle storie: il primo tocco torna all'inizio della scena, il secondo alla precedente.
-    else seek(time.current - tr.starts[i]! > 1.2 ? tr.starts[i]! : tr.starts[Math.max(0, i - 1)]!);
+    else {
+      const inside = phase === "playing" && time.current - tr.starts[i]! > 1.2;
+      seek(tr.starts[inside ? i : Math.max(0, i - 1)]!);
+    }
+    if (phase === "paused") {
+      // Il primo istante di una scena è vuoto: da fermi si mostra quando testo e carta ci sono.
+      const n = sceneAt(tr.starts, time.current + 0.01);
+      draw(mix(tr.starts[n]!, tr.starts[n + 1] ?? tr.duration, 0.85));
+    }
   };
   const restart = () => {
     seek(0);
@@ -218,6 +267,10 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
     if (e.key === "ArrowRight") skip(1);
     else if (e.key === "ArrowLeft") skip(-1);
   };
+  const togglePlay = () => {
+    if (phase === "playing") pause();
+    else void play();
+  };
   const toggleMute = () => {
     if (audio.current) audio.current.muted = !muted;
     setMuted(!muted);
@@ -227,6 +280,10 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
   return (
     <DialogPrimitive.Content
       aria-describedby={undefined}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault();
+        if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+      }}
       onKeyDown={onKeyDown}
       className="fixed inset-0 z-[70] grid place-items-center bg-[#0d0818] outline-none"
     >
@@ -235,13 +292,16 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
       </DialogPrimitive.Title>
       <div
         ref={stage}
-        className="relative h-dvh w-[min(100vw,56.25dvh)] overflow-hidden select-none"
+        className="relative h-dvh w-[min(100%,56.25dvh)] overflow-hidden select-none"
       >
         <canvas ref={canvas} className="block size-full" aria-hidden />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[#0d0818]/70 to-transparent"
         />
+        <p aria-live="polite" className="sr-only">
+          {running && script.scene[scene] && spoken(script.scene[scene])}
+        </p>
         {ready && (
           <div
             ref={bars}
@@ -256,14 +316,15 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
           </div>
         )}
 
+        {/* Gesti per dito e mouse; tastiera e lettori di schermo hanno i pulsanti in alto. */}
         {running && (
-          <button
-            type="button"
-            aria-label={t(phase === "playing" ? "recap.trailerPause" : "recap.trailerResume")}
-            className="absolute inset-0 touch-manipulation outline-offset-[-6px]"
+          <div
+            aria-hidden
+            className="absolute inset-0 cursor-pointer touch-manipulation"
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={() => {
               hold.current.held = false;
+              if (phase !== "playing") return;
               hold.current.timer = window.setTimeout(() => {
                 hold.current.held = true;
                 pause();
@@ -272,23 +333,19 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
             onPointerUp={(e) => {
               if (release()) return;
               const r = e.currentTarget.getBoundingClientRect();
-              skip(e.clientX - r.left < r.width / 3 ? -1 : 1);
-              if (phase === "paused") void play();
+              const at = (e.clientX - r.left) / r.width;
+              // Da fermi il centro, dove c'è il triangolo, fa ripartire.
+              if (phase === "paused" && at > 1 / 3 && at < 2 / 3) void play();
+              else skip(at < 1 / 3 ? -1 : 1);
             }}
             onPointerCancel={release}
             onPointerLeave={release}
-            onClick={(e) => {
-              // detail 0 = tastiera: dito e mouse passano da onPointerUp.
-              if (e.detail !== 0) return;
-              if (phase === "playing") pause();
-              else void play();
-            }}
           />
         )}
         {phase === "paused" && (
           <Play
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 size-16 -translate-1/2 fill-current drop-shadow-lg"
+            className={`pointer-events-none absolute left-1/2 size-16 -translate-1/2 fill-current drop-shadow-lg ${script.scene[scene]?.nero ? "top-3/4" : "top-1/2"}`}
           />
         )}
 
@@ -301,6 +358,7 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
             </p>
             <p className="text-[1.0625rem]" role="status">
               {t(phase === "error" ? "recap.trailerError" : "recap.trailerIntro")}
+              {phase !== "error" && ` ${t("recap.trailerHint")}`}
             </p>
             {phase === "error" ? (
               <button type="button" className="btn-main" onClick={() => setAttempt((n) => n + 1)}>
@@ -327,22 +385,37 @@ function TrailerStage({ script, tmdbId, season, title, storyLink = false }: Trai
 
         {phase === "ended" && (
           <TrailerEnd script={script} music={music} name={name}>
-            {storyLink && (
-              <Link
-                to="/racconto/$id/$season"
-                params={{ id: String(tmdbId), season: String(season) }}
-                className="btn-main"
-              >
-                <BookOpen aria-hidden /> {t("recap.storyOpen")}
-              </Link>
+            {(videoReady) => (
+              <>
+                {storyLink && (
+                  <Link
+                    to="/racconto/$id/$season"
+                    params={{ id: String(tmdbId), season: String(season) }}
+                    className={videoReady ? "btn-line" : "btn-main"}
+                  >
+                    <BookOpen aria-hidden /> {t("recap.storyOpen")}
+                  </Link>
+                )}
+                <button ref={main} type="button" className="btn-line" onClick={restart}>
+                  <RotateCcw aria-hidden /> {t("recap.trailerAgain")}
+                </button>
+              </>
             )}
-            <button ref={main} type="button" className="btn-line" onClick={restart}>
-              <RotateCcw aria-hidden /> {t("recap.trailerAgain")}
-            </button>
           </TrailerEnd>
         )}
 
         <div className="absolute top-[calc(22px+env(safe-area-inset-top))] right-2 flex">
+          {running && (
+            <button
+              ref={toggle}
+              type="button"
+              className="grid size-11 cursor-pointer place-items-center rounded-full drop-shadow-lg"
+              aria-label={t(phase === "playing" ? "recap.trailerPause" : "recap.trailerResume")}
+              onClick={togglePlay}
+            >
+              {phase === "playing" ? <Pause aria-hidden /> : <Play aria-hidden />}
+            </button>
+          )}
           {running && (
             <button
               type="button"
@@ -375,7 +448,7 @@ function TrailerEnd({
   script: TrailerScript;
   music: string;
   name: string;
-  children: React.ReactNode;
+  children: (videoReady: boolean) => React.ReactNode;
 }) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -383,6 +456,17 @@ function TrailerEnd({
   const [state, setState] = useState<"idle" | "recording" | "failed">("idle");
   const [pct, setPct] = useState(0);
   const [video, setVideo] = useState<Video | null>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const videoButton = useRef<HTMLButtonElement>(null);
+  const recording = state === "recording";
+  const wasRecording = useRef(false);
+
+  // I pulsanti si danno il cambio: il fuoco va su «Annulla» e poi sul video pronto.
+  useEffect(() => {
+    if (recording) cancelButton.current?.focus({ preventScroll: true });
+    else if (wasRecording.current) videoButton.current?.focus({ preventScroll: true });
+    wasRecording.current = recording;
+  }, [recording]);
 
   useEffect(
     () => () => {
@@ -423,7 +507,6 @@ function TrailerEnd({
     setState("idle");
   };
 
-  const recording = state === "recording";
   return (
     <>
       <canvas
@@ -442,14 +525,15 @@ function TrailerEnd({
               aria-label={t("recap.trailerVideo")}
               className="h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-white/25 [&::-webkit-progress-value]:bg-primary"
             />
-            <button type="button" className="btn-line" onClick={cancel}>
+            <button ref={cancelButton} type="button" className="btn-line" onClick={cancel}>
               {t("common.cancel")}
             </button>
           </>
         ) : (
           <>
-            {children}
+            {children(video !== null)}
             <button
+              ref={videoButton}
               type="button"
               className={video ? "btn-main" : "btn-line"}
               onClick={() =>

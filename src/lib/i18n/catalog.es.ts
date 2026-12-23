@@ -48,6 +48,7 @@ export default {
     trailerOpen: "Ver el tráiler",
     trailerOf: "Tráiler de {{title}}",
     trailerIntro: "Toda la historia en un minuto y medio, final incluido.",
+    trailerHint: "Toca los lados para cambiar de escena.",
     trailerLoading: "Preparando el tráiler…",
     trailerError: "El tráiler no se ha cargado. Comprueba la conexión.",
     trailerPause: "Pausa. Flechas para cambiar de escena",
