@@ -68,5 +68,38 @@
     { "titolo": "C’è un nuovo alieno a Patience", "testo": "Ha la faccia del dottor Stone e sta imparando a voler bene agli umani." },
     { "titolo": "Il governo sa", "testo": "Ha trovato un’arma come quella di Harry e ha arruolato Mike e Liv." }
   ],
-  "fonte": { "nome": "Wikipedia, Resident Alien (TV series)", "url": "https://en.wikipedia.org/wiki/Resident_Alien_(TV_series)" }
+  "fonte": { "nome": "Wikipedia, Resident Alien (TV series)", "url": "https://en.wikipedia.org/wiki/Resident_Alien_(TV_series)" },
+  "trailer": {
+    "battuta": 0.56,
+    "tinta": [20,90,96],
+    "foto": {"luna":"m4nHltZJcws5CD7gO9yKjvJiLlS.jpg","asta":"1Cc6GorTZAgJl2Wf48Lk2u5SJ9I.jpg","darcy":"a5M9QAQogIitHr8333nkRDv5YAf.jpg","alieno":"5UKzYsBaJaZMICHnfFzkYOeAw9E.jpg","bar":"xeWMee1E94ktDTEqvKOcNgjOtVL.jpg","polizia":"gzchccng1waxwPcOGbgyDMnJXs6.jpg","genitori":"vcrGtEWNAWtp3b07UgI5N6EihiB.jpg","notte":"w5ky7nGtZXErTuAIx0APW9KN6Go.jpg","harry":"rEhjJyXG82u71VvPgoyeoz2qK1P.jpg","sfondo":"aCbOj4wc6vQUUVNKppssj2PYUy0.jpg","locandina":"3qQpf8Zyumcq8J3BFbXsHcfOEkQ.jpg"},
+    "volti": {"Harry":"jUuUbPuMGonFT5E2pcs4alfqaCN.jpg","Asta":"7RERjTTifM6U8NqKSoq9lvGMP3M.jpg","D’arcy":"xnZocFDqS3WAaQYxd9XsUgPBAwl.jpg","Mike":"bLtKPVOoWcdvilRGTiVGXDpbH7X.jpg","Liv":"9exEyYzQS7BkFb3QFTeItwt2vwO.jpg","Kate":"eydBZ2pgBrC1lpoerwUc4I038SE.jpg","Max":"iQ5jUV5TC6eD0pVEygSoqRG8uGV.jpg","Heather":"ecVF2n0OrZcbDlPEkNnrAUyWQuH.jpg","Stone":"utrJ8tUzkFnLMsw6bQL2LUgytC0.jpg"},
+    "scene": [
+      {"atto":1,"b":7,"foto":"luna","f":[0.6,0.4],"z":[1,1.1],"sfuma":1,"r":[[1,"Harry è prigioniero"],[2.5,"sulla Luna."]]},
+      {"b":6,"foto":"harry","f":[0.55,0.3],"z":[1.4,1.55],"colpo":0,"r":[[0.5,"Ma a Patience"],[2,"c’è un altro Harry."]]},
+      {"b":4,"nero":1,"r":[[0.5,"È il Mantide."]]},
+      {"b":7,"foto":"alieno","f":[0.46,0.4],"f2":[0.67,0.4],"z":[1.05,1.12],"entra":"carta","r":[[1.5,"Harry torna. Ma resta"],[3,"bloccato da umano."]]},
+      {"b":6,"foto":"notte","f":[0.5,0.25],"z":[1.5,1.8],"colpo":0,"r":[[0.5,"E scopre"],[1.5,"di avere un’anima."]]},
+      {"atto":1,"b":7,"titolo":["Resident","Alien"],"sotto":"Stagione 4","foto":"sfondo","f":[0.62,0.4],"z":[1.2,1.02],"colpo":0},
+      {"atto":1,"b":7,"foto":"darcy","f":[0.68,0.35],"z":[1.02,1.12],"entra":"carta","r":[[1.5,"D’arcy nasconde"],[3,"il bambino di Ben e Kate."]]},
+      {"b":5,"foto":"genitori","f":[0.33,0.35],"f2":[0.62,0.35],"z":[1.05,1.1],"colpo":0,"r":[[0.5,"E non glielo dice."]]},
+      {"b":6,"volto":"Max","colpo":1,"r":[[2.5,"Il Mantide"],[3.5,"vuole mangiarlo."]]},
+      {"b":7,"volto":"Heather","colpo":1,"r":[[2.5,"Lo salva. E chiede"],[3.5,"a Harry di sposarla."]]},
+      {"b":4,"nero":1,"r":[[0.5,"Lui dice di no."]]},
+      {"atto":1,"b":7,"foto":"bar","f":[0.62,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"D’arcy ricomincia"],[2.5,"a bere."]]},
+      {"b":7,"foto":"bar","f":[0.62,0.3],"z":[1.4,1.55],"r":[[0.5,"Harry le parla."],[2.5,"Lei chiede aiuto."]]},
+      {"b":7,"foto":"notte","f":[0.5,0.3],"z":[1.05,1.15],"r":[[0.5,"Per il bambino"],[2,"lui dà in pegno l’anima."]]},
+      {"b":5,"foto":"genitori","f":[0.65,0.25],"z":[1.6,1.75],"r":[[0.5,"E Ben e Kate"],[1.5,"lo riabbracciano."]]},
+      {"atto":1,"b":6,"volto":"Harry","colpo":1,"r":[[2.5,"Suo padre gli ordina"],[3.5,"di uccidere Max."]]},
+      {"b":5,"nero":1,"colpo":1,"r":[[1,"Harry uccide"],[2,"suo padre."]]},
+      {"b":6,"foto":"polizia","f":[0.22,0.4],"f2":[0.85,0.4],"z":[1.05,1.08],"colpo":0,"r":[[0.5,"Il Mantide è"],[2,"tra i poliziotti."]]},
+      {"b":6,"volto":"Liv","colpo":1,"r":[[2.5,"E prende"],[3.5,"la sua faccia."]]},
+      {"b":6,"volto":"Asta","colpo":1,"r":[[2.5,"Avvelenata."],[4,"Il sangue di Harry la salva."]]},
+      {"b":5,"nero":1,"colpo":0,"r":[[1,"Il Mantide"],[2,"è sconfitto."]]},
+      {"atto":1,"b":7,"foto":"asta","f":[0.65,0.35],"z":[1.1,1.2],"r":[[1,"Asta lascia"],[2.5,"Patience."]]},
+      {"b":7,"foto":"sfondo","f":[0.62,0.25],"z":[1.9,1.5],"colpo":0,"r":[[0.5,"E Harry"],[2,"lascia la Terra."]]},
+      {"b":12,"mazzo":[["Harry"],["Asta"],["D’arcy"],["Mike"],["Stone",5],["Liv"],["Kate"],["Max"],["Heather"]]},
+      {"b":7,"coda":["E la storia","finisce qui"]}
+    ]
+  }
 }

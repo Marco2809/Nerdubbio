@@ -1,0 +1,557 @@
+// Motore del trailer: disegna su un canvas il fotogramma al secondo t. La storia sta nel copione
+// (campo "trailer" del racconto), qui c'è solo come si vede. Lo stesso disegno serve per la
+// riproduzione e per il video da condividere, che usa solo carte e testi.
+import type { TrailerScene, TrailerScript } from "@/lib/php/recap-client";
+
+const IMG = "https://image.tmdb.org/t/p";
+const W = 1080;
+const NIGHT = "#120a24";
+const YELLOW = "#ffd84d";
+const PAPER = "#f6f1ff";
+const DISPLAY = '"Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
+
+type Point = [number, number];
+type Pic = HTMLImageElement | HTMLCanvasElement;
+
+export interface Trailer {
+  duration: number;
+  /** Secondo in cui comincia ogni scena. */
+  starts: number[];
+  /** Secondo in cui comincia ogni atto, più la fine: sono i pezzi della barra. */
+  acts: number[];
+  /** Fotogramma da mostrare prima di partire. */
+  cover: number;
+  resize(width: number, height: number): void;
+  draw(t: number): void;
+}
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const easeOut = (k: number) => 1 - Math.pow(2, -10 * clamp(k));
+const smooth = (k: number) => {
+  const c = clamp(k);
+  return c * c * (3 - 2 * c);
+};
+
+/** Indice dell'ultimo inizio già passato. */
+export function sceneAt(starts: number[], t: number): number {
+  let i = starts.length - 1;
+  while (i > 0 && starts[i]! > t + 1e-6) i--;
+  return i;
+}
+
+function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("canvas non disponibile");
+  return [canvas, ctx];
+}
+
+function load(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous"; // serve per leggere i pixel dei ritratti e per registrare
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`immagine non caricata: ${src}`));
+    img.src = src;
+  });
+}
+
+/** Le locandine non esistono sempre a 1920: in quel caso vale l'originale. */
+const loadShot = (file: string) =>
+  load(`${IMG}/w1920/${file}`).catch(() => load(`${IMG}/original/${file}`));
+
+/** Ritratti di provenienza diversa: stesso taglio e stessi colori, così sembrano un mazzo solo. */
+function duotone(img: HTMLImageElement): HTMLCanvasElement {
+  const [canvas, x] = sheet(600, 800);
+  const s = Math.max(600 / img.width, 800 / img.height);
+  x.drawImage(img, (600 - img.width * s) / 2, 0, img.width * s, img.height * s);
+  const data = x.getImageData(0, 0, 600, 800);
+  const p = data.data;
+  const count = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 4) {
+    p[i] = p[i]! * 0.3 + p[i + 1]! * 0.59 + p[i + 2]! * 0.11;
+    count[p[i]!]!++;
+  }
+  // Livelli: si ignora il 2% più scuro e il 3% più chiaro.
+  let lo = 0;
+  let hi = 255;
+  let sum = 0;
+  while (lo < 254 && (sum += count[lo]!) < 9600) lo++;
+  sum = 0;
+  while (hi > lo + 1 && (sum += count[hi]!) < 14400) hi--;
+  const dark = [20, 10, 42];
+  const mid = [124, 84, 214];
+  const light = [255, 240, 214];
+  for (let i = 0; i < p.length; i += 4) {
+    let l = clamp((p[i]! - lo) / (hi - lo));
+    l = l * l * (3 - 2 * l) * 0.55 + l * 0.45;
+    const [u, v, q] = l < 0.5 ? [dark, mid, l * 2] : [mid, light, l * 2 - 1];
+    for (let j = 0; j < 3; j++) p[i + j] = mix(u[j]!, v[j]!, q);
+  }
+  x.putImageData(data, 0, 0);
+  return canvas;
+}
+
+/** Sfocatura senza ctx.filter, che Safari non ha. */
+function blur(img: Pic): HTMLCanvasElement {
+  const [small, a] = sheet(27, 48);
+  a.imageSmoothingQuality = "high";
+  const s = Math.max(27 / img.width, 48 / img.height);
+  const [w, h] = [img.width * s, img.height * s];
+  a.drawImage(img, (27 - w) / 2, (48 - h) / 2, w, h);
+  const [canvas, x] = sheet(270, 480);
+  x.imageSmoothingQuality = "high";
+  let n = 0;
+  for (let i = -4; i <= 4; i++)
+    for (let j = -4; j <= 4; j++) {
+      x.globalAlpha = 1 / ++n;
+      x.drawImage(small, i * 3 - 14, j * 3 - 14, 298, 508);
+    }
+  return canvas;
+}
+
+function box(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+}
+
+function cardBack(c: CanvasRenderingContext2D, logo: Pic, w: number, h: number) {
+  box(c, -w / 2, -h / 2, w, h, w * 0.07);
+  c.fillStyle = "#6b3fe0";
+  c.fill();
+  box(c, -w / 2 + w * 0.05, -h / 2 + w * 0.05, w * 0.9, h - w * 0.1, w * 0.045);
+  c.strokeStyle = YELLOW;
+  c.lineWidth = w * 0.012;
+  c.stroke();
+  c.drawImage(logo, -w * 0.24, -w * 0.24, w * 0.48, w * 0.48);
+}
+
+/** Al posto delle scene ufficiali: un tavolo di carte coperte. */
+function cardTable(logo: Pic): HTMLCanvasElement {
+  const [canvas, x] = sheet(W, 1920);
+  x.fillStyle = "#1b1230";
+  x.fillRect(0, 0, W, 1920);
+  x.translate(W / 2, 960);
+  x.rotate(-0.2);
+  for (let r = -3; r <= 3; r++)
+    for (let k = -2; k <= 2; k++) {
+      x.save();
+      x.translate(k * 370 + (r % 2) * 185, r * 480);
+      cardBack(x, logo, 330, 440);
+      x.restore();
+    }
+  return canvas;
+}
+
+/** Al posto dei ritratti: l'iniziale del personaggio. */
+function letterCard(name: string): HTMLCanvasElement {
+  const [canvas, x] = sheet(600, 800);
+  x.fillStyle = PAPER;
+  x.fillRect(0, 0, 600, 800);
+  x.fillStyle = "#6b3fe0";
+  x.font = `800 760px ${DISPLAY}`;
+  x.textAlign = "center";
+  x.fillText(name[0] ?? "", 300, 660);
+  return canvas;
+}
+
+export async function createTrailer(
+  canvas: HTMLCanvasElement,
+  script: TrailerScript,
+  { cardsOnly = false, calm = false }: { cardsOnly?: boolean; calm?: boolean } = {},
+): Promise<Trailer> {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas non disponibile");
+  const c = ctx;
+  const beat = script.battuta;
+  const tint = script.tinta ?? [44, 24, 92];
+  let H = 1920;
+
+  const starts: number[] = [];
+  let duration = 0;
+  for (const s of script.scene) {
+    starts.push(duration);
+    duration += s.b * beat;
+  }
+  const acts = [...script.scene.flatMap((s, i) => (s.atto ? [starts[i]!] : [])), duration];
+  // Impatti: tremolio e lampo. Le carte che si girano nel mazzo tremano senza lampo.
+  const hits = script.scene.flatMap((s, i) => [
+    ...(s.colpo !== undefined ? [{ at: starts[i]! + s.colpo * beat, flash: true }] : []),
+    ...(s.mazzo ?? []).flatMap(([, out]) =>
+      out ? [{ at: starts[i]! + out * beat, flash: false }] : [],
+    ),
+  ]);
+
+  // --- immagini ---------------------------------------------------------------
+  const shots: Record<string, Pic> = {};
+  const faces: Record<string, Pic> = {};
+  const blurred: Record<string, Pic> = {};
+  const [logo] = await Promise.all([
+    load("/favicon.svg"),
+    document.fonts.load(`800 100px ${DISPLAY}`, "Aè’"),
+  ]);
+  if (!cardsOnly) {
+    const missing: unknown[] = [];
+    const skip = (e: unknown) => void missing.push(e);
+    await Promise.all(
+      [
+        ...Object.entries(script.foto).map(async ([k, file]) => {
+          shots[k] = await loadShot(file);
+          if (k === "locandina") blurred[k] = blur(shots[k]);
+        }),
+        ...Object.entries(script.volti).map(async ([k, file]) => {
+          faces[k] = duotone(await load(`${IMG}/h632/${file}`));
+          blurred[k] = blur(faces[k]);
+        }),
+      ].map((p) => p.catch(skip)),
+    );
+    // Una o due immagini perse non fermano il trailer; se mancano tutte le scene non c'è rete.
+    if (Object.keys(shots).length === 0) throw missing[0];
+  }
+  // Nel video da condividere, e dove un'immagine non è arrivata, ci sono solo carte.
+  const table = cardTable(logo);
+  const soft = blur(table);
+  for (const k of Object.keys(script.foto)) shots[k] ??= table;
+  for (const k of Object.keys(script.volti)) {
+    faces[k] ??= letterCard(k);
+    blurred[k] ??= soft;
+  }
+  blurred.locandina ??= soft;
+
+  let grain: CanvasPattern | null = null;
+  if (!calm && !cardsOnly) {
+    const [noise, x] = sheet(256, 256);
+    const data = x.createImageData(256, 256);
+    for (let i = 0; i < data.data.length; i += 4) {
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = Math.random() * 255;
+      data.data[i + 3] = 255;
+    }
+    x.putImageData(data, 0, 0);
+    grain = c.createPattern(noise, "repeat");
+  }
+
+  // --- mattoni del disegno ----------------------------------------------------
+  /** Copre il riquadro tenendo al centro il punto f. */
+  function cover(
+    img: Pic | undefined,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    f: Point,
+    z: number,
+  ) {
+    if (!img) return;
+    const s = Math.max(w / img.width, h / img.height) * z;
+    const [iw, ih] = [img.width * s, img.height * s];
+    c.drawImage(
+      img,
+      x + clamp(w / 2 - iw * f[0], w - iw, 0),
+      y + clamp(h * 0.42 - ih * f[1], h - ih, 0),
+      iw,
+      ih,
+    );
+  }
+
+  function shade(y0: number, y1: number, a0: number, a1: number) {
+    const g = c.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, `rgba(13,8,24,${a0})`);
+    g.addColorStop(1, `rgba(13,8,24,${a1})`);
+    c.fillStyle = g;
+    c.fillRect(0, y0, W, y1 - y0);
+  }
+
+  const setFont = (px: number) => (c.font = `800 ${px}px ${DISPLAY}`);
+  /** Corpo più grande con cui tutte le righe stanno nella larghezza. */
+  function fit(lines: string[], max: number, width = W - 128) {
+    setFont(100);
+    return Math.min(max, (width / Math.max(...lines.map((l) => c.measureText(l).width))) * 100);
+  }
+
+  /** Una riga che arriva parola per parola. */
+  function words(
+    text: string,
+    x: number,
+    y: number,
+    px: number,
+    dt: number,
+    color: string,
+    centered: boolean,
+  ) {
+    setFont(px);
+    c.textBaseline = "alphabetic";
+    c.textAlign = "left";
+    const space = c.measureText(" ").width;
+    const list = text.split(" ");
+    const widths = list.map((w) => c.measureText(w).width);
+    const total = widths.reduce((a, b) => a + b, 0) + space * (list.length - 1);
+    let cx = centered ? x - total / 2 : x;
+    list.forEach((word, i) => {
+      const d = dt - i * 0.07;
+      const half = widths[i]! / 2;
+      if (d > 0) {
+        const s = calm ? 1 : mix(1.32, 1, easeOut(d / 0.42));
+        c.save();
+        c.globalAlpha *= clamp(d / 0.1);
+        c.translate(cx + half, y - px * 0.33);
+        c.scale(s, s);
+        c.fillStyle = color;
+        c.shadowColor = "rgba(13,8,24,.55)";
+        c.shadowBlur = 26;
+        c.fillText(word, -half, px * 0.33);
+        c.restore();
+      }
+      cx += widths[i]! + space;
+    });
+  }
+
+  /** turn 0 = dorso, 1 = volto. */
+  function card(
+    img: Pic | undefined,
+    x: number,
+    y: number,
+    w: number,
+    rot: number,
+    turn: number,
+    s = 1,
+  ) {
+    const h = (w * 4) / 3;
+    const a = Math.cos(turn * Math.PI);
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(s * Math.max(0.02, Math.abs(a)), s);
+    c.shadowColor = "rgba(0,0,0,.55)";
+    c.shadowBlur = 60;
+    c.shadowOffsetY = 24;
+    box(c, -w / 2, -h / 2, w, h, w * 0.07);
+    c.fillStyle = NIGHT;
+    c.fill();
+    c.shadowColor = "transparent";
+    if (a > 0 || !img) cardBack(c, logo, w, h);
+    else {
+      c.save();
+      box(c, -w / 2, -h / 2, w, h, w * 0.07);
+      c.clip();
+      c.drawImage(img, -w / 2, -h / 2, w, h);
+      c.restore();
+      box(c, -w / 2, -h / 2, w, h, w * 0.07);
+      c.strokeStyle = "rgba(246,241,255,.9)";
+      c.lineWidth = w * 0.014;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // --- tipi di scena ----------------------------------------------------------
+  function drawFace(name: string, s: TrailerScene, dt: number, k: number) {
+    const after = Math.max(0, dt - beat);
+    const top = H * 0.37 + W * 0.72 * 0.667;
+    c.globalAlpha = 0.75;
+    cover(blurred[name], 0, 0, W, H, [0.5, 0.5], 1.25 + k * 0.1);
+    c.globalAlpha = 1;
+    shade(0, H, 0.35, 0.92);
+    card(
+      faces[name],
+      W / 2,
+      mix(H * 1.25, H * 0.37, easeOut(dt / 0.7)),
+      W * 0.72,
+      calm ? 0 : mix(0.5, -0.045, easeOut(dt / 0.8)) + after * 0.004,
+      smooth((dt - 0.08) / (beat - 0.08)),
+      calm ? 1 : 1 + after * 0.012,
+    );
+    if (after > 0) {
+      const px = fit([name], 430, W - 150);
+      words(name, W / 2, top + px * 0.3, px, after, YELLOW, true);
+    }
+    const lines = s.r ?? [];
+    if (!lines.length) return;
+    const px = fit(
+      lines.map((l) => l[1]),
+      168,
+    );
+    lines.forEach((l, i) => {
+      const d = dt - l[0] * beat;
+      if (d > 0) words(l[1], W / 2, top + 260 + (i + 1) * px * 0.92, px, d, PAPER, true);
+    });
+  }
+
+  function drawShot(key: string, s: TrailerScene, dt: number, k: number) {
+    const img = shots[key];
+    const from = s.f ?? [0.5, 0.5];
+    const zoom = s.z ?? [1, 1.08];
+    const z = calm ? zoom[0] : mix(zoom[0], zoom[1], k);
+    const q = calm ? 0 : smooth(k);
+    const f: Point = s.f2 ? [mix(from[0], s.f2[0], q), mix(from[1], s.f2[1], q)] : from;
+    if (s.fessure) {
+      for (let i = 0; i < 4; i++) {
+        const h = H / 4;
+        const side = i % 2 ? 1 : -1;
+        c.save();
+        c.beginPath();
+        c.rect(0, i * h, W, h + 1);
+        c.clip();
+        c.translate(calm ? 0 : side * ((1 - easeOut((dt - i * 0.06) / 0.5)) * W + k * 26), 0);
+        cover(img, -40, 0, W + 80, H, f, z);
+        c.restore();
+      }
+    } else if (s.entra === "carta" && dt < 1.15 && !calm) {
+      const e = smooth((dt - 0.45) / 0.7);
+      const up = easeOut(dt / 0.45);
+      const [w, h] = [mix(W * 0.7, W, e), mix(W * 0.93, H, e)];
+      c.save();
+      c.translate(W / 2, mix(H * 1.4, H / 2, up));
+      c.rotate(mix(0.22, -0.05, up) * (1 - e));
+      box(c, -w / 2, -h / 2, w, h, 60 * (1 - e));
+      c.clip();
+      cover(img, -w / 2, -h / 2, w, h, f, z);
+      c.restore();
+    } else cover(img, 0, 0, W, H, f, z);
+    c.save();
+    c.globalCompositeOperation = "soft-light";
+    c.fillStyle = `rgba(${tint.join()},.18)`;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+    shade(0, H * 0.22, 0.55, 0);
+    if (s.titolo) shade(0, H, 0.1, 0.85);
+    else shade(H * 0.5, H, 0, 0.88);
+  }
+
+  function drawTitle(lines: string[], s: TrailerScene, dt: number) {
+    const px = fit(lines, 520, W - 110);
+    lines.forEach((l, i) =>
+      words(l, W / 2, H * 0.47 + i * px * 0.82, px, dt - i * 0.12, PAPER, true),
+    );
+    const below = H * 0.47 + (lines.length - 1) * px * 0.82 + 190;
+    if (s.sotto && dt > beat * 2) words(s.sotto, W / 2, below, 150, dt - beat * 2, YELLOW, true);
+  }
+
+  function drawDeck(deck: [string, number?][], dt: number) {
+    const w = 290;
+    const h = (w * 4) / 3;
+    const [gx, gy] = [326, h + 92];
+    const y0 = H / 2 - gy + 40;
+    words("Chi è rimasto", W / 2, y0 - h / 2 - 74, 190, dt - 0.2, PAPER, true);
+    deck.forEach(([name, out], i) => {
+      const wait = i * 0.11;
+      if (dt < wait) return;
+      const e = easeOut((dt - wait) / 0.55);
+      const x = W / 2 + ((i % 3) - 1) * gx;
+      const y = y0 + Math.floor(i / 3) * gy;
+      const opened = smooth((dt - 0.9 - wait) / 0.4);
+      const turn = out ? opened * (1 - smooth((dt - out * beat) / 0.4)) : opened;
+      const rot = calm ? 0 : (1 - e) * 0.8 + (((i * 7) % 5) - 2) * 0.008;
+      card(faces[name], mix(W / 2, x, e), mix(H * 1.2, y, e), w, rot, turn);
+      setFont(64);
+      c.textAlign = "center";
+      c.globalAlpha = clamp((dt - 1.1 - wait) / 0.3);
+      c.fillStyle = out && dt > out * beat + 0.2 ? "#a996d6" : PAPER;
+      c.fillText(name, x, y + h / 2 + 62);
+      c.globalAlpha = 1;
+    });
+  }
+
+  function drawEnd(lines: string[], dt: number) {
+    const e = easeOut(dt / 0.6);
+    cover(blurred.locandina, 0, 0, W, H, [0.5, 0.7], 1.2);
+    shade(0, H, 0.7, 0.95);
+    c.save();
+    c.translate(W / 2, H * 0.3);
+    const z = calm ? 1 : mix(1.5, 1, e);
+    c.scale(z, z);
+    c.globalAlpha = e;
+    c.drawImage(logo, -130, -130, 260, 260);
+    c.restore();
+    const px = fit(lines, 260);
+    lines.forEach((l, i) => {
+      if (dt > i * 0.3) words(l, W / 2, H * 0.5 + i * px * 0.88, px, dt - i * 0.3, PAPER, true);
+    });
+  }
+
+  function drawLines(s: TrailerScene, dt: number) {
+    const lines = s.r ?? [];
+    if (!lines.length) return;
+    const px = fit(
+      lines.map((l) => l[1]),
+      250,
+    );
+    const base = s.nero ? H / 2 + 70 : H * 0.885;
+    lines.forEach((l, i) => {
+      const d = dt - l[0] * beat;
+      const y = base - (lines.length - 1 - i) * px * 0.9;
+      if (d > 0) words(l[1], s.nero ? W / 2 : 64, y, px, d, l[2] ? YELLOW : PAPER, !!s.nero);
+    });
+  }
+
+  function drawScene(s: TrailerScene, dt: number) {
+    const k = clamp(dt / (s.b * beat));
+    c.fillStyle = "#0d0818";
+    c.fillRect(0, 0, W, H);
+    if (s.volto) return drawFace(s.volto, s, dt, k);
+    if (s.foto) drawShot(s.foto, s, dt, k);
+    if (s.titolo) drawTitle(s.titolo, s, dt);
+    if (s.mazzo) drawDeck(s.mazzo, dt);
+    if (s.coda) drawEnd(s.coda, dt);
+    drawLines(s, dt);
+  }
+
+  return {
+    duration,
+    starts,
+    acts,
+    cover: starts[1]! + 0.29,
+    resize(width, height) {
+      canvas.width = width;
+      canvas.height = height;
+      H = (W * height) / width;
+    },
+    draw(time) {
+      const t = clamp(time, 0, duration - 0.001);
+      const i = sceneAt(starts, t);
+      const s = script.scene[i]!;
+      const dt = t - starts[i]!;
+      let shake = 0;
+      let zoom = 1;
+      let flash = 0;
+      for (const h of hits) {
+        const d = t - h.at;
+        if (d < 0 || d >= 1) continue;
+        shake += 20 * Math.exp(-7 * d) * Math.sin(d * 62);
+        zoom += 0.05 * Math.exp(-7 * d);
+        if (h.flash) flash = Math.max(flash, 0.3 * Math.exp(-14 * d));
+      }
+      const scale = canvas.width / W;
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.globalAlpha = 1;
+      c.imageSmoothingQuality = "high";
+      c.save();
+      if (!calm) {
+        c.translate(W / 2 + shake, H / 2 + shake * 0.6);
+        c.scale(zoom, zoom);
+        c.translate(-W / 2, -H / 2);
+      }
+      drawScene(s, dt);
+      c.restore();
+      if (s.sfuma && dt < 1.2) {
+        c.fillStyle = `rgba(13,8,24,${1 - smooth(dt / 1.2)})`;
+        c.fillRect(0, 0, W, H);
+      }
+      if (!calm && flash > 0.01) {
+        c.fillStyle = `rgba(255,236,190,${flash})`;
+        c.fillRect(0, 0, W, H);
+      }
+      if (grain) {
+        c.save();
+        c.globalCompositeOperation = "overlay";
+        c.globalAlpha = 0.11;
+        c.translate(-Math.random() * 256, -Math.random() * 256);
+        c.fillStyle = grain;
+        c.fillRect(0, 0, W + 256, H + 256);
+        c.restore();
+      }
+    },
+  };
+}

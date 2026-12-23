@@ -61,5 +61,39 @@
     { "titolo": "Il branco degli Hyde", "testo": "Tyler non è più solo e la professoressa Capri è una di loro." },
     { "titolo": "Il libro di Goody non esiste più", "testo": "Morticia lo ha bruciato." }
   ],
-  "fonte": { "nome": "Wikipedia, Wednesday (TV series)", "url": "https://en.wikipedia.org/wiki/Wednesday_(TV_series)" }
+  "fonte": { "nome": "Wikipedia, Wednesday (TV series)", "url": "https://en.wikipedia.org/wiki/Wednesday_(TV_series)" },
+  "trailer": {
+    "battuta": 0.6,
+    "tinta": [38,30,110],
+    "foto": {"legata":"1L5TJquVHoCp19w5tKy48DfcCnZ.jpg","pugsley":"k5g6TAHMpXC8o85OZAOW2rfEWcG.jpg","medico":"irw76zkymiXrrAyC1ftq8Jomsuh.jpg","ospedale":"7ophg7pjLtQhLsLiD46aTTAnpbY.jpg","enid":"dXZnTHnv0wHwFWfTqfhs5A0z7ZO.jpg","ballo":"eDtRN5bifoC2Zur9pjYQpSuqzWM.jpg","sfondo":"iHSwvRVsRyxpX7FE7GbviaDvgGZ.jpg","locandina":"5jOocQRnt2Ews9AbV7kLAqPwwdr.jpg"},
+    "volti": {"Mercoledì":"lftmmrZSSHfWpPxBUEc20On8GH0.jpg","Enid":"v1Y8RP39135ZOary9M4MbkrCAdn.jpg","Tyler":"ihno5ut6ha8TaubQFgl5Ozco2K1.jpg","Isaac":"7x7WhM8eNOK7SRmDuiO2Ld47jZn.jpg","Françoise":"tWGMS7DciV43tlxA6UEc2UqxrhL.jpg","Pugsley":"A7nPlTnn2Cho7GXcMI9ldkvxSBm.jpg","Dort":"n0pZumkrcZrAPMoPq684RhYnjPV.jpg","Agnes":"kowwVLBpMVdGsmnscwWHr8uiTvC.jpg","Judi":"afZhMKmsAHZA9jHq7F9tNUFZci6.jpg","Galpin":"wojvRZMpAwytyoFTMFOpvZ26qJq.jpg"},
+    "scene": [
+      {"atto":1,"b":6,"foto":"legata","f":[0.5,0.45],"z":[1,1.1],"sfuma":1,"r":[[1,"Mercoledì torna"],[2.5,"a Nevermore."]]},
+      {"b":5,"foto":"legata","f":[0.5,0.36],"z":[1.6,1.8],"colpo":0,"r":[[0.5,"E ha una visione."]]},
+      {"b":4,"nero":1,"r":[[0.5,"La tomba di Enid."]]},
+      {"b":6,"volto":"Galpin","colpo":1,"r":[[2.5,"L’ex sceriffo muore,"],[3.5,"ucciso dai corvi."]]},
+      {"b":5,"foto":"ospedale","f":[0.45,0.35],"z":[1.1,1.25],"entra":"carta","r":[[2,"E lei perde"],[3,"i suoi poteri."]]},
+      {"b":6,"volto":"Agnes","colpo":1,"r":[[2.5,"La perseguita."],[4,"Ma non uccide."]]},
+      {"atto":1,"b":6,"titolo":["Mercoledì"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.35],"z":[1.25,1.05],"colpo":0},
+      {"atto":1,"b":6,"foto":"medico","f":[0.47,0.4],"z":[1,1.1],"entra":"carta","r":[[1.5,"A Willow Hill rubano"],[3,"i poteri ai reietti."]]},
+      {"b":5,"volto":"Judi","colpo":1,"r":[[2,"I corvi sono suoi."]]},
+      {"b":6,"foto":"pugsley","f":[0.42,0.38],"z":[1.02,1.12],"colpo":0,"r":[[0.5,"Pugsley ha riportato"],[2,"in vita un morto."]]},
+      {"b":6,"volto":"Isaac","colpo":1,"r":[[2,"È lui."],[3,"E uccide Judi."]]},
+      {"b":5,"volto":"Tyler","colpo":1,"r":[[2,"Scaraventa Mercoledì"],[3,"da una finestra."]]},
+      {"b":5,"foto":"enid","f":[0.55,0.4],"z":[1,1.08],"colpo":0,"r":[[0.5,"Mercoledì ed Enid"],[2,"si scambiano il corpo."]]},
+      {"atto":1,"b":7,"foto":"enid","f":[0.58,0.32],"z":[1.4,1.55],"sfuma":1,"r":[[1.5,"E imparano"],[3,"a capirsi."]]},
+      {"b":6,"foto":"ballo","f":[0.5,0.4],"z":[1.05,1.15],"r":[[1,"Poi il ballo"],[2,"in maschera."]]},
+      {"atto":1,"b":6,"volto":"Dort","colpo":1,"r":[[2,"Il preside diventa pietra."],[3.5,"E va in pezzi."]]},
+      {"b":5,"volto":"Pugsley","colpo":1,"r":[[2,"Isaac lo rapisce."]]},
+      {"b":5,"foto":"legata","f":[0.5,0.37],"z":[2,1.6],"colpo":0,"r":[[0.5,"E seppellisce viva"],[2,"Mercoledì.",1]]},
+      {"b":6,"volto":"Enid","colpo":1,"r":[[2.5,"Diventa lupo"],[3.5,"per salvarla."]]},
+      {"b":5,"volto":"Françoise","colpo":1,"r":[[2.5,"Cade dalla torre."]]},
+      {"b":6,"volto":"Isaac","colpo":1,"r":[[2,"Mano era la sua mano."],[3.8,"Gli strappa il cuore."]]},
+      {"b":5,"nero":1,"colpo":0,"r":[[1,"Ma Enid"],[2,"resta un lupo."]]},
+      {"atto":1,"b":6,"foto":"sfondo","f":[0.5,0.25],"z":[1.7,1.5],"r":[[1,"Mercoledì parte"],[2.5,"a cercarla."]]},
+      {"b":6,"nero":1,"r":[[0.5,"E zia Ophelia scrive:"],[2.5,"«Mercoledì"],[3.2,"deve morire»."]]},
+      {"b":11,"mazzo":[["Mercoledì"],["Enid"],["Pugsley"],["Judi",3.5],["Tyler"],["Dort",4.5],["Agnes"],["Isaac",5.5],["Françoise",6]]},
+      {"b":6,"coda":["La stagione 3","riparte da qui"]}
+    ]
+  }
 }

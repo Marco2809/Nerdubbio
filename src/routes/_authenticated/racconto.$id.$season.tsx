@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Clapperboard, Loader2 } from "lucide-react";
 import { Cover } from "@/components/nerdubbio/Cover";
+import { TrailerReel } from "@/components/nerdubbio/recap/TrailerReel";
 import { pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useSmartBack } from "@/lib/media-nav";
 import { storyQuery, type RecapStory } from "@/lib/php/recap-client";
@@ -31,6 +32,7 @@ function StoryPage() {
   const locale = useTmdbLocale();
   const goBack = useSmartBack(`/media/tv/${id}`);
   const [part, setPart] = useState<(typeof PARTS)[number]>("story");
+  const [trailerOpen, setTrailerOpen] = useState(false);
 
   const story = useQuery({ ...storyQuery(tmdbId, number, language), enabled: valid });
   // Stesse letture della scheda della serie: arrivando da lì sono già pronte.
@@ -94,6 +96,20 @@ function StoryPage() {
 
         {data && (
           <>
+            {data.trailer && (
+              <button type="button" onClick={() => setTrailerOpen(true)} className="btn-main mt-5">
+                <Clapperboard aria-hidden /> {t("recap.trailerOpen")}
+              </button>
+            )}
+            {data.trailer && trailerOpen && (
+              <TrailerReel
+                script={data.trailer}
+                tmdbId={tmdbId}
+                season={number}
+                title={item?.title ?? t("recap.storyTitle")}
+                onClose={() => setTrailerOpen(false)}
+              />
+            )}
             <div className="segments mt-5">
               {PARTS.map((p) => (
                 <button key={p} type="button" aria-pressed={part === p} onClick={() => setPart(p)}>

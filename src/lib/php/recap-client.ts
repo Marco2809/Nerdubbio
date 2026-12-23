@@ -54,6 +54,44 @@ export interface RecapInput {
   cast?: RecapCastInput[];
 }
 
+/** Una scena del trailer. Tempi in battute; f = punto da tenere al centro, z = zoom da/a. */
+export interface TrailerScene {
+  /** Durata. */
+  b: number;
+  /** Comincia un pezzo nuovo della barra in alto. */
+  atto?: 1;
+  /** Righe di testo: [battuta in cui entrano, testo, 1 se in giallo]. */
+  r?: [number, string, 1?][];
+  /** Battuta dell'impatto. */
+  colpo?: number;
+  foto?: string;
+  f?: [number, number];
+  f2?: [number, number];
+  z?: [number, number];
+  entra?: 'carta';
+  sfuma?: 1;
+  fessure?: 1;
+  /** Solo testo su fondo scuro. */
+  nero?: 1;
+  /** Carta di un personaggio che si gira. */
+  volto?: string;
+  titolo?: string[];
+  sotto?: string;
+  /** Personaggi in fila: chi ha una battuta si gira di spalle in quel momento. */
+  mazzo?: [string, number?][];
+  coda?: string[];
+}
+
+export interface TrailerScript {
+  /** Secondi per battuta: la colonna sonora è scritta sugli stessi tempi. */
+  battuta: number;
+  tinta?: [number, number, number];
+  /** File TMDB delle scene ("locandina" è obbligatoria) e dei ritratti. */
+  foto: Record<string, string>;
+  volti: Record<string, string>;
+  scene: TrailerScene[];
+}
+
 /** Racconto scritto della stagione, con il finale. Nei testi vale solo **grassetto**. */
 export interface RecapStory {
   breve: string;
@@ -63,6 +101,8 @@ export interface RecapStory {
   chi: { nome: string; personaggio?: string; chi: string; fine: string }[];
   ricorda: { titolo: string; testo: string }[];
   fonte: { nome: string; url: string };
+  /** Copione del trailer: se manca, la stagione ha solo il video generato. */
+  trailer?: TrailerScript;
 }
 
 export const storyQuery = (tmdbId: number, season: number, lang: Locale) => ({

@@ -4,7 +4,7 @@ import { X, Volume2, VolumeX } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { SceneView, EpChip } from "./storyScene";
 import { RecapMusic, type Mood } from "./recapMusic";
-import { exportRecapVideo, type ExportHandle } from "./videoExport";
+import { exportRecapVideo, shareVideoFile, type ExportHandle } from "./videoExport";
 import type { RecapScene } from "@/lib/php/recap-client";
 
 export interface RecapCastPhoto {
@@ -24,32 +24,32 @@ function normName(s: string): string {
 }
 
 const REEL_CSS = `
-.rbx-overlay{position:fixed;inset:0;z-index:9999;background:#05060480;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;font-family:var(--font-sans),system-ui,sans-serif}
-.rbx-reel{position:relative;width:min(340px,92vw);aspect-ratio:9/16;max-height:92vh;border-radius:18px;overflow:hidden;background:#0c0e0b;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+.rbx-overlay{position:fixed;inset:0;z-index:9999;background:#0d0818e6;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;font-family:inherit}
+.rbx-reel{position:relative;width:min(340px,92vw);aspect-ratio:9/16;max-height:92vh;border-radius:18px;overflow:hidden;background:#1b1230;box-shadow:0 20px 70px rgba(0,0,0,.55)}
 .rbx-reel *{box-sizing:border-box}
-.rbx-close{position:absolute;top:8px;right:8px;z-index:20;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#f2efe4;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.rbx-mute{position:absolute;top:8px;left:8px;z-index:20;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#f2efe4;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.rbx-lb{position:absolute;left:0;right:0;height:6.4%;background:#050604;z-index:6;pointer-events:none}
+.rbx-close{position:absolute;top:8px;right:8px;z-index:20;width:44px;height:44px;border-radius:50%;border:none;background:rgba(18,10,36,.55);color:#f6f1ff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rbx-mute{position:absolute;top:8px;left:8px;z-index:20;width:44px;height:44px;border-radius:50%;border:none;background:rgba(18,10,36,.55);color:#f6f1ff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rbx-lb{position:absolute;left:0;right:0;height:6.4%;background:#120a24;z-index:6;pointer-events:none}
 .rbx-content{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .32s ease;z-index:3}
 .rbx-motif{width:78%;aspect-ratio:1/1;margin-top:-8%;display:flex;align-items:center;justify-content:center}
 .rbx-motif svg{width:100%;height:100%}
 .rbx-lower{position:absolute;left:8%;right:8%;bottom:11%;text-align:center}
-.rbx-chip{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:#0d0f0c;background:#e0a52e;padding:5px 12px;border-radius:20px;margin-bottom:12px}
-.rbx-cap{color:#f2efe4;font-size:16.5px;line-height:1.5;font-weight:500;text-shadow:0 2px 12px rgba(0,0,0,.85)}
-.rbx-panel{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 28px;background:radial-gradient(120% 80% at 50% 38%,#16241a 0%,#0a0d09 72%)}
-.rbx-kicker{color:#8fb36a;font-size:11px;letter-spacing:.22em;text-transform:uppercase;font-weight:600;margin-bottom:14px}
-.rbx-title{color:#f2efe4;font-size:30px;font-weight:600;letter-spacing:-.01em;line-height:1.15}
-.rbx-sub{color:#b9c4ac;font-size:13px;margin-top:8px}
-.rbx-play{margin-top:26px;width:72px;height:72px;border-radius:50%;border:none;background:#e0a52e;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding-left:4px;animation:rbx-pulse 2.2s ease-out infinite}
+.rbx-chip{display:inline-block;font-size:14px;font-weight:700;color:#1b1230;background:#ffd84d;padding:5px 12px;border-radius:20px;margin-bottom:12px}
+.rbx-cap{color:#f6f1ff;font-size:16.5px;line-height:1.5;font-weight:500;text-shadow:0 2px 12px rgba(0,0,0,.85)}
+.rbx-panel{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 28px;background:radial-gradient(120% 80% at 50% 38%,#3a2670 0%,#1b1230 72%)}
+.rbx-kicker{color:#74e6b8;font-size:15px;font-weight:700;margin-bottom:12px}
+.rbx-title{font-family:var(--font-display);color:#f6f1ff;font-size:52px;font-weight:800;line-height:.92;text-wrap:balance}
+.rbx-sub{color:#d9cdf5;font-size:16px;margin-top:8px}
+.rbx-play{margin-top:26px;width:72px;height:72px;border-radius:50%;border:none;background:#ffd84d;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding-left:4px;animation:rbx-pulse 2.2s ease-out infinite}
 .rbx-play:active,.rbx-replay:active{transform:scale(.95)}
-.rbx-replay{margin-top:22px;background:transparent;color:#e0a52e;border:1.5px solid #e0a52e;padding:9px 18px;border-radius:22px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.rbx-replay{margin-top:22px;background:transparent;color:#ffd84d;border:1.5px solid #ffd84d;min-height:44px;padding:9px 18px;border-radius:14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
 .rbx-progress{position:absolute;top:9%;left:8%;right:8%;height:3px;background:rgba(255,255,255,.16);border-radius:3px;z-index:8}
-.rbx-progress-fill{height:100%;background:#e0a52e;border-radius:3px;transition:width .5s linear}
-.rbx-counter{position:absolute;top:calc(9% + 10px);right:8%;color:#cfd6c4;font-size:11px;font-weight:600;letter-spacing:.08em;z-index:8}
+.rbx-progress-fill{height:100%;background:#ffd84d;border-radius:3px;transition:width .5s linear}
+.rbx-counter{position:absolute;top:calc(9% + 10px);right:8%;color:#d9cdf5;font-size:13px;font-weight:600;letter-spacing:.08em;z-index:8}
 .rbx-vig{position:absolute;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 120px 30px rgba(0,0,0,.55)}
 .rbx-grain{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:.05;background-image:radial-gradient(#fff 1px,transparent 1px);background-size:3px 3px;mix-blend-mode:overlay}
 .rb-fx{transform-origin:center}
-@keyframes rbx-pulse{0%{box-shadow:0 0 0 0 rgba(224,165,46,.45)}70%{box-shadow:0 0 0 22px rgba(224,165,46,0)}100%{box-shadow:0 0 0 0 rgba(224,165,46,0)}}
+@keyframes rbx-pulse{0%{box-shadow:0 0 0 0 rgba(255,216,77,.45)}70%{box-shadow:0 0 0 22px rgba(255,216,77,0)}100%{box-shadow:0 0 0 0 rgba(255,216,77,0)}}
 @keyframes rb-draw{to{stroke-dashoffset:0}}
 @keyframes rb-rise{0%{transform:translateY(14px);opacity:0}30%{opacity:1}100%{transform:translateY(-70px);opacity:0}}
 @keyframes rb-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -66,6 +66,8 @@ const REEL_CSS = `
 @keyframes rb-grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 `;
 
+const CARD_FONT = '"Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
+
 type Phase = "gate" | "playing" | "outro";
 
 /** Card condivisibile 1080x1350: solo testo/gradiente, nessuna immagine esterna. */
@@ -79,18 +81,21 @@ async function buildRecapCard(title: string): Promise<Blob | null> {
   if (!ctx) return null;
 
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#1a2415");
-  bg.addColorStop(0.55, "#0c0e0b");
-  bg.addColorStop(1, "#242015");
+  bg.addColorStop(0, "#281c45");
+  bg.addColorStop(0.55, "#1b1230");
+  bg.addColorStop(1, "#372860");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.textAlign = "center";
-  ctx.font = "200px serif";
-  ctx.fillText("🔮", W / 2, 430);
+  await document.fonts.load(`800 100px ${CARD_FONT}`);
+  const logo = new Image();
+  logo.src = "/favicon.svg";
+  await logo.decode();
+  ctx.drawImage(logo, W / 2 - 130, 200, 260, 260);
 
-  ctx.fillStyle = "#f2efe4";
-  ctx.font = "bold 64px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f6f1ff";
+  ctx.font = `800 150px ${CARD_FONT}`;
   const words = title.split(" ");
   const lines: string[] = [];
   let line = "";
@@ -104,14 +109,14 @@ async function buildRecapCard(title: string): Promise<Blob | null> {
     }
   }
   if (line) lines.push(line);
-  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, W / 2, 640 + i * 84));
+  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, W / 2, 660 + i * 130));
 
-  ctx.fillStyle = "#e0a52e";
-  ctx.font = "600 38px system-ui, sans-serif";
-  ctx.fillText("Story Journey · Recap", W / 2, 640 + Math.min(lines.length, 3) * 84 + 40);
+  ctx.fillStyle = "#ffd84d";
+  ctx.font = `800 80px ${CARD_FONT}`;
+  ctx.fillText("Recap", W / 2, 660 + Math.min(lines.length, 3) * 130 + 20);
 
-  ctx.fillStyle = "rgba(242,239,228,0.6)";
-  ctx.font = "600 34px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(246,241,255,0.6)";
+  ctx.font = `800 60px ${CARD_FONT}`;
   ctx.fillText("Nerdubbio", W / 2, H - 80);
 
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
@@ -208,21 +213,7 @@ export function RecapReel({
 
   const shareVideo = async () => {
     if (!videoOut) return;
-    const file = new File([videoOut.blob], `nerdubbio-recap.${videoOut.ext}`, { type: videoOut.blob.type });
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title });
-        return;
-      }
-    } catch {
-      /* annullato o non supportato: fallback download */
-    }
-    const url = URL.createObjectURL(videoOut.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `nerdubbio-recap.${videoOut.ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await shareVideoFile(videoOut, "nerdubbio-recap", title);
   };
   const holdRef = useRef<{ timer: number; held: boolean }>({ timer: 0, held: false });
 
@@ -379,7 +370,7 @@ export function RecapReel({
             />
             {paused && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center" style={{ zIndex: 11 }}>
-                <span className="rounded-full bg-black/55 px-4 py-1.5 text-xs font-bold text-white">⏸</span>
+                <span className="rounded-full bg-black/55 px-4 py-1.5 text-xs font-bold text-white">{t("recap.trailerPaused")}</span>
               </div>
             )}
           </>
@@ -402,7 +393,7 @@ export function RecapReel({
               <div className="rbx-sub">{t("recap.intro")}</div>
               <button className="rbx-play" onClick={start} aria-label={t("recap.play")}>
                 <svg viewBox="0 0 24 24" width="28" height="28">
-                  <path d="M8 5v14l11-7z" fill="#0d0f0c" />
+                  <path d="M8 5v14l11-7z" fill="#1b1230" />
                 </svg>
               </button>
             </div>
@@ -418,14 +409,14 @@ export function RecapReel({
                 style={{
                   display: exportState === "running" ? "block" : "none",
                   width: "62%", margin: "0 auto 12px", borderRadius: 14,
-                  border: "1px solid rgba(224,165,46,0.4)",
+                  border: "1px solid rgba(255,216,77,0.4)",
                 }}
               />
               {exportState === "running" ? (
                 <>
                   <div className="rbx-sub">{t("recap.exporting", { pct: Math.round(exportPct * 100) })}</div>
                   <div style={{ margin: "10px auto 0", width: "70%", height: 5, borderRadius: 3, background: "rgba(255,255,255,.15)" }}>
-                    <div style={{ width: `${exportPct * 100}%`, height: "100%", borderRadius: 3, background: "#e0a52e", transition: "width .3s linear" }} />
+                    <div style={{ width: `${exportPct * 100}%`, height: "100%", borderRadius: 3, background: "#ffd84d", transition: "width .3s linear" }} />
                   </div>
                   <button className="rbx-replay" onClick={cancelExport}>
                     {t("common.cancel")}
@@ -433,7 +424,7 @@ export function RecapReel({
                 </>
               ) : exportState === "done" && videoOut ? (
                 <>
-                  <div className="rbx-title" style={{ fontSize: 22 }}>{t("recap.exportReady")}</div>
+                  <div className="rbx-title" style={{ fontSize: 40 }}>{t("recap.exportReady")}</div>
                   <button className="rbx-replay" onClick={() => void shareVideo()}>
                     {t("recap.exportShare")}
                   </button>
@@ -443,7 +434,7 @@ export function RecapReel({
                 </>
               ) : (
                 <>
-                  <div className="rbx-title" style={{ fontSize: 24 }}>
+                  <div className="rbx-title" style={{ fontSize: 44 }}>
                     {t("recap.outroTitle")}
                   </div>
                   <div className="rbx-sub">{t("recap.outroSub")}</div>
@@ -466,7 +457,7 @@ export function RecapReel({
                       style={{ marginLeft: 10 }}
                       onClick={() => void startExport()}
                     >
-                      🎬 {t("recap.exportCta")}
+                      {t("recap.exportCta")}
                     </button>
                   </div>
                 </>

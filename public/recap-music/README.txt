@@ -28,3 +28,7 @@ Chiavi di ricerca utili per mood:
 - neutral: "ambient cinematic", "calm background"
 
 Se un file manca, il recap parte semplicemente senza musica (nessun errore).
+
+Trailer delle stagioni: trailer-<id TMDB>-<stagione>.mp3, uno per ogni racconto con il campo
+"trailer" (api/data/recaps). Musica scritta da codice sui tempi di quel copione: se cambiano le
+battute va ricomposta. Nessuna licenza di terzi.

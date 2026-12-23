@@ -60,5 +60,40 @@
     { "titolo": "La flotta della Triarchia", "testo": "Si è alleata con i Verdi per rompere il blocco navale dei Velaryon." },
     { "titolo": "Rhaena ha trovato il drago selvaggio", "testo": "Ha lasciato i fratellini in viaggio per inseguirlo." }
   ],
-  "fonte": { "nome": "Wikipedia, House of the Dragon season 2", "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_2" }
+  "fonte": { "nome": "Wikipedia, House of the Dragon season 2", "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_2" },
+  "trailer": {
+    "battuta": 0.62,
+    "tinta": [92,30,24],
+    "foto": {"spiaggia":"s0OUOQKhFdshcwWEMkNKogOOWd4.jpg","lutto":"plVChbDtiWCZowdqiKThSXZaWYa.jpg","rhaenys":"qaTbcOomj6HjQ0Drp1nOOMYB5Sa.jpg","harrenhal":"5IDHh8l7c0vKIkv8yfGa3cuw0mX.jpg","drago":"zFVKfRjSiqbG496WpEnPCiu7z3B.jpg","giuramento":"5uPNUzLsjw3RP7ZCB61mKidVQOj.jpg","sfondo":"577eXC8wFQT0eUrJcgznSiFPRmk.jpg","locandina":"paD01zRRCY3lXo038pvs2Avu0Q7.jpg"},
+    "volti": {"Rhaenyra":"9Zlmb7VmtVCxkLq5yqFFRRxCaED.jpg","Daemon":"wxMdHj4UA6LgIU5MiA7CKySZeVU.jpg","Alicent":"wf71ctooNlVmiT8dxx0QmRAzyiX.jpg","Aegon":"jJ3KqUW8ySGBwHXOCN3x2Wxjm5W.jpg","Aemond":"v1PqysDnx5umfA2DqGyjwuAxc9C.jpg","Rhaenys":"oE0JEJS9un0FLpe3u5FxL1nvxLJ.jpg","Erryk":"mpQkECu7DfcdkkwxVU0W1IRmXHN.jpg","Hugh":"8vxcFlUeIwNH0uIoZq34uagaLAr.jpg","Ulf":"4OdiLc6nFrTr7rSVxdKeMvfLF56.jpg"},
+    "scene": [
+      {"atto":1,"b":6,"foto":"spiaggia","f":[0.42,0.4],"f2":[0.58,0.4],"z":[1.05,1.12],"sfuma":1,"r":[[1,"Rhaenyra ha perso"],[2.5,"suo figlio Luke."]]},
+      {"b":5,"foto":"spiaggia","f":[0.62,0.22],"z":[1.9,2.1],"colpo":0,"r":[[0.5,"Vuole la testa"],[1.5,"di Aemond."]]},
+      {"b":4,"nero":1,"r":[[0.3,"Un figlio"],[1.3,"per un figlio."]]},
+      {"b":6,"volto":"Daemon","colpo":1,"r":[[2.5,"Paga due sicari."]]},
+      {"b":5,"foto":"lutto","f":[0.33,0.35],"z":[1.15,1.22],"entra":"carta","r":[[2,"Non trovano Aemond."]]},
+      {"b":5,"foto":"lutto","f":[0.8,0.3],"z":[1.7,1.9],"colpo":0,"r":[[0.5,"Uccidono un bambino:"],[2,"il figlio del re.",1]]},
+      {"b":4,"nero":1,"r":[[1,"Davanti a sua madre."]]},
+      {"atto":1,"b":6,"titolo":["House of","the Dragon"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.4],"z":[1.25,1.05],"colpo":0},
+      {"atto":1,"b":5,"volto":"Erryk","colpo":1,"r":[[2,"Uccide il gemello,"],[3,"poi se stesso."]]},
+      {"b":6,"foto":"lutto","f":[0.37,0.3],"z":[1.6,1.75],"colpo":0,"r":[[0.5,"Rhaenyra e Alicent:"],[2,"tutto nasce"],[3,"da un malinteso."]]},
+      {"b":5,"foto":"rhaenys","f":[0.6,0.4],"z":[1,1.08],"entra":"carta","r":[[1.5,"Rook’s Rest."],[2.5,"Rhaenys attacca."]]},
+      {"b":5,"foto":"rhaenys","f":[0.55,0.24],"z":[1.6,1.8],"colpo":0,"r":[[0.5,"È una trappola",1],[1.5,"di Aemond."]]},
+      {"b":6,"volto":"Aegon","colpo":1,"r":[[2,"Suo fratello fa"],[3,"bruciare anche lui."]]},
+      {"b":5,"volto":"Rhaenys","colpo":1,"r":[[2,"Cade con il suo drago."]]},
+      {"b":5,"volto":"Aemond","colpo":1,"r":[[2,"Ora governa lui."]]},
+      {"atto":1,"b":7,"foto":"harrenhal","f":[0.55,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"Ad Harrenhal"],[3,"le visioni"],[4,"tormentano Daemon."]]},
+      {"b":6,"foto":"drago","f":[0.24,0.4],"f2":[0.6,0.4],"z":[1.02,1.08],"r":[[0.5,"A Rhaenyra mancano"],[2,"cavalieri di draghi."]]},
+      {"atto":1,"b":6,"foto":"locandina","f":[0.5,0.33],"z":[1.75,1.85],"fessure":1,"colpo":0,"r":[[0.5,"Li cerca tra"],[1.5,"i bastardi."],[3,"È un massacro.",1]]},
+      {"b":4,"volto":"Hugh","colpo":1,"r":[[1.8,"Doma Vermithor."]]},
+      {"b":4,"volto":"Ulf","colpo":1,"r":[[1.8,"Doma Silverwing."]]},
+      {"b":6,"foto":"giuramento","f":[0.54,0.4],"z":[1,1.05],"colpo":0,"r":[[0.5,"E Daemon"],[1.5,"le giura fedeltà."]]},
+      {"b":6,"volto":"Alicent","colpo":1,"r":[[2.5,"In segreto le offre"],[3.5,"la capitale."]]},
+      {"b":6,"foto":"drago","f":[0.61,0.33],"z":[1.5,2],"r":[[1,"Rhaenyra vuole"],[2,"la vita di Aegon."]]},
+      {"b":4,"nero":1,"colpo":0,"r":[[1,"Il figlio di Alicent."]]},
+      {"atto":1,"b":7,"volto":"Aegon","colpo":1,"r":[[2.5,"Lei non lo sa:"],[4,"è già in fuga."]]},
+      {"b":11,"mazzo":[["Rhaenyra"],["Daemon"],["Alicent"],["Aegon"],["Aemond"],["Rhaenys",4],["Hugh"],["Ulf"],["Erryk",5.5]]},
+      {"b":6,"coda":["La stagione 3","riparte da qui"]}
+    ]
+  }
 }

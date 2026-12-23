@@ -11,10 +11,12 @@ const W = 720;
 const H = 1280;
 const FPS = 30;
 
-const GOLD = "#e0a52e";
-const CREAM = "#f2efe4";
-const DIM = "#aeb6a4";
-const BG = "#0c0e0b";
+const GOLD = "#ffd84d";
+const CREAM = "#f6f1ff";
+const DIM = "#cdbff0";
+const BG = "#1b1230";
+const FONT = '"Sofia Sans", system-ui, sans-serif';
+const DISPLAY = '"Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
 
 const MUSIC_SRC: Record<Mood, string> = {
   tense: "/recap-music/tense.mp3",
@@ -131,16 +133,16 @@ function drawChip(
   opts: { bg?: string; color?: string; size?: number } = {},
 ) {
   const size = opts.size ?? 24;
-  ctx.font = `700 ${size}px system-ui, sans-serif`;
-  const w = ctx.measureText(text.toUpperCase()).width + 44;
+  ctx.font = `700 ${size}px ${FONT}`;
+  const w = ctx.measureText(text).width + 44;
   const h = size + 26;
   ctx.fillStyle = opts.bg ?? GOLD;
   roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
   ctx.fill();
-  ctx.fillStyle = opts.color ?? "#0d0f0c";
+  ctx.fillStyle = opts.color ?? "#1b1230";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text.toUpperCase(), cx, cy + 2);
+  ctx.fillText(text, cx, cy + 2);
 }
 
 function drawMotifImg(
@@ -179,10 +181,10 @@ function drawCirclePhoto(
     const side = Math.min(img.width, img.height);
     ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, cx - r, cy - r, r * 2, r * 2);
   } else {
-    ctx.fillStyle = "#1c2a1a";
+    ctx.fillStyle = "#372860";
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     ctx.fillStyle = CREAM;
-    ctx.font = `600 ${r * 0.8}px system-ui, sans-serif`;
+    ctx.font = `600 ${r * 0.8}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText((name || "?").charAt(0).toUpperCase(), cx, cy + 2);
@@ -237,9 +239,9 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
 
   if (layout === "hero") {
     if (motif) drawMotifImg(ctx, motif, cx, H / 2, W * 0.9, t, 0.12);
-    fadeUpText(ctx, "NERDUBBIO · RECAP", cx, H * 0.4, t, 0.1, "600 24px system-ui, sans-serif", GOLD);
-    fadeUpText(ctx, title, cx, H * 0.46, t, 0.25, "600 62px Georgia, serif", CREAM, W - 140);
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.62, t, 0.5, "400 28px system-ui, sans-serif", DIM, W - 160);
+    fadeUpText(ctx, "Nerdubbio", cx, H * 0.4, t, 0.1, `600 24px ${FONT}`, GOLD);
+    fadeUpText(ctx, title, cx, H * 0.46, t, 0.25, `800 96px ${DISPLAY}`, CREAM, W - 140);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.62, t, 0.5, `400 28px ${FONT}`, DIM, W - 160);
     return;
   }
 
@@ -251,18 +253,18 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
     ctx.globalAlpha = p;
     drawCirclePhoto(ctx, assets.photos.get(name), name, cx, H * 0.38, 130 * (0.8 + 0.2 * p));
     ctx.restore();
-    fadeUpText(ctx, name, cx, H * 0.53, t, 0.3, "600 44px system-ui, sans-serif", CREAM);
-    if (note) fadeUpText(ctx, note, cx, H * 0.58, t, 0.5, "400 27px system-ui, sans-serif", DIM, W - 200);
+    fadeUpText(ctx, name, cx, H * 0.53, t, 0.3, `800 72px ${DISPLAY}`, CREAM);
+    if (note) fadeUpText(ctx, note, cx, H * 0.58, t, 0.5, `400 27px ${FONT}`, DIM, W - 200);
     return;
   }
 
   if (layout === "quote") {
     const text = scene.quote?.text || subtitle;
     const speaker = scene.quote?.speaker;
-    fadeUpText(ctx, "“", cx, H * 0.3, t, 0.05, "400 120px Georgia, serif", GOLD);
+    fadeUpText(ctx, "“", cx, H * 0.3, t, 0.05, `800 150px ${DISPLAY}`, GOLD);
     // Typewriter
     const shown = text.slice(0, Math.floor(Math.max(0, t - 0.35) / 0.035));
-    ctx.font = "italic 400 38px Georgia, serif";
+    ctx.font = `800 62px ${DISPLAY}`;
     ctx.fillStyle = CREAM;
     ctx.textAlign = "center";
     const lines = wrapLines(ctx, text, W - 180);
@@ -273,17 +275,17 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       consumed += l.length + 1;
     });
     const afterY = H * 0.37 + lines.length * 52;
-    if (speaker) fadeUpText(ctx, `— ${speaker}`, cx, afterY + 30, t, 0.35 + text.length * 0.035, "600 26px system-ui, sans-serif", GOLD);
-    if (title) fadeUpText(ctx, title, cx, afterY + 74, t, 0.5 + text.length * 0.035, "400 21px system-ui, sans-serif", DIM, W - 160);
+    if (speaker) fadeUpText(ctx, `— ${speaker}`, cx, afterY + 30, t, 0.35 + text.length * 0.035, `600 26px ${FONT}`, GOLD);
+    if (title) fadeUpText(ctx, title, cx, afterY + 74, t, 0.5 + text.length * 0.035, `400 21px ${FONT}`, DIM, W - 160);
     return;
   }
 
   if (layout === "timeline") {
-    fadeUpText(ctx, title, cx, H * 0.22, t, 0.1, "600 36px system-ui, sans-serif", CREAM, W - 140);
+    fadeUpText(ctx, title, cx, H * 0.22, t, 0.1, `800 64px ${DISPLAY}`, CREAM, W - 140);
     const items = scene.items ?? (subtitle ? [subtitle] : []);
     const x0 = 110;
     let y = H * 0.3;
-    ctx.strokeStyle = "#3a4a33";
+    ctx.strokeStyle = "#5b3fae";
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(x0, y - 10);
@@ -298,7 +300,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       ctx.beginPath();
       ctx.arc(x0, y + 8, 11, 0, Math.PI * 2);
       ctx.fill();
-      ctx.font = "400 27px system-ui, sans-serif";
+      ctx.font = `400 27px ${FONT}`;
       ctx.fillStyle = CREAM;
       ctx.textAlign = "left";
       const lines = wrapLines(ctx, it, W - x0 - 140);
@@ -320,16 +322,16 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
     const p = inAt(t, 0.2);
     if (p > 0) {
       ctx.globalAlpha = p;
-      drawChip(ctx, title, cx, H * 0.56, { bg: "#c0392b", color: CREAM, size: 26 });
+      drawChip(ctx, title, cx, H * 0.56, { bg: "#ff6b6b", color: CREAM, size: 26 });
       ctx.globalAlpha = 1;
     }
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.63, t, 0.4, "500 30px system-ui, sans-serif", CREAM, W - 160);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.63, t, 0.4, `500 30px ${FONT}`, CREAM, W - 160);
     ctx.restore();
     return;
   }
 
   if (layout === "stat") {
-    fadeUpText(ctx, title, cx, H * 0.28, t, 0.1, "600 34px system-ui, sans-serif", CREAM, W - 140);
+    fadeUpText(ctx, title, cx, H * 0.28, t, 0.1, `800 60px ${DISPLAY}`, CREAM, W - 140);
     const stats = scene.stats ?? [];
     const slot = W / Math.max(stats.length, 1);
     stats.forEach((s, i) => {
@@ -341,13 +343,13 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       const shown = numeric ? String(Math.round(target * clamp01((t - 0.3 - i * 0.18) / 1.1))) : s.value;
       ctx.save();
       ctx.globalAlpha = p;
-      ctx.font = "700 76px system-ui, sans-serif";
+      ctx.font = `800 110px ${DISPLAY}`;
       ctx.fillStyle = GOLD;
       ctx.textAlign = "center";
       ctx.fillText(shown, x, H * 0.44);
-      ctx.font = "600 22px system-ui, sans-serif";
+      ctx.font = `600 22px ${FONT}`;
       ctx.fillStyle = DIM;
-      wrapLines(ctx, s.label.toUpperCase(), slot - 30).forEach((l, j) => ctx.fillText(l, x, H * 0.48 + j * 28));
+      wrapLines(ctx, s.label, slot - 30).forEach((l, j) => ctx.fillText(l, x, H * 0.48 + j * 28));
       ctx.restore();
     });
     return;
@@ -361,7 +363,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       drawChip(ctx, title, cx, H * 0.55, { size: 24 });
       ctx.globalAlpha = 1;
     }
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.62, t, 0.4, "400 27px system-ui, sans-serif", DIM, W - 180);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.62, t, 0.4, `400 27px ${FONT}`, DIM, W - 180);
     return;
   }
 
@@ -385,9 +387,9 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       ctx.stroke();
     }
     ctx.restore();
-    fadeUpText(ctx, a, W * 0.28, y + 135, t, 0.25, "600 26px system-ui, sans-serif", CREAM, 200);
-    if (b) fadeUpText(ctx, b, W * 0.72, y + 135, t, 0.3, "600 26px system-ui, sans-serif", CREAM, 200);
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.58, t, 0.55, "400 28px system-ui, sans-serif", DIM, W - 160);
+    fadeUpText(ctx, a, W * 0.28, y + 135, t, 0.25, `600 26px ${FONT}`, CREAM, 200);
+    if (b) fadeUpText(ctx, b, W * 0.72, y + 135, t, 0.3, `600 26px ${FONT}`, CREAM, 200);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.58, t, 0.55, `400 28px ${FONT}`, DIM, W - 160);
     return;
   }
 
@@ -395,9 +397,9 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
     const a = chars[0];
     const b = chars[1];
     if (a && b) {
-      ctx.fillStyle = "#151d13";
+      ctx.fillStyle = "#1f1540";
       ctx.fillRect(0, 0, W / 2, H);
-      ctx.fillStyle = "#1d1513";
+      ctx.fillStyle = "#281c45";
       ctx.fillRect(W / 2, 0, W / 2, H);
       [a, b].forEach((c, i) => {
         const p = inAt(t, 0.15 + i * 0.2);
@@ -407,13 +409,13 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
         ctx.globalAlpha = p;
         drawCirclePhoto(ctx, assets.photos.get(c.name), c.name, x, H * 0.38, 90);
         ctx.restore();
-        fadeUpText(ctx, c.name, x, H * 0.5, t, 0.3 + i * 0.2, "600 28px system-ui, sans-serif", CREAM, W / 2 - 50);
-        if (c.note) fadeUpText(ctx, c.note, x, H * 0.545, t, 0.45 + i * 0.2, "400 22px system-ui, sans-serif", DIM, W / 2 - 60);
+        fadeUpText(ctx, c.name, x, H * 0.5, t, 0.3 + i * 0.2, `600 28px ${FONT}`, CREAM, W / 2 - 50);
+        if (c.note) fadeUpText(ctx, c.note, x, H * 0.545, t, 0.45 + i * 0.2, `400 22px ${FONT}`, DIM, W / 2 - 60);
       });
       return;
     }
-    fadeUpText(ctx, title, cx, H * 0.42, t, 0.15, "600 40px system-ui, sans-serif", CREAM, W - 140);
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.5, t, 0.35, "400 27px system-ui, sans-serif", DIM, W - 160);
+    fadeUpText(ctx, title, cx, H * 0.42, t, 0.15, `800 70px ${DISPLAY}`, CREAM, W - 140);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.5, t, 0.35, `400 27px ${FONT}`, DIM, W - 160);
     return;
   }
 
@@ -431,26 +433,26 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       ctx.save();
       ctx.globalAlpha = p;
       const dx = (1 - p) * -60;
-      ctx.font = "400 26px system-ui, sans-serif";
+      ctx.font = `400 26px ${FONT}`;
       const lines = wrapLines(ctx, it, W - 240);
       const boxH = lines.length * 34 + 30;
-      ctx.fillStyle = "rgba(224,165,46,0.08)";
-      ctx.strokeStyle = "rgba(224,165,46,0.35)";
+      ctx.fillStyle = "rgba(255,216,77,0.08)";
+      ctx.strokeStyle = "rgba(255,216,77,0.35)";
       ctx.lineWidth = 2;
       roundRect(ctx, 70 + dx, y, W - 140, boxH, 16);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = GOLD;
       ctx.textAlign = "left";
-      ctx.font = "700 26px system-ui, sans-serif";
+      ctx.font = `700 26px ${FONT}`;
       ctx.fillText(`${i + 1}.`, 92 + dx, y + 36);
-      ctx.font = "400 26px system-ui, sans-serif";
+      ctx.font = `400 26px ${FONT}`;
       ctx.fillStyle = CREAM;
       lines.forEach((l, j) => ctx.fillText(l, 132 + dx, y + 36 + j * 34));
       ctx.restore();
       y += boxH + 16;
     });
-    if (subtitle) fadeUpText(ctx, subtitle, cx, y + 40, t, 0.4 + items.length * 0.24, "600 27px system-ui, sans-serif", GOLD, W - 150);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, y + 40, t, 0.4 + items.length * 0.24, `600 27px ${FONT}`, GOLD, W - 150);
     return;
   }
 
@@ -469,9 +471,9 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
       ctx.fill();
       ctx.restore();
     }
-    fadeUpText(ctx, "FINE", cx, H * 0.42, t, 0.1, "600 24px system-ui, sans-serif", GOLD);
-    fadeUpText(ctx, title, cx, H * 0.48, t, 0.3, "600 48px Georgia, serif", CREAM, W - 150);
-    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.58, t, 0.55, "400 27px system-ui, sans-serif", DIM, W - 170);
+    fadeUpText(ctx, "Fine", cx, H * 0.42, t, 0.1, `600 24px ${FONT}`, GOLD);
+    fadeUpText(ctx, title, cx, H * 0.48, t, 0.3, `800 84px ${DISPLAY}`, CREAM, W - 150);
+    if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.58, t, 0.55, `400 27px ${FONT}`, DIM, W - 170);
     return;
   }
 
@@ -483,7 +485,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: RecapScene, t: number, 
     drawChip(ctx, title, cx, H * 0.66, { size: 22 });
     ctx.globalAlpha = 1;
   }
-  if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.72, t, 0.4, "500 29px system-ui, sans-serif", CREAM, W - 130);
+  if (subtitle) fadeUpText(ctx, subtitle, cx, H * 0.72, t, 0.4, `500 29px ${FONT}`, CREAM, W - 130);
 }
 
 function drawFrame(
@@ -539,8 +541,8 @@ function drawFrame(
   ctx.fillStyle = GOLD;
   roundRect(ctx, 56, 74, (W - 112) * clamp01(elapsedMs / totalMs), 6, 3);
   ctx.fill();
-  ctx.font = "600 22px system-ui, sans-serif";
-  ctx.fillStyle = "rgba(242,239,228,0.55)";
+  ctx.font = `600 22px ${FONT}`;
+  ctx.fillStyle = "rgba(246,241,255,0.55)";
   ctx.textAlign = "center";
   ctx.fillText("Nerdubbio", W / 2, H - 46);
 }
@@ -551,6 +553,8 @@ function drawFrame(
 
 function pickMime(): { mime: string; ext: string } {
   const candidates: [string, string][] = [
+    // AAC per primo: un mp4 con audio Opus su iPhone e su WhatsApp resta muto.
+    ["video/mp4;codecs=avc1,mp4a.40.2", "mp4"],
     ["video/mp4;codecs=avc1", "mp4"],
     ["video/mp4", "mp4"],
     ["video/webm;codecs=vp9", "webm"],
@@ -562,6 +566,133 @@ function pickMime(): { mime: string; ext: string } {
   return { mime: "", ext: "webm" };
 }
 
+/**
+ * Registra in tempo reale quello che `draw` disegna sul canvas, con la musica. Se l'app va in
+ * secondo piano si fermano immagine, musica e registrazione, e poi si riparte da lì.
+ */
+export async function recordCanvas(opts: {
+  canvas: HTMLCanvasElement;
+  draw: (ms: number) => void;
+  totalMs: number;
+  music: string;
+  volume?: number;
+  loop?: boolean;
+  onProgress: (pct: number) => void;
+  handle: ExportHandle;
+}): Promise<{ blob: Blob; ext: string } | null> {
+  const { canvas, draw, totalMs, onProgress, handle } = opts;
+  if (handle.cancelled || typeof MediaRecorder === "undefined" || !canvas.captureStream) return null;
+  const stream = canvas.captureStream(FPS);
+
+  let audioCtx: AudioContext | null = null;
+  let source: AudioBufferSourceNode | null = null;
+  try {
+    const resp = await fetch(opts.music);
+    if (resp.ok) {
+      audioCtx = new AudioContext();
+      source = audioCtx.createBufferSource();
+      source.buffer = await audioCtx.decodeAudioData(await resp.arrayBuffer());
+      source.loop = opts.loop ?? false;
+      const gain = audioCtx.createGain();
+      gain.gain.value = opts.volume ?? 1;
+      const dest = audioCtx.createMediaStreamDestination();
+      source.connect(gain).connect(dest);
+      const track = dest.stream.getAudioTracks()[0];
+      if (track) stream.addTrack(track);
+    }
+  } catch {
+    source = null; // niente musica: il video esce comunque
+  }
+  const stopAll = () => {
+    stream.getTracks().forEach((tr) => tr.stop());
+    void audioCtx?.close().catch(() => undefined);
+  };
+  if (handle.cancelled) {
+    stopAll();
+    return null;
+  }
+
+  const { mime, ext } = pickMime();
+  const rec = new MediaRecorder(stream, {
+    ...(mime ? { mimeType: mime } : {}),
+    videoBitsPerSecond: 4_500_000,
+  });
+  const chunks: Blob[] = [];
+  rec.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data);
+  };
+  const done = new Promise<void>((resolve) => {
+    rec.onstop = () => resolve();
+  });
+
+  let pausedTotal = 0;
+  let hiddenAt = 0;
+  const onVisibility = () => {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      if (rec.state === "recording") rec.pause();
+      void audioCtx?.suspend();
+    } else {
+      if (hiddenAt) pausedTotal += performance.now() - hiddenAt;
+      hiddenAt = 0;
+      if (rec.state === "paused") rec.resume();
+      void audioCtx?.resume();
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
+  draw(0);
+  rec.start(500);
+  source?.start();
+  const t0 = performance.now();
+  await new Promise<void>((resolve) => {
+    const tick = () => {
+      if (handle.cancelled) return resolve();
+      if (document.hidden) {
+        setTimeout(tick, 250);
+        return;
+      }
+      const elapsed = performance.now() - t0 - pausedTotal;
+      if (elapsed >= totalMs + 300) return resolve();
+      draw(Math.min(elapsed, totalMs - 1));
+      onProgress(clamp01(elapsed / totalMs));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+
+  document.removeEventListener("visibilitychange", onVisibility);
+  rec.stop();
+  await done;
+  stopAll();
+  if (handle.cancelled) return null;
+  onProgress(1);
+  return { blob: new Blob(chunks, { type: mime || "video/webm" }), ext };
+}
+
+/** Condivide il video con il foglio del telefono, altrimenti lo scarica. */
+export async function shareVideoFile(
+  video: { blob: Blob; ext: string },
+  name: string,
+  title: string,
+): Promise<void> {
+  const file = new File([video.blob], `${name}.${video.ext}`, { type: video.blob.type });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title });
+      return;
+    } catch (e) {
+      if ((e as DOMException).name === "AbortError") return; // chiuso senza condividere
+    }
+  }
+  const url = URL.createObjectURL(video.blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export async function exportRecapVideo(opts: {
   scenes: RecapScene[];
   mood: Mood;
@@ -571,91 +702,20 @@ export async function exportRecapVideo(opts: {
   handle: ExportHandle;
 }): Promise<{ blob: Blob; ext: string } | null> {
   const { scenes, canvas, photoFor, onProgress, handle } = opts;
-  if (typeof MediaRecorder === "undefined" || !canvas.captureStream) return null;
-
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-
   const assets = await preloadAssets(scenes, photoFor);
-  if (handle.cancelled) return null;
-
   const totalMs = scenes.reduce((s, sc) => s + sc.dur, 0);
-  const stream = canvas.captureStream(FPS);
-
-  // Musica nel video (stesso mp3 del reel, mixato via WebAudio; best-effort).
-  let audioCtx: AudioContext | null = null;
-  try {
-    const resp = await fetch(MUSIC_SRC[opts.mood]);
-    if (resp.ok) {
-      const buf = await resp.arrayBuffer();
-      audioCtx = new AudioContext();
-      const audioBuf = await audioCtx.decodeAudioData(buf);
-      const src = audioCtx.createBufferSource();
-      src.buffer = audioBuf;
-      src.loop = true;
-      const gain = audioCtx.createGain();
-      gain.gain.value = 0.45;
-      const dest = audioCtx.createMediaStreamDestination();
-      src.connect(gain).connect(dest);
-      src.start();
-      const track = dest.stream.getAudioTracks()[0];
-      if (track) stream.addTrack(track);
-    }
-  } catch {
-    /* niente musica: il video esce comunque */
-  }
-
-  const { mime } = pickMime();
-  const { ext } = pickMime();
-  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4_500_000 } : undefined);
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-
-  const done = new Promise<void>((resolve) => { rec.onstop = () => resolve(); });
-  rec.start(500);
-
-  // Se l'app va in background (cambio tab/schermo bloccato) rAF si ferma ma il
-  // wall-clock no: senza pausa il video uscirebbe con lunghi tratti congelati.
-  // Qui mettiamo in pausa la registrazione e scaliamo il tempo perso.
-  let pausedTotal = 0;
-  let hiddenAt = 0;
-  const onVisibility = () => {
-    try {
-      if (document.hidden) {
-        hiddenAt = performance.now();
-        if (rec.state === "recording") rec.pause();
-      } else {
-        if (hiddenAt) pausedTotal += performance.now() - hiddenAt;
-        hiddenAt = 0;
-        if (rec.state === "paused") rec.resume();
-      }
-    } catch { /* best effort */ }
-  };
-  document.addEventListener("visibilitychange", onVisibility);
-
-  const t0 = performance.now();
-  await new Promise<void>((resolve) => {
-    const tick = () => {
-      if (document.hidden) { setTimeout(tick, 250); return; }
-      const elapsed = performance.now() - t0 - pausedTotal;
-      if (handle.cancelled || elapsed >= totalMs + 300) { resolve(); return; }
-      drawFrame(ctx, scenes, Math.min(elapsed, totalMs - 1), totalMs, assets);
-      onProgress(clamp01(elapsed / totalMs));
-      requestAnimationFrame(tick);
-    };
-    tick();
+  return recordCanvas({
+    canvas,
+    draw: (ms) => drawFrame(ctx, scenes, ms, totalMs, assets),
+    totalMs,
+    music: MUSIC_SRC[opts.mood],
+    volume: 0.45,
+    loop: true,
+    onProgress,
+    handle,
   });
-
-  document.removeEventListener("visibilitychange", onVisibility);
-  if (rec.state === "paused") { try { rec.resume(); } catch { /* ignore */ } }
-  rec.stop();
-  await done;
-  try { await audioCtx?.close(); } catch { /* ignore */ }
-  stream.getTracks().forEach((tr) => tr.stop());
-
-  if (handle.cancelled) return null;
-  onProgress(1);
-  return { blob: new Blob(chunks, { type: mime || "video/webm" }), ext };
 }

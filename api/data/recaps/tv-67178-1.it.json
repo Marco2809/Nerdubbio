@@ -120,5 +120,39 @@
   "fonte": {
     "nome": "Wikipedia, The Punisher season 1",
     "url": "https://en.wikipedia.org/wiki/The_Punisher_season_1"
+  },
+  "trailer": {
+    "battuta": 0.56,
+    "tinta": [30,30,40],
+    "foto": {"frank":"9oeaQQZosQfaDdCO50yrrGtzT6W.jpg","pistola":"3WqDv1WhOpvK6BuRKd7qeYQFebl.jpg","kandahar":"ojZxm7w5JqSuorpMMCO7r6cVcJq.jpg","bosco":"j2TrrxpvlWLQxvsL5vmNTJrszHf.jpg","billy":"x2S3Hz4UYRIRH7BnIf42vIvhAq5.jpg","madani":"z42Ile4Z9sHcwQAJ1JTLLWWHXe3.jpg","teschio":"fguvXfTjGV9OdeKVBEHcOzZi6LQ.jpg","sangue":"6yAx4vK6z5yrbyBa7iSKMZBgwDH.jpg","giostra":"kbNSLedGPYoDPAVznsRoMEdvaMS.jpg","sfondo":"jBGjbSDRxOEudW9rmQbWDzJUKq9.jpg","locandina":"zmwaVZBr3uUlb8cLKPDkZhVeT62.jpg"},
+    "volti": {"Frank":"aSH27tGD4PJoCO54RQnARSSSIQy.jpg","David":"bpynXAyo75U5c3nkPHAEGv37OXK.jpg","Madani":"cThPovs1j59Vs5iejgLqUZRBchv.jpg","Billy":"k0tAM9XK0s4n0VQq1jX5cGf9uAa.jpg","Rawlins":"rT7RXbJ89XwIKmSkymEE4BhyIlk.jpg","Curtis":"acAKyP5gCMaw4Hwdc8MFn53tZah.jpg","Sarah":"xrTaoWaftWLxZnlDHwDFDvzSOBv.jpg","Stein":"9FFOLrNBSG944HSi5WUBhxr8niM.jpg","Lewis":"ldOZipwbPQP7AXoQTQHXQymwu9q.jpg"},
+    "scene": [
+      {"atto":1,"b":7,"foto":"frank","f":[0.27,0.4],"z":[1,1.08],"sfuma":1,"r":[[1,"Tutti credono morto"],[2.5,"Frank Castle."]]},
+      {"b":5,"foto":"frank","f":[0.31,0.36],"z":[1.35,1.5],"colpo":0,"r":[[0.5,"Gli hanno sterminato"],[2,"la famiglia."]]},
+      {"b":7,"volto":"David","colpo":1,"r":[[2.5,"Anche lui"],[3.5,"si finge morto."]]},
+      {"b":6,"foto":"kandahar","f":[0.5,0.35],"z":[1.05,1.18],"entra":"carta","r":[[2,"Sa che cosa è successo"],[3,"a Kandahar."]]},
+      {"b":5,"foto":"pistola","f":[0.42,0.22],"z":[1.3,1.6],"colpo":0,"r":[[0.5,"L’ordine veniva"],[1.5,"dall’alto."]]},
+      {"b":4,"nero":1,"r":[[1,"Dalla CIA."]]},
+      {"atto":1,"b":7,"titolo":["The","Punisher"],"sotto":"Stagione 1","foto":"sfondo","f":[0.55,0.4],"z":[1.2,1.02],"colpo":0},
+      {"atto":1,"b":6,"foto":"bosco","f":[0.5,0.4],"z":[1,1.1],"entra":"carta","r":[[1.5,"Frank e David"],[2.5,"si alleano."]]},
+      {"b":7,"volto":"Rawlins","colpo":1,"r":[[2.5,"Eroina nascosta"],[3.5,"nei soldati caduti."]]},
+      {"b":6,"foto":"billy","f":[0.5,0.4],"z":[1,1.08],"colpo":0,"r":[[0.5,"Billy Russo è"],[2,"il suo migliore amico."]]},
+      {"b":5,"foto":"billy","f":[0.49,0.36],"z":[1.6,1.8],"colpo":0,"r":[[0,"E lo tradisce.",1]]},
+      {"b":5,"volto":"Stein","colpo":1,"r":[[2,"Billy uccide anche lui."]]},
+      {"b":6,"foto":"madani","f":[0.55,0.3],"z":[1.3,1.45],"r":[[0.5,"Poi va a consolare"],[2,"Madani."]]},
+      {"b":6,"volto":"Lewis","colpo":1,"r":[[2.5,"Mette bombe in città."],[4,"Si fa esplodere."]]},
+      {"atto":1,"b":7,"foto":"sangue","f":[0.52,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"Frank si consegna"],[3,"per salvare Sarah."]]},
+      {"b":7,"volto":"David","colpo":1,"r":[[2.5,"Può riabbracciare"],[3.5,"la sua famiglia."]]},
+      {"atto":1,"b":6,"foto":"teschio","f":[0.5,0.4],"z":[1,1.15],"colpo":0,"r":[[0.5,"Rawlins lo tortura."]]},
+      {"b":5,"foto":"teschio","f":[0.5,0.2],"z":[1.9,2.2],"colpo":0,"r":[[0.5,"Frank lo uccide.",1]]},
+      {"b":6,"foto":"giostra","f":[0.42,0.4],"z":[1,1.1],"colpo":0,"r":[[0.5,"Resta Billy."]]},
+      {"b":7,"foto":"giostra","f":[0.43,0.3],"z":[1.5,1.9],"r":[[1,"Alla giostra dove morì"],[2.5,"la famiglia di Frank."]]},
+      {"b":6,"nero":1,"r":[[2,"Billy spara"],[3,"a Madani."]]},
+      {"b":4,"nero":1,"r":[[0.5,"Lei sopravvive."]]},
+      {"atto":1,"b":8,"volto":"Billy","colpo":1,"r":[[2.5,"Frank gli spacca il viso."],[4.5,"E lo lascia vivo."]]},
+      {"b":7,"foto":"frank","f":[0.27,0.3],"z":[1.3,1.2],"r":[[1,"Ora è libero."],[3,"E ha paura."]]},
+      {"b":12,"mazzo":[["Frank"],["David"],["Madani"],["Rawlins",4],["Billy"],["Curtis"],["Sarah"],["Stein",5.5],["Lewis",6.5]]},
+      {"b":7,"coda":["La stagione 2","riparte da qui"]}
+    ]
   }
 }

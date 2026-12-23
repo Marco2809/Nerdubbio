@@ -69,5 +69,40 @@
     { "titolo": "Il bambino di Dina", "testo": "Dina vorrebbe tornare a Jackson. Ellie ha scelto la vendetta." },
     { "titolo": "Il fungo è arrivato a Jackson", "testo": "I filamenti erano entrati in città da un tubo rotto." }
   ],
-  "fonte": { "nome": "Wikipedia, The Last of Us season 2", "url": "https://en.wikipedia.org/wiki/The_Last_of_Us_season_2" }
+  "fonte": { "nome": "Wikipedia, The Last of Us season 2", "url": "https://en.wikipedia.org/wiki/The_Last_of_Us_season_2" },
+  "trailer": {
+    "battuta": 0.6,
+    "foto": {"ballo":"rNTeUQ0C2eRyOlSoPToHV3adTYb.jpg","joel":"y5hH64UU5QSbsVOarLsdk0sD5Rm.jpg","tombe":"naQJx4p1H8pjnS2fntzK6Jtcak9.jpg","chitarra":"agq0JjJXYJclLH7iQWmVJxUb0CV.jpg","dina":"o79Zkjoe2bNKslh8Dr7mcm8gyg.jpg","bosco":"iyqiOrn1253erbEpX9UeSPYXhTh.jpg","teatro":"5xCYzdb4ASjn6wZQr5esz5aRf5U.jpg","locandina":"6bfTbCrhy04vY6EKgvUUTrvvBCG.jpg","sfondo":"lY2DhbA7Hy44fAKddr06UrXWWaQ.jpg"},
+    "volti": {"Ellie":"vDbgxc7RYawpB1wK7JDEj62j06H.jpg","Joel":"oKcMbVn0NJTNzQt0ClKKvVXkm60.jpg","Tommy":"wZ39o38IaEJIfQglF5ovI7lO3ba.jpg","Dina":"7O5GWIH8IHwU4kGZIhC3JkGDiZr.jpg","Jesse":"cRuVRx1DMe2hBkz5pssVqdpCtaQ.jpg","Abby":"np5rBCFRdeS1sXePL8uY09ktoC4.jpg","Nora":"txZTL1HkPVxliTilbjlwR51VIt6.jpg","Owen":"61JPrN5oea9yGvf6QwCxVNWv7xh.jpg","Mel":"1ylIA82xeDufEbBnb63lXAlSvD5.jpg"},
+    "scene": [
+      {"atto":1,"b":6,"foto":"bosco","f":[0.38,0.42],"f2":[0.54,0.4],"z":[1.12,1.16],"sfuma":1,"r":[[1,"Joel ha salvato"],[2.5,"la vita a Ellie."]]},
+      {"b":5,"foto":"bosco","f":[0.56,0.25],"z":[1.75,1.95],"colpo":0,"r":[[0.5,"E le ha mentito"],[2,"per anni."]]},
+      {"b":3,"nero":1,"r":[[0.3,"Cinque anni dopo"]]},
+      {"b":5,"foto":"ballo","f":[0.47,0.4],"z":[1,1.08],"entra":"carta","r":[[1.5,"A Capodanno"],[2.5,"Ellie bacia Dina."]]},
+      {"b":4,"foto":"ballo","f":[0.53,0.27],"z":[1.7,1.85],"r":[[0.5,"Con Joel"],[1.5,"quasi non parla."]]},
+      {"b":7,"volto":"Abby","colpo":1,"r":[[3,"Joel ha ucciso"],[4,"suo padre."]]},
+      {"b":5,"foto":"joel","f":[0.72,0.4],"f2":[0.57,0.4],"z":[1.04,1.1],"r":[[0.5,"Lui la salva"],[2,"dagli infetti."]]},
+      {"b":4,"foto":"joel","f":[0.55,0.2],"z":[1.7,1.95],"colpo":0,"r":[[0,"Lei lo uccide.",1]]},
+      {"b":4,"nero":1,"r":[[1,"Davanti a Ellie."]]},
+      {"atto":1,"b":6,"titolo":["The Last","of Us"],"sotto":"Stagione 2","foto":"sfondo","f":[0.52,0.4],"z":[1.2,1.02],"colpo":0},
+      {"atto":1,"b":6,"foto":"tombe","f":[0.47,0.42],"z":[1,1.12],"entra":"carta","r":[[1.5,"Tre mesi dopo"],[3,"Ellie va a cercarla."]]},
+      {"b":5,"foto":"dina","f":[0.37,0.42],"z":[1.02,1.1],"colpo":0,"r":[[0.5,"Dina parte con lei."],[2.5,"È incinta."]]},
+      {"b":5,"foto":"locandina","f":[0.5,0.7],"z":[2.8,2.9],"fessure":1,"colpo":0,"r":[[0.5,"Seattle"],[1.5,"è in guerra."]]},
+      {"b":6,"volto":"Nora","colpo":1,"r":[[2.5,"Ellie la tortura"],[3.5,"per trovare Abby."]]},
+      {"b":4,"volto":"Owen","colpo":1,"r":[[2,"Ellie gli spara."]]},
+      {"b":6,"volto":"Mel","colpo":1,"r":[[2,"Lo stesso colpo"],[3,"uccide anche lei."]]},
+      {"b":3,"nero":1,"r":[[0.5,"Era incinta."]]},
+      {"atto":1,"b":7,"foto":"chitarra","f":[0.56,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"La notte di Capodanno"],[3,"Joel le aveva detto"],[4,"tutta la verità."]]},
+      {"b":6,"foto":"chitarra","f":[0.58,0.2],"z":[1.7,1.85],"r":[[0.5,"E lei voleva provare"],[2,"a perdonarlo."]]},
+      {"atto":1,"b":5,"foto":"teatro","f":[0.5,0.5],"z":[1,1.06],"colpo":0,"r":[[2,"Ma Abby"],[3,"la trova."]]},
+      {"b":5,"volto":"Jesse","colpo":1,"r":[[2,"Abby lo uccide."]]},
+      {"b":4,"volto":"Tommy","colpo":1,"r":[[2,"Lei lo ferisce."]]},
+      {"b":6,"foto":"teatro","f":[0.6,0.25],"z":[1.7,2.5],"r":[[1,"Resta Ellie."]]},
+      {"b":5,"nero":1,"r":[[2.5,"Uno sparo."]]},
+      {"b":4,"nero":1,"r":[[0.5,"E non si vede"],[1.5,"chi ha colpito."]]},
+      {"atto":1,"b":8,"volto":"Abby","colpo":1,"r":[[2.5,"Tre giorni prima."],[4.5,"Ora la storia è sua."]]},
+      {"b":11,"mazzo":[["Joel",3.5],["Ellie"],["Dina"],["Abby"],["Jesse",4.5],["Tommy"],["Nora"],["Owen",5.5],["Mel",6]]},
+      {"b":6,"coda":["La stagione 3","riparte da qui"]}
+    ]
+  }
 }

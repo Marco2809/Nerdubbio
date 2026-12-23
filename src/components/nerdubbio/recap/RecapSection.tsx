@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Loader2, Play } from "lucide-react";
+import { BookOpen, Clapperboard, Loader2, Play } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
@@ -9,6 +9,7 @@ import { tmdbSeason, tmdbCredits, type SeasonSummary, type CastMember } from "@/
 import { recapApi, storyQuery, type RecapScene, type RecapEpisodeInput } from "@/lib/php/recap-client";
 import { commentsApi } from "@/lib/php/comments-client";
 import { RecapReel } from "./RecapReel";
+import { TrailerReel } from "./TrailerReel";
 import { moodFromGenres } from "./recapMusic";
 
 export function RecapSection({
@@ -47,11 +48,13 @@ export function RecapSection({
   const [selected, setSelected] = useState<number | null>(null);
   const effective = selected ?? lastSeason;
 
-  // Il racconto scritto c'è solo per alcune stagioni: se manca resta il video.
+  // Racconto e trailer ci sono solo per alcune stagioni: se mancano resta il video generato.
   const story = useQuery({
     ...storyQuery(tmdbId, effective ?? 0, locale),
     enabled: isTv && effective != null && tmdbId > 0,
   });
+  const trailer = story.data?.trailer;
+  const [trailerOpen, setTrailerOpen] = useState(false);
 
   const [byKey, setByKey] = useState<Record<string, RecapScene[]>>({});
   const [loading, setLoading] = useState(false);
@@ -77,7 +80,7 @@ export function RecapSection({
 
   const activeKey = isTv && effective != null ? String(effective) : "full";
   const scenes = byKey[activeKey] ?? null;
-  const reelTitle = isTv && effective != null ? `${title} · ${t("recap.season", { n: effective })}` : title;
+  const reelTitle = isTv && effective != null ? `${title}, ${t("recap.season", { n: effective })}` : title;
 
   // Genera (o recupera dalla cache server) lo storyboard. silent = senza toast.
   const generate = async (silent: boolean): Promise<boolean> => {
@@ -158,12 +161,13 @@ export function RecapSection({
   // Costo limitato: una generazione per serie+stagione+lingua, poi è cache.
   const prewarmed = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!isTv || effective == null || scenes || loading) return;
+    // Con il trailer il video generato non serve: niente chiamata AI, nemmeno mentre si cerca.
+    if (!isTv || effective == null || scenes || loading || story.isPending || trailer) return;
     if (prewarmed.current.has(activeKey)) return;
     prewarmed.current.add(activeKey);
     void generate(true).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTv, effective, activeKey]);
+  }, [isTv, effective, activeKey, story.isPending, trailer]);
 
   // Guard DOPO tutti gli hook: mai un return anticipato prima di useRef/useEffect,
   // altrimenti quando "canGenerate" cambia (es. stagione appena completata) il
@@ -220,25 +224,42 @@ export function RecapSection({
       {story.data && effective != null && (
         <>
           <p className="mb-3 line-clamp-3 text-muted-foreground">{t("recap.storyHint")}</p>
+          {trailer && (
+            <button type="button" onClick={() => setTrailerOpen(true)} className="btn-main mb-2.5">
+              <Clapperboard aria-hidden /> {t("recap.trailerOpen")}
+            </button>
+          )}
           <Link
             to="/racconto/$id/$season"
             params={{ id: String(tmdbId), season: String(effective) }}
-            className="btn-main mb-2.5"
+            className={trailer ? "btn-line" : "btn-main mb-2.5"}
           >
             <BookOpen aria-hidden /> {t("recap.storyOpen")}
           </Link>
         </>
       )}
-      <button type="button" onClick={() => void run()} disabled={loading} className="btn-line">
-        {loading ? (
-          <Loader2 className="animate-spin" aria-hidden />
-        ) : (
-          <Play className="fill-current" aria-hidden />
-        )}
-        {loading ? t("recap.generating") : tileTitle}
-      </button>
+      {!trailer && !(effective != null && story.isPending) && (
+        <button type="button" onClick={() => void run()} disabled={loading} className="btn-line">
+          {loading ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : (
+            <Play className="fill-current" aria-hidden />
+          )}
+          {loading ? t("recap.generating") : tileTitle}
+        </button>
+      )}
 
-      {scenes && (
+      {trailer && trailerOpen && effective != null && (
+        <TrailerReel
+          script={trailer}
+          tmdbId={tmdbId}
+          season={effective}
+          title={title}
+          storyLink
+          onClose={() => setTrailerOpen(false)}
+        />
+      )}
+      {scenes && !trailer && (
         <RecapReel
           scenes={scenes}
           title={reelTitle}
