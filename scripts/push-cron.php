@@ -40,6 +40,41 @@ foreach ($rows as $r) {
 echo date('c') . " reminders=" . count($rows) . " push_sent=$sent\n";
 
 // ---------------------------------------------------------------------------
+// La vigilia: domani torna una serie di cui si è vista la stagione prima. Si legge
+// la prossima puntata già salvata di notte (media_kind), senza chiamare TMDB.
+// Stesso log anti-duplicato delle uscite, con la chiave "eve:…" per non bloccare
+// l'avviso del giorno dopo.
+// ---------------------------------------------------------------------------
+$logEve = $pdo->prepare('INSERT IGNORE INTO push_airing_log (user_id, media_key, air_date) VALUES (?, ?, ?)');
+$tomorrow = date('Y-m-d', strtotime('+1 day'));
+$eve = $pdo->prepare(
+    "SELECT um.user_id, um.media_key, um.title, mk.next_ep
+     FROM media_kind mk JOIN user_media um ON um.media_key = mk.media_key
+     WHERE mk.next_ep LIKE ? AND um.status IN ('watching', 'completed', 'paused') AND um.title IS NOT NULL
+       AND um.user_id IN (SELECT user_id FROM push_subscriptions)"
+);
+$eve->execute(['%"date":"' . $tomorrow . '"%']);
+$seenBefore = $pdo->prepare('SELECT 1 FROM user_episodes WHERE user_id = ? AND media_key = ? AND season = ? LIMIT 1');
+$eveSent = 0;
+foreach ($eve->fetchAll() as $r) {
+    $next = json_decode((string) $r['next_ep'], true);
+    $last = (int) ($next['season'] ?? 0) - 1;
+    if (($next['date'] ?? '') !== $tomorrow || (int) ($next['episode'] ?? 0) !== 1 || $last < 1) continue;
+    $seenBefore->execute([$r['user_id'], $r['media_key'], $last]);
+    if (!$seenBefore->fetchColumn()) continue;
+    $logEve->execute([$r['user_id'], 'eve:' . $r['media_key'], $tomorrow]);
+    if ($logEve->rowCount() === 0) continue;
+    $id = (int) substr($r['media_key'], 3);
+    $story = is_file(__DIR__ . "/../api/data/recaps/tv-$id-$last.it.json");
+    $eveSent += wp_send_to_user($pdo, $r['user_id'], [
+        'title' => "Domani torna {$r['title']}",
+        'body'  => $story ? "Rivediti la stagione $last in 90 secondi." : "Ripassa la stagione $last prima di ricominciare.",
+        'url'   => $story ? "/racconto/$id/$last" : "/media/tv/$id",
+    ]);
+}
+echo date('c') . " eve: push_sent=$eveSent\n";
+
+// ---------------------------------------------------------------------------
 // Push automatiche "esce oggi": per le serie IN CORSO degli utenti con push
 // attive, controlla su TMDB se oggi esce un episodio. Una chiamata TMDB per
 // serie distinta (non per utente); log anti-duplicato in push_airing_log.
@@ -96,9 +131,9 @@ foreach ($byShow as $mediaKey => $show) {
     $epNumber = (int) ($ep['episode_number'] ?? 0);
     $label = 'S' . $epSeason . 'E' . $epNumber;
     // Premiere di stagione (E1 di una S>1): invito a ripassare la stagione
-    // precedente col recap in 60 secondi — il rituale pre-episodio.
+    // precedente col recap — il rituale pre-episodio.
     $body = $epNumber === 1 && $epSeason > 1
-        ? "Parte la S{$epSeason} di {$show['title']}! 🍿 Ripassa la S" . ($epSeason - 1) . ' col recap in 60 secondi.'
+        ? "Parte la S{$epSeason} di {$show['title']}! 🍿 Ripassa la S" . ($epSeason - 1) . ' col recap.'
         : $label . ' di ' . $show['title'] . ' esce oggi!';
     foreach (array_unique($show['users']) as $uid) {
         // INSERT IGNORE come gate: se la riga esiste già (run delle 9), salta.
