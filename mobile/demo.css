@@ -1,0 +1,40 @@
+.demo {
+  max-width: 28rem;
+  margin: auto;
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+.demo header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.5rem 0 1.5rem;
+  font-size: 1.2rem;
+}
+.demo header span, .demo small {
+  color: var(--neon);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.demo .intro h1, .demo .verdict h1 {
+  font-size: clamp(2rem, 8vw, 2.6rem);
+  line-height: 1.1;
+  font-weight: 850;
+  margin: 0.75rem 0;
+  text-wrap: balance;
+}
+.demo em { color: #e292ff; font-style: normal; }
+.demo .intro, .demo .verdict, .demo footer { text-align: center; }
+.demo .intro > p, .demo .verdict > p { margin: 1rem auto 1.5rem; max-width: 34ch; color: #d7d2ec; }
+.demo .verdict button {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  font-weight: 700;
+  border-radius: 1rem;
+}
+.demo [role="alert"] { color: #fed7aa; margin-bottom: 1rem; }
+.demo footer { margin: 2rem auto 0; font-size: 0.8rem; color: var(--muted-foreground); }
+.demo button { cursor: pointer; min-height: 44px; }
+.demo button:active { transform: scale(0.98); }

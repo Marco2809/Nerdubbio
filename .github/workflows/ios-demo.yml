@@ -1,0 +1,21 @@
+name: Demo Nerdubbio per iOS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix mobile
+      - run: node scripts/test-nerdacolo.mjs
+      - run: node node_modules/typescript/bin/tsc --noEmit -p mobile
+      - run: npm run check:ios --prefix mobile

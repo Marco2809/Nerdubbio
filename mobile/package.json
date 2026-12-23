@@ -1,0 +1,17 @@
+{
+  "name": "nerdubbio-mobile",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "sync": "npm run build && cap sync",
+    "check:ios": "npm run build && cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
