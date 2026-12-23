@@ -75,9 +75,9 @@ export function CardDeck({ count }: { count?: number }) {
   );
 }
 
-export function CardPair() {
+export function CardPair({ small }: { small?: boolean }) {
   return (
-    <span aria-hidden="true" className="card-pair">
+    <span aria-hidden="true" className={small ? "card-pair card-pair-small" : "card-pair"}>
       <CardBack />
       <CardBack />
     </span>

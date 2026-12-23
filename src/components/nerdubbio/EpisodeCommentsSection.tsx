@@ -12,6 +12,7 @@ import {
 import { uploadCommentImage } from "@/lib/php/comment-media-client";
 import { GifPicker } from "@/components/nerdubbio/GifPicker";
 import { CommentBubble } from "./comments/CommentBubble";
+import { RulesGate } from "./comments/RulesGate";
 
 const EMOJIS = ["😀","😂","😍","🥰","😎","🤔","😢","😭","😡","👍","👎","🙏","🔥","💯","🎉","❤️","💔","😱","🤯","👏","🙌","😅","😴","🤩","😬","🤗","😏","🥳","💀","👀","✨","⭐"];
 
@@ -85,6 +86,7 @@ function ThreadComment({
       )}
       {replyOpen && (
         <div className="w-full pb-2">
+          <RulesGate>
           <textarea
             value={replyBody}
             onChange={(e) => setReplyBody(e.target.value)}
@@ -102,6 +104,7 @@ function ThreadComment({
           >
             {t("comments.publish")}
           </button>
+          </RulesGate>
         </div>
       )}
       {expanded && (
@@ -185,8 +188,9 @@ export function EpisodeCommentsSection({ type, tmdbId, season, episode }: { type
   };
 
   return (
-    <section className="mt-9">
+    <section data-focus-home tabIndex={-1} className="mt-9 outline-none">
       <h2 className="mb-3 text-[1.9rem]">{t("comments.title")}</h2>
+      <RulesGate>
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -308,6 +312,7 @@ export function EpisodeCommentsSection({ type, tmdbId, season, episode }: { type
           onClose={() => setShowGif(false)}
         />
       )}
+      </RulesGate>
 
       {isLoading && <p className="mt-5 text-muted-foreground">{t("comments.loading")}</p>}
       {isError && (

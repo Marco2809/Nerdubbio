@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { CardPair } from "@/components/nerdubbio/Cards";
@@ -47,6 +47,9 @@ function safeRedirect(input: string | undefined): string {
   return "/app";
 }
 
+// Chi apre i termini a metà iscrizione ritrova nome ed email. La password non si conserva mai.
+const DRAFT_KEY = "nb_auth_draft";
+
 type Notice = { kind: "error" | "info"; title: string; text?: string };
 
 function AuthForm() {
@@ -55,10 +58,36 @@ function AuthForm() {
   const { redirect, mode: asked } = Route.useSearch();
   const { user, loading: authLoading, signIn, signUp } = useAuth();
   const signup = asked === "signup";
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}") as Record<
+        string,
+        unknown
+      >;
+      sessionStorage.removeItem(DRAFT_KEY);
+      if (typeof draft.name === "string") setName(draft.name);
+      if (typeof draft.email === "string") setEmail(draft.email);
+    } catch {
+      /* memoria del browser non disponibile: il modulo parte vuoto */
+    }
+  }, []);
+  const keepDraft = () => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ name, email }));
+    } catch {
+      /* come sopra */
+    }
+  };
+  useEffect(() => {
+    // Con le graffe: nei browser recenti scrollIntoView restituisce una Promise, che React prenderebbe per la pulizia.
+    noticeRef.current?.scrollIntoView({ block: "center" });
+  }, [notice]);
   const redirectTo = safeRedirect(redirect);
   const enter = useCallback(
     () => void navigate({ to: redirectTo, replace: true }),
@@ -71,11 +100,15 @@ function AuthForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (signup && !name.trim()) {
+      setNotice({ kind: "error", title: t("apiErrors.invalid_name") });
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
       const { error } = signup
-        ? await signUp(email, password, email.split("@")[0])
+        ? await signUp(email, password, name.trim())
         : await signIn(email, password);
       if (error) setNotice({ kind: "error", title: t("auth.oops"), text: error });
       else enter();
@@ -112,7 +145,7 @@ function AuthForm() {
       <Link to="/" className="inline-flex min-h-11 items-center">
         <Wordmark withIcon />
       </Link>
-      <CardPair />
+      <CardPair small={signup} />
       <h1 className="text-[3.1rem] leading-[0.95]">
         {t(signup ? "auth.titleSignup" : "auth.titleLogin")}
       </h1>
@@ -121,8 +154,27 @@ function AuthForm() {
       </p>
 
       <GoogleSignInButton onSuccess={enter} />
+      <Agreement onLeave={keepDraft} />
 
       <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-3">
+        {signup && (
+          <label className="grid gap-1.5 font-semibold">
+            <span className="flex flex-wrap justify-between gap-x-3">
+              {t("auth.name")}
+              <span className="font-normal text-muted-foreground">{t("auth.nameHint")}</span>
+            </span>
+            <span className="field font-normal">
+              <input
+                type="text"
+                required
+                maxLength={40}
+                autoComplete="nickname"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </span>
+          </label>
+        )}
         <label className="grid gap-1.5 font-semibold">
           {t("auth.email")}
           <span className="field font-normal">
@@ -146,7 +198,7 @@ function AuthForm() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={signup ? 8 : undefined}
               autoComplete={signup ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -155,6 +207,7 @@ function AuthForm() {
         </label>
         {notice && (
           <div
+            ref={noticeRef}
             role={notice.kind === "error" ? "alert" : "status"}
             className="rounded-2xl bg-foreground p-4 text-background"
           >
@@ -187,5 +240,33 @@ function AuthForm() {
         </button>
       )}
     </main>
+  );
+}
+
+/** Vale per la registrazione e per il primo accesso con Google, che crea l'account da solo. */
+function Agreement({ onLeave }: { onLeave: () => void }) {
+  const { t } = useI18n();
+  const links = {
+    terms: ["/termini", "safety.termsLink"],
+    privacy: ["/privacy", "safety.privacyLink"],
+  } as const;
+  const parts = t("safety.agree", { terms: "|terms|", privacy: "|privacy|" }).split("|");
+  return (
+    <p className="mt-3 text-[0.9375rem] leading-snug text-muted-foreground">
+      {parts.map((part) => {
+        if (part !== "terms" && part !== "privacy") return part;
+        const [to, label] = links[part];
+        return (
+          <Link
+            key={part}
+            to={to}
+            onClick={onLeave}
+            className="font-semibold text-accent underline underline-offset-4"
+          >
+            {t(label)}
+          </Link>
+        );
+      })}
+    </p>
   );
 }

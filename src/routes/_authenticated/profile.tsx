@@ -5,7 +5,7 @@ import {
   useRouter,
   type LinkProps,
 } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { BadgeCheck, ChevronRight, Lock, LogOut } from "lucide-react";
 import { AppShell } from "@/components/nerdubbio/AppShell";
@@ -14,6 +14,7 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 import { useFriendRequestCount } from "@/hooks/use-friend-requests-count";
 import { countFavorites } from "@/lib/library-display";
 import { useI18n, pageTitle } from "@/lib/i18n";
+import { MODERATION_KEY, moderationApi } from "@/lib/php/moderation-client";
 import { toast } from "@/lib/toast";
 import { useAuth } from "@/lib/auth";
 
@@ -39,8 +40,14 @@ function Profile() {
   const stats = computeStats(state);
   const media = Object.values(state.media);
   const favorites = countFavorites(state.media);
-  const name = profile?.display_name || user?.email?.split("@")[0] || t("profile.title");
-  const { signOut } = useAuth();
+  const name = profile?.display_name || profile?.handle || t("profile.title");
+  const { signOut, user: account } = useAuth();
+  const admin = !!account?.roles?.includes("admin");
+  const moderation = useQuery({
+    queryKey: MODERATION_KEY,
+    queryFn: () => moderationApi.queue(),
+    enabled: admin,
+  });
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -104,6 +111,11 @@ function Profile() {
 
       <nav className="entries mt-4">
         <Entry to="/settings">{t("account.settings")}</Entry>
+        {admin && (
+          <Entry to="/moderazione" alert={moderation.data?.items.length || undefined}>
+            {t("moderation.title")}
+          </Entry>
+        )}
         <Entry to="/da-tvtime">{t("profile.tvTime")}</Entry>
         <button type="button" onClick={() => void handleSignOut()}>
           <span className="flex-1">{t("account.signOut")}</span>

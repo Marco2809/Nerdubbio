@@ -1,14 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
 import { TmdbAttribution } from "@/components/nerdubbio/TmdbAttribution";
 import { useUserStore } from "@/lib/user-store";
 import { libraryApi, LIBRARY_QUERY_KEY } from "@/lib/php/library-client";
 import { buildStatusPatches } from "@/lib/resolve-show-statuses";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/lib/toast";
 import { normalizeLocale, useI18n, pageTitle } from "@/lib/i18n";
 import { LocaleSelect } from "@/components/nerdubbio/LocaleSelect";
+import { PersonLabel, personName } from "@/components/nerdubbio/PersonRow";
 import { TvTimeReimportCard } from "@/components/nerdubbio/TvTimeReimportCard";
 import {
   pushSupported,
@@ -18,7 +19,9 @@ import {
   sendTestPush,
 } from "@/lib/push-client";
 import { Download, Loader2, Trash2 } from "lucide-react";
-import { auth as phpAuth } from "@/lib/php/client";
+import { CONTACT_EMAIL } from "@/lib/legal/contact";
+import { auth as phpAuth, type AuthUser } from "@/lib/php/client";
+import { BLOCKS_KEY, moderationApi, refreshPeople } from "@/lib/php/moderation-client";
 import { PLATFORMS } from "@/lib/platforms";
 import { useAuth } from "@/lib/auth";
 import {
@@ -212,6 +215,10 @@ function Settings() {
         <p className="mt-2 text-muted-foreground">{t("settings.languageHint")}</p>
       </section>
 
+      <ProfileSection />
+
+      <BlockedSection />
+
       <section className="mt-9">
         <h2 className="mb-3 text-[1.9rem]">{t("settings.librarySection")}</h2>
         <div className="entries">
@@ -239,11 +246,186 @@ function Settings() {
       </section>
 
       <section className="mt-9">
+        <h2 className="mb-3 text-[1.9rem]">{t("safety.section")}</h2>
+        <nav className="entries">
+          <Link to="/privacy">{t("safety.privacy")}</Link>
+          <Link to="/termini">{t("safety.terms")}</Link>
+          <a href={`mailto:${CONTACT_EMAIL}`}>{t("safety.contact")}</a>
+        </nav>
+      </section>
+
+      <section className="mt-9">
         <h2 className="mb-3 text-[1.9rem]">{t("settings.credits")}</h2>
         <p className="mb-5 text-muted-foreground">{t("settings.about")}</p>
         <TmdbAttribution />
       </section>
     </AppShell>
+  );
+}
+
+/** Nome, nome utente e chi può vedere cosa guardi. */
+function ProfileSection() {
+  const { t } = useI18n();
+  const { user, patchUser } = useAuth();
+  const qc = useQueryClient();
+  const [name, setName] = useState(user?.display_name ?? "");
+  const [handle, setHandle] = useState(user?.handle ?? "");
+  const [bio, setBio] = useState(user?.bio ?? "");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const save = useMutation({
+    mutationFn: (patch: Parameters<typeof phpAuth.updateProfile>[0]) =>
+      phpAuth.updateProfile(patch),
+    onSuccess: (next: AuthUser, patch) => {
+      patchUser(next);
+      // L'interruttore si salva da solo: ciò che si sta scrivendo nei campi resta.
+      if ("handle" in patch) {
+        setName(next.display_name ?? "");
+        setHandle(next.handle);
+        setBio(next.bio ?? "");
+        // Il pulsante «Salva» sparisce: il focus resta nella sezione.
+        heading.current?.focus({ preventScroll: true });
+      }
+      void qc.invalidateQueries({ queryKey: ["public-profile"] });
+      toast.success(t("settings.saved"));
+    },
+    onError: (e: Error) => {
+      heading.current?.focus({ preventScroll: true });
+      toast.error(e.message);
+    },
+  });
+  const changed =
+    name.trim() !== (user?.display_name ?? "") ||
+    handle !== user?.handle ||
+    bio.trim() !== (user?.bio ?? "");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate({ display_name: name.trim(), handle, bio: bio.trim() });
+  };
+  return (
+    <section className="mt-9">
+      <h2 ref={heading} tabIndex={-1} className="mb-3 text-[1.9rem] outline-none">
+        {t("settings.profileSection")}
+      </h2>
+      <form onSubmit={submit} className="mb-4 grid gap-3">
+        <label className="grid gap-1.5 font-semibold">
+          {t("settings.name")}
+          <span className="field font-normal">
+            <input
+              required
+              maxLength={40}
+              autoComplete="nickname"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </span>
+        </label>
+        <label className="grid gap-1.5 font-semibold">
+          {t("settings.handle")}
+          <span className="field font-normal">
+            <span aria-hidden className="text-muted-foreground">
+              @
+            </span>
+            <input
+              required
+              pattern="[a-z0-9_]{3,24}"
+              title={t("settings.handleHint")}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              value={handle}
+              onChange={(e) => setHandle(e.target.value.toLowerCase())}
+            />
+          </span>
+          <span className="text-[0.9375rem] font-normal text-muted-foreground">
+            {t("settings.handleHint")}
+          </span>
+        </label>
+        <label className="grid gap-1.5 font-semibold">
+          {t("settings.bio")}
+          <textarea
+            maxLength={300}
+            rows={2}
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            className="field font-normal"
+          />
+        </label>
+        {changed && (
+          <button type="submit" disabled={save.isPending} className="btn-main">
+            {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            {t("settings.save")}
+          </button>
+        )}
+      </form>
+      <div className="entries">
+        <Toggle
+          label={t("settings.public")}
+          hint={t("settings.publicHint")}
+          checked={!!user?.is_public}
+          disabled={save.isPending}
+          onChange={(is_public) => save.mutate({ is_public })}
+        />
+      </div>
+    </section>
+  );
+}
+
+function BlockedSection() {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const blocks = useQuery({ queryKey: BLOCKS_KEY, queryFn: () => moderationApi.blocks() });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const unblock = useMutation({
+    mutationFn: (handle: string) => moderationApi.unblock(handle),
+    onSuccess: (next) => {
+      qc.setQueryData(BLOCKS_KEY, next);
+      refreshPeople(qc);
+      heading.current?.focus({ preventScroll: true });
+      toast.success(t("safety.unblockDone"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const people = blocks.data?.blocked ?? [];
+  return (
+    <section className="mt-9">
+      <h2 ref={heading} tabIndex={-1} className="mb-3 text-[1.9rem] outline-none">
+        {t("safety.blockedTitle")}
+      </h2>
+      {blocks.isLoading && <p className="text-muted-foreground">{t("common.loading")}</p>}
+      {blocks.isError && (
+        <p role="alert">
+          {t("safety.blockedError")}{" "}
+          <button
+            type="button"
+            onClick={() => void blocks.refetch()}
+            className="min-h-11 font-semibold text-accent"
+          >
+            {t("media.retry")}
+          </button>
+        </p>
+      )}
+      {blocks.data && people.length === 0 && (
+        <p className="text-muted-foreground">{t("safety.blockedNone")}</p>
+      )}
+      {people.length > 0 && (
+        <ul className="entries">
+          {people.map((p) => (
+            <li key={p.handle}>
+              <PersonLabel person={p} />
+              <button
+                type="button"
+                disabled={unblock.isPending}
+                onClick={() => unblock.mutate(p.handle)}
+                aria-label={t("safety.unblockName", { name: personName(p) })}
+                className="min-h-11 shrink-0 text-accent"
+              >
+                {t("safety.unblock")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -1,4 +1,4 @@
-import { formatApiError, parseApiErrorBody } from './api-errors';
+import { formatApiError, getApiLocale, parseApiErrorBody } from './api-errors';
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 const TOKEN_KEY = 'nb_token';
@@ -62,6 +62,9 @@ export interface AuthUser {
   avatar_url?: string | null;
   bio?: string | null;
   roles?: AppRole[];
+  /** Se è falso, cosa guarda lo vedono solo gli amici. */
+  is_public?: boolean;
+  terms_accepted?: boolean;
 }
 
 export interface AuthResult {
@@ -72,11 +75,13 @@ export interface AuthResult {
 let inflightMe: Promise<AuthUser | null> | null = null;
 
 export const auth = {
-  async signup(email: string, password: string, displayName?: string): Promise<AuthResult> {
+  /** Si chiama solo sotto la riga che chiede di accettare i termini: da qui `terms`. */
+  async signup(email: string, password: string, displayName: string): Promise<AuthResult> {
     const r = await api<AuthResult>('/api/auth.php?action=signup', 'POST', {
       email,
       password,
       display_name: displayName,
+      terms: true,
     });
     setToken(r.token);
     return r;
@@ -89,7 +94,7 @@ export const auth = {
   },
 
   async google(credential: string): Promise<AuthResult> {
-    const r = await api<AuthResult>('/api/auth.php?action=google', 'POST', { credential });
+    const r = await api<AuthResult>('/api/auth.php?action=google', 'POST', { credential, terms: true });
     setToken(r.token);
     return r;
   },
@@ -113,7 +118,16 @@ export const auth = {
   },
 
   async forgotPassword(email: string): Promise<void> {
-    await api('/api/auth.php?action=forgot', 'POST', { email });
+    await api('/api/auth.php?action=forgot', 'POST', { email, lang: getApiLocale() });
+  },
+
+  /** Manda per posta il link che elimina l'account senza dover entrare. */
+  async requestDeletion(email: string): Promise<void> {
+    await api('/api/auth.php?action=delete_request', 'POST', { email, lang: getApiLocale() });
+  },
+
+  async confirmDeletion(token: string): Promise<void> {
+    await api('/api/auth.php?action=delete_confirm', 'POST', { token });
   },
 
   async resetPassword(token: string, password: string): Promise<AuthResult> {
@@ -122,7 +136,7 @@ export const auth = {
     return r;
   },
 
-  async updateProfile(patch: Partial<Pick<AuthUser, 'display_name' | 'bio' | 'avatar_url' | 'handle'>>): Promise<AuthUser> {
+  async updateProfile(patch: Partial<Pick<AuthUser, 'display_name' | 'bio' | 'avatar_url' | 'handle' | 'is_public'>>): Promise<AuthUser> {
     return api<AuthUser>('/api/auth.php?action=profile', 'PATCH', patch);
   },
 

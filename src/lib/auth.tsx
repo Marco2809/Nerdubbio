@@ -12,6 +12,8 @@ interface AuthContextValue {
   signInWithGoogle: (credential: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Aggiorna l'utente già caricato senza rifare la pagina. */
+  patchUser: (patch: Partial<AuthUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -83,6 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
 
     refreshUser,
+
+    patchUser: (patch) => setUser((u) => (u ? { ...u, ...patch } : u)),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

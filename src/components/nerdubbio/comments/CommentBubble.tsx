@@ -1,36 +1,26 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Ellipsis, Trash2 } from "lucide-react";
+import { SafetyDialog } from "@/components/nerdubbio/SafetyDialog";
 import { localeToBcp47, useI18n } from "@/lib/i18n";
 import type { MediaComment } from "@/lib/php/comments-client";
 import { translateApi } from "@/lib/php/translate-client";
 import { toast } from "@/lib/toast";
-
-type T = ReturnType<typeof useI18n>["t"];
-
-function formatWhen(iso: string, t: T, bcp47: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const minutes = Math.floor((Date.now() - d.getTime()) / 60_000);
-  if (minutes < 1) return t("comments.now");
-  if (minutes < 60) return t("comments.minAgo", { n: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t("comments.hoursAgo", { n: hours });
-  const days = Math.floor(hours / 24);
-  if (days < 7) return t("comments.daysAgo", { n: days });
-  return d.toLocaleDateString(bcp47, { day: "numeric", month: "short", year: "numeric" });
-}
+import { formatWhen } from "./when";
 
 /** Un commento: chi, quando, il testo (con traduzione e copertura degli spoiler). */
 export function CommentBubble({
   comment,
   onDelete,
   deleting,
+  onGone,
   children,
 }: {
   comment: MediaComment;
   onDelete?: () => void;
   deleting?: boolean;
+  /** Dopo una segnalazione o un blocco il commento non si vede più. */
+  onGone?: () => void;
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -104,7 +94,21 @@ export function CommentBubble({
               <Trash2 className="size-5" aria-hidden />
             </button>
           )}
+          {!comment.is_mine && (
+            <SafetyDialog kind="comment" target={comment.id} person={author} onDone={onGone}>
+              <button
+                type="button"
+                aria-label={t("safety.more", { name })}
+                className="grid size-11 shrink-0 place-items-center text-muted-foreground"
+              >
+                <Ellipsis className="size-5" aria-hidden />
+              </button>
+            </SafetyDialog>
+          )}
         </div>
+        {comment.hidden && (
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">{t("safety.hidden")}</p>
+        )}
         {revealed ? (
           <>
             {comment.body && (
@@ -119,6 +123,11 @@ export function CommentBubble({
                 loading="lazy"
                 className="mt-2 max-h-64 rounded-xl"
               />
+            )}
+            {comment.image_pending && (
+              <p className="mt-1 text-[0.9375rem] text-muted-foreground">
+                {t(comment.is_mine ? "safety.imagePendingMine" : "safety.imagePending")}
+              </p>
             )}
           </>
         ) : (

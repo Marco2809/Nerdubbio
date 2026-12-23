@@ -9,8 +9,11 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TerminiRouteImport } from './routes/termini'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as InvitoRouteImport } from './routes/invito'
+import { Route as EliminaAccountRouteImport } from './routes/elimina-account'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
@@ -25,6 +28,7 @@ import { Route as AuthenticatedProssimiRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedNerdacoloRouteImport } from './routes/_authenticated/nerdacolo'
+import { Route as AuthenticatedModerazioneRouteImport } from './routes/_authenticated/moderazione'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedGruppoRouteImport } from './routes/_authenticated/gruppo'
 import { Route as AuthenticatedDubbioRouteImport } from './routes/_authenticated/dubbio'
@@ -42,14 +46,29 @@ import { Route as AuthenticatedRaccontoIdSeasonRouteImport } from './routes/_aut
 import { Route as AuthenticatedMediaTypeIdRouteImport } from './routes/_authenticated/media.$type.$id'
 import { Route as AuthenticatedEpisodeIdSeasonEpisodeRouteImport } from './routes/_authenticated/episode.$id.$season.$episode'
 
+const TerminiRoute = TerminiRouteImport.update({
+  id: '/termini',
+  path: '/termini',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InvitoRoute = InvitoRouteImport.update({
   id: '/invito',
   path: '/invito',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EliminaAccountRoute = EliminaAccountRouteImport.update({
+  id: '/elimina-account',
+  path: '/elimina-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -122,6 +141,12 @@ const AuthenticatedNerdacoloRoute = AuthenticatedNerdacoloRouteImport.update({
   path: '/nerdacolo',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedModerazioneRoute =
+  AuthenticatedModerazioneRouteImport.update({
+    id: '/moderazione',
+    path: '/moderazione',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   id: '/import',
   path: '/import',
@@ -212,8 +237,11 @@ const AuthenticatedEpisodeIdSeasonEpisodeRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/elimina-account': typeof EliminaAccountRoute
   '/invito': typeof InvitoRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/termini': typeof TerminiRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
   '/collezione': typeof AuthenticatedCollezioneRoute
@@ -222,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/gruppo': typeof AuthenticatedGruppoRoute
   '/import': typeof AuthenticatedImportRoute
+  '/moderazione': typeof AuthenticatedModerazioneRoute
   '/nerdacolo': typeof AuthenticatedNerdacoloRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -245,8 +274,11 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/elimina-account': typeof EliminaAccountRoute
   '/invito': typeof InvitoRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/termini': typeof TerminiRoute
   '/amici': typeof AuthenticatedAmiciRoute
   '/app': typeof AuthenticatedAppRoute
   '/collezione': typeof AuthenticatedCollezioneRoute
@@ -255,6 +287,7 @@ export interface FileRoutesByTo {
   '/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/gruppo': typeof AuthenticatedGruppoRoute
   '/import': typeof AuthenticatedImportRoute
+  '/moderazione': typeof AuthenticatedModerazioneRoute
   '/nerdacolo': typeof AuthenticatedNerdacoloRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -280,8 +313,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/elimina-account': typeof EliminaAccountRoute
   '/invito': typeof InvitoRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/termini': typeof TerminiRoute
   '/_authenticated/amici': typeof AuthenticatedAmiciRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
   '/_authenticated/collezione': typeof AuthenticatedCollezioneRoute
@@ -290,6 +326,7 @@ export interface FileRoutesById {
   '/_authenticated/dubbio': typeof AuthenticatedDubbioRouteWithChildren
   '/_authenticated/gruppo': typeof AuthenticatedGruppoRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
+  '/_authenticated/moderazione': typeof AuthenticatedModerazioneRoute
   '/_authenticated/nerdacolo': typeof AuthenticatedNerdacoloRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -315,8 +352,11 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/elimina-account'
     | '/invito'
+    | '/privacy'
     | '/reset-password'
+    | '/termini'
     | '/amici'
     | '/app'
     | '/collezione'
@@ -325,6 +365,7 @@ export interface FileRouteTypes {
     | '/dubbio'
     | '/gruppo'
     | '/import'
+    | '/moderazione'
     | '/nerdacolo'
     | '/onboarding'
     | '/profile'
@@ -348,8 +389,11 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/elimina-account'
     | '/invito'
+    | '/privacy'
     | '/reset-password'
+    | '/termini'
     | '/amici'
     | '/app'
     | '/collezione'
@@ -358,6 +402,7 @@ export interface FileRouteTypes {
     | '/dubbio'
     | '/gruppo'
     | '/import'
+    | '/moderazione'
     | '/nerdacolo'
     | '/onboarding'
     | '/profile'
@@ -382,8 +427,11 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/elimina-account'
     | '/invito'
+    | '/privacy'
     | '/reset-password'
+    | '/termini'
     | '/_authenticated/amici'
     | '/_authenticated/app'
     | '/_authenticated/collezione'
@@ -392,6 +440,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dubbio'
     | '/_authenticated/gruppo'
     | '/_authenticated/import'
+    | '/_authenticated/moderazione'
     | '/_authenticated/nerdacolo'
     | '/_authenticated/onboarding'
     | '/_authenticated/profile'
@@ -417,8 +466,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  EliminaAccountRoute: typeof EliminaAccountRoute
   InvitoRoute: typeof InvitoRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TerminiRoute: typeof TerminiRoute
   SerataCodeRoute: typeof SerataCodeRoute
   UHandleRoute: typeof UHandleRoute
   SerataIndexRoute: typeof SerataIndexRoute
@@ -426,6 +478,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/termini': {
+      id: '/termini'
+      path: '/termini'
+      fullPath: '/termini'
+      preLoaderRoute: typeof TerminiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -433,11 +492,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invito': {
       id: '/invito'
       path: '/invito'
       fullPath: '/invito'
       preLoaderRoute: typeof InvitoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/elimina-account': {
+      id: '/elimina-account'
+      path: '/elimina-account'
+      fullPath: '/elimina-account'
+      preLoaderRoute: typeof EliminaAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -536,6 +609,13 @@ declare module '@tanstack/react-router' {
       path: '/nerdacolo'
       fullPath: '/nerdacolo'
       preLoaderRoute: typeof AuthenticatedNerdacoloRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/moderazione': {
+      id: '/_authenticated/moderazione'
+      path: '/moderazione'
+      fullPath: '/moderazione'
+      preLoaderRoute: typeof AuthenticatedModerazioneRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/import': {
@@ -673,6 +753,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDubbioRoute: typeof AuthenticatedDubbioRouteWithChildren
   AuthenticatedGruppoRoute: typeof AuthenticatedGruppoRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
+  AuthenticatedModerazioneRoute: typeof AuthenticatedModerazioneRoute
   AuthenticatedNerdacoloRoute: typeof AuthenticatedNerdacoloRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -699,6 +780,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDubbioRoute: AuthenticatedDubbioRouteWithChildren,
   AuthenticatedGruppoRoute: AuthenticatedGruppoRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
+  AuthenticatedModerazioneRoute: AuthenticatedModerazioneRoute,
   AuthenticatedNerdacoloRoute: AuthenticatedNerdacoloRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
@@ -724,8 +806,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  EliminaAccountRoute: EliminaAccountRoute,
   InvitoRoute: InvitoRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TerminiRoute: TerminiRoute,
   SerataCodeRoute: SerataCodeRoute,
   UHandleRoute: UHandleRoute,
   SerataIndexRoute: SerataIndexRoute,

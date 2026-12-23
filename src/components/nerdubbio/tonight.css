@@ -131,6 +131,13 @@
   .card-pair > * {
     width: min(150px, 20dvh);
   }
+  /* In iscrizione i campi contano di più: il pulsante deve stare nello schermo. */
+  .card-pair-small {
+    margin: 0.75rem 0;
+  }
+  .card-pair-small > * {
+    width: min(84px, 12dvh);
+  }
   .card-pair > :first-child {
     transform: rotate(-8deg) translateX(10px);
   }

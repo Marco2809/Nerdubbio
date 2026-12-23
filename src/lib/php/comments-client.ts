@@ -14,6 +14,10 @@ export interface MediaComment {
   id: string;
   body: string;
   media_url: string | null;
+  /** Un'immagine caricata la vedono gli altri solo dopo la verifica. */
+  image_pending: boolean;
+  /** Nascosto dalla moderazione: lo vede solo chi l'ha scritto. */
+  hidden: boolean;
   spoiler: boolean;
   rating: number | null;
   parent_id: string | null;

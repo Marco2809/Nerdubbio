@@ -91,6 +91,23 @@ function Landing({ locale, onLocale }: { locale: Locale; onLocale: (locale: Loca
       </main>
       <footer className="mt-12 space-y-4 text-center text-[0.9375rem] text-muted-foreground">
         <p>{t("landing.footer")}</p>
+        <nav className="flex flex-wrap justify-center gap-x-6">
+          {(
+            [
+              ["/privacy", "meta.privacy"],
+              ["/termini", "meta.terms"],
+              ["/elimina-account", "meta.deleteAccount"],
+            ] as const
+          ).map(([to, label]) => (
+            <Link
+              key={to}
+              to={to}
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              {t(label)}
+            </Link>
+          ))}
+        </nav>
         <TmdbAttribution compact />
       </footer>
     </div>

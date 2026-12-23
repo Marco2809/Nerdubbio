@@ -1,12 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackOrHome } from "@/components/nerdubbio/BackOrHome";
 import { Poster } from "@/components/nerdubbio/Cards";
 import { Avatar, personName } from "@/components/nerdubbio/PersonRow";
-import { Wordmark } from "@/components/nerdubbio/Wordmark";
+import { SafetyDialog } from "@/components/nerdubbio/SafetyDialog";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { I18nProvider, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
+import { BLOCKS_KEY, moderationApi, refreshPeople } from "@/lib/php/moderation-client";
 import { socialApi, type PublicMediaItem } from "@/lib/php/social-client";
+import { toast } from "@/lib/toast";
 
 export const Route = createFileRoute("/u/$handle")({
   head: ({ params }) => ({
@@ -34,12 +38,35 @@ function PublicProfile() {
     queryFn: () => socialApi.publicProfile(handle),
     retry: 1,
   });
+  const qc = useQueryClient();
+  const unblock = useMutation({
+    mutationFn: () => moderationApi.unblock(handle),
+    onSuccess: (blocks) => {
+      qc.setQueryData(BLOCKS_KEY, blocks);
+      refreshPeople(qc);
+      toast.success(t("safety.unblockDone"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const panel = useRef<HTMLDivElement>(null);
+  const befriend = useMutation({
+    mutationFn: () => socialApi.friendRequest(handle),
+    onSuccess: () => {
+      refreshPeople(qc);
+      panel.current?.focus({ preventScroll: true });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const mine = me?.handle === handle;
+  const closed = !!data && (data.private || data.blocked);
 
   return (
-    <main className="px-safe pt-safe mx-auto min-h-dvh max-w-md pb-12">
-      <Link to={user ? "/app" : "/"} className="inline-flex min-h-11 items-center">
-        <Wordmark withIcon />
-      </Link>
+    <main
+      data-focus-home
+      tabIndex={-1}
+      className="outline-none px-safe pt-safe mx-auto min-h-dvh max-w-md pb-12"
+    >
+      <BackOrHome home={user ? "/app" : "/"} />
 
       {isLoading && <p className="panel animate-pulse">{t("common.loading")}</p>}
       {isError && (
@@ -64,32 +91,79 @@ function PublicProfile() {
             </div>
           </header>
           {data.bio && <p className="mt-4 leading-relaxed break-words">{data.bio}</p>}
-          <dl className="numbers mt-6">
-            {(
-              [
-                [data.level, t("publicProfile.level")],
-                [data.xp, "XP"],
-                [data.streak, t("publicProfile.streak")],
-              ] as const
-            ).map(([value, label]) => (
-              <div key={label} className="flex flex-col-reverse justify-end">
-                <dt className="leading-tight text-muted-foreground">{label}</dt>
-                <dd>
-                  <b>{value}</b>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {me?.handle === handle && (
+          {closed && (
+            <div ref={panel} tabIndex={-1} className="panel mt-6 outline-none">
+              <p className="text-lg font-bold">
+                {t(data.blocked ? "publicProfile.blockedHint" : "publicProfile.private")}
+              </p>
+              {!data.blocked && (
+                <p className="mt-1 text-muted-foreground">{t("publicProfile.privateHint")}</p>
+              )}
+              {!data.blocked && data.friendship === "pending_out" && (
+                <p className="mt-3 font-semibold">{t("friends.pending")}</p>
+              )}
+              {!data.blocked && data.friendship === "pending_in" && (
+                <Link to="/amici" className="btn-line mt-3">
+                  {t("friends.accept", { name: personName(data) })}
+                </Link>
+              )}
+              {user && !data.blocked && data.friendship === null && (
+                <button
+                  type="button"
+                  disabled={befriend.isPending}
+                  onClick={() => befriend.mutate()}
+                  className="btn-main mt-3"
+                >
+                  {t("publicProfile.askFriend")}
+                </button>
+              )}
+              {data.blocked && (
+                <button
+                  type="button"
+                  disabled={unblock.isPending}
+                  onClick={() => unblock.mutate()}
+                  className="btn-line mt-3"
+                >
+                  {t("safety.unblock")}
+                </button>
+              )}
+            </div>
+          )}
+          {!closed && (
+            <dl className="numbers mt-6">
+              {(
+                [
+                  [data.level, t("publicProfile.level")],
+                  [data.xp, "XP"],
+                  [data.streak, t("publicProfile.streak")],
+                ] as const
+              ).map(([value, label]) => (
+                <div key={label} className="flex flex-col-reverse justify-end">
+                  <dt className="leading-tight text-muted-foreground">{label}</dt>
+                  <dd>
+                    <b>{value}</b>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {mine && (
             <Link to="/profile" className="btn-line mt-6">
               {t("publicProfile.editProfile")}
             </Link>
           )}
-          {data.watching.length === 0 && data.topRated.length === 0 && (
+          {!closed && data.watching.length === 0 && data.topRated.length === 0 && (
             <p className="mt-9 text-muted-foreground">{t("publicProfile.empty")}</p>
           )}
           <Titles title={t("publicProfile.watching")} items={data.watching} />
           <Titles title={t("publicProfile.topRated")} items={data.topRated} rated />
+          {user && !mine && !data.blocked && (
+            <SafetyDialog kind="profile" target={handle} person={data}>
+              <button type="button" className="mt-9 min-h-11 font-semibold text-muted-foreground">
+                {t("safety.title")}
+              </button>
+            </SafetyDialog>
+          )}
           {!user && (
             <Link to="/auth" search={{ mode: "signup" }} className="btn-main mt-10">
               {t("landing.start")}

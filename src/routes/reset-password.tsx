@@ -47,7 +47,7 @@ function ResetPasswordPage() {
       toast.error(t("resetPassword.mismatch"));
       return;
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       toast.error(t("resetPassword.minLength"));
       return;
     }
@@ -119,7 +119,7 @@ function PasswordField({
         <input
           type="password"
           required
-          minLength={6}
+          minLength={8}
           autoComplete="new-password"
           value={value}
           onChange={(e) => onChange(e.target.value)}

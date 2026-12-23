@@ -10,6 +10,7 @@ import {
   type MediaComment,
 } from "@/lib/php/comments-client";
 import { CommentBubble } from "./comments/CommentBubble";
+import { RulesGate } from "./comments/RulesGate";
 
 type Props = {
   mediaType: "tv" | "movie";
@@ -93,8 +94,9 @@ export function MediaCommentsSection({ mediaType, tmdbId }: Props) {
   if (tmdbId <= 0) return null;
 
   return (
-    <section className="mt-5">
+    <section data-focus-home tabIndex={-1} className="mt-5 outline-none">
       <h2 className="sr-only">{t("comments.title")}</h2>
+      <RulesGate>
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -126,6 +128,7 @@ export function MediaCommentsSection({ mediaType, tmdbId }: Props) {
           </button>
         </div>
       )}
+      </RulesGate>
 
       <div className="mt-4 flex items-center gap-2">
         {(["all", "friends"] as const).map((s) => (
@@ -163,6 +166,7 @@ export function MediaCommentsSection({ mediaType, tmdbId }: Props) {
       <div className="mt-3 divide-y divide-border">
         {comments.map((c) => (
           <CommentBubble
+            onGone={() => setExtra([])}
             key={c.id}
             comment={c}
             onDelete={c.is_mine ? () => deleteMut.mutate(c.id) : undefined}

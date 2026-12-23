@@ -24,6 +24,11 @@ export interface PublicProfile extends PublicUser {
   xp: number;
   watching: PublicMediaItem[];
   topRated: PublicMediaItem[];
+  /** Non pubblico, e chi guarda non è tra gli amici. */
+  private: boolean;
+  /** Chi guarda ha bloccato questa persona. */
+  blocked: boolean;
+  friendship: 'accepted' | 'pending_in' | 'pending_out' | 'blocked' | null;
 }
 
 export interface FriendRequestUser extends PublicUser {
