@@ -54,14 +54,15 @@ function require_auth(): array {
     return $payload;
 }
 
-function make_token(string $userId, string $email): string {
-    global $pdo;
-    $q = $pdo->prepare('SELECT session_version FROM users WHERE id = ?');
-    $q->execute([$userId]);
+/**
+ * La versione delle sessioni è quella letta insieme alla password (o scritta con lei), mai riletta qui:
+ * altrimenti chi entra con la vecchia password mentre cambia avrebbe un token buono anche dopo.
+ */
+function make_token(string $userId, string $email, int $sessionVersion): string {
     return jwt_create([
         'sub'   => $userId,
         'email' => $email,
-        'sv'    => (int) $q->fetchColumn(),
+        'sv'    => $sessionVersion,
         'iat'   => time(),
         'exp'   => time() + 86400 * 30,
     ]);

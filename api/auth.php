@@ -58,7 +58,7 @@ if ($action === 'signup') {
         api_err('account_create_failed', 500);
     }
 
-    json_out(['token' => make_token($id, $email), 'user' => fetch_profile($pdo, $id)]);
+    json_out(['token' => make_token($id, $email, 0), 'user' => fetch_profile($pdo, $id)]);
 }
 
 if ($action === 'login') {
@@ -87,7 +87,7 @@ if ($action === 'login') {
         $profile = fetch_profile($pdo, $user['id']);
     }
 
-    json_out(['token' => make_token($user['id'], $user['email']), 'user' => $profile]);
+    json_out(['token' => make_token($user['id'], $user['email'], (int) $user['session_version']), 'user' => $profile]);
 }
 
 if ($action === 'google') {
@@ -116,6 +116,7 @@ if ($action === 'google') {
     if ($user && $user['google_id'] !== $sub && strtolower($user['email']) !== $email) api_err('google_token_invalid', 401);
     if ($user && $user['suspended_at'] !== null) api_err('account_suspended', 403);
 
+    $version = (int) ($user['session_version'] ?? 0);
     $pdo->beginTransaction();
     try {
         if ($user) {
@@ -124,6 +125,7 @@ if ($action === 'google') {
             if (!$user['google_id'] && $user['password_hash'] && !$user['email_verified_at']) {
                 $pdo->prepare('UPDATE users SET password_hash = NULL, session_version = session_version + 1 WHERE id = ?')
                     ->execute([$user['id']]);
+                $version++;
             }
             $pdo->prepare(
                 'UPDATE users SET google_id = COALESCE(google_id, ?),
@@ -153,7 +155,7 @@ if ($action === 'google') {
         api_err('google_login_failed', 500);
     }
 
-    json_out(['token' => make_token($id, $email), 'user' => fetch_profile($pdo, $id)]);
+    json_out(['token' => make_token($id, $email, $version), 'user' => fetch_profile($pdo, $id)]);
 }
 
 if ($action === 'me') {
@@ -275,16 +277,18 @@ if ($action === 'reset') {
     $uid = account_use_link($pdo, (string) ($body['token'] ?? ''), 'reset');
 
     // Una password nuova chiude le sessioni aperte ovunque; il link arrivato per mail verifica l'indirizzo.
+    $pdo->beginTransaction();
     $pdo->prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?')
         ->execute([password_hash($pass, PASSWORD_BCRYPT), $uid]);
 
-    $user = $pdo->prepare('SELECT email, suspended_at FROM users WHERE id = ?');
+    $user = $pdo->prepare('SELECT email, suspended_at, session_version FROM users WHERE id = ?');
     $user->execute([$uid]);
     $row = $user->fetch();
+    $pdo->commit();
     if ($row['suspended_at'] !== null) api_err('account_suspended', 403);
     throttle_clear($pdo, 'login-email', $row['email']);
 
-    json_out(['token' => make_token($uid, $row['email']), 'user' => fetch_profile($pdo, $uid)]);
+    json_out(['token' => make_token($uid, $row['email'], (int) $row['session_version']), 'user' => fetch_profile($pdo, $uid)]);
 }
 
 api_err('invalid_action', 400);
