@@ -177,14 +177,36 @@ export interface WatchStats {
   hoursEstimate: number;
   byMonth: { month: string; episodes: number }[];
   topShows: { title: string; mediaKey: string; episodes: number }[];
-  year?: {
-    year: number;
-    episodes: number;
-    hoursEstimate: number;
-    topShows: { title: string; mediaKey: string; episodes: number }[];
-    busiestMonth: { month: string; episodes: number } | null;
-    completedSeries: number;
-  };
+  /** «Il tuo anno»: null se ci sono troppo poche visioni con una data affidabile. */
+  year: YearStats | null;
+}
+
+export interface YearItem {
+  mediaKey: string;
+  title: string;
+  poster: string | null;
+  backdrop: string | null;
+  episodes?: number;
+  /** Giorni di fila in cui è stata vista. */
+  days?: number;
+  /** Giorno dell'anno, da 0. */
+  day?: number;
+  rating?: number;
+}
+
+/** Solo episodi segnati man mano: import e stagioni segnate in blocco restano fuori. */
+export interface YearStats {
+  year: number;
+  episodes: number;
+  films: number;
+  hoursEstimate: number;
+  /** Puntate viste ogni giorno, dal 1° gennaio. */
+  days: number[];
+  topShows: YearItem[];
+  record: YearItem | null;
+  binge: YearItem | null;
+  dropped: YearItem | null;
+  worst: YearItem | null;
 }
 
 export const LIBRARY_QUERY_KEY = ['user-library'] as const;

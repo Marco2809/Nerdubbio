@@ -80,12 +80,22 @@ export interface TrailerScene {
   /** Personaggi in fila: chi ha una battuta si gira di spalle in quel momento. */
   mazzo?: [string, number?][];
   coda?: string[];
+  /** Titolo sopra le carte del mazzo, al posto di «Chi è rimasto». */
+  testata?: string;
+  /** Un numero che sale fino al valore. */
+  numero?: { valore: number; testo: string };
+  /** Un anno intero: quante puntate ogni giorno. */
+  giorni?: number[];
 }
 
 export interface TrailerScript {
   /** Secondi per battuta: la colonna sonora è scritta sugli stessi tempi. */
   battuta: number;
   tinta?: [number, number, number];
+  /** Lingua per numeri e mesi (BCP 47); senza, italiano. */
+  lingua?: string;
+  /** I "volti" sono locandine: restano a colori. */
+  copertine?: 1;
   /** File TMDB delle scene ("locandina" è obbligatoria) e dei ritratti. */
   foto: Record<string, string>;
   volti: Record<string, string>;

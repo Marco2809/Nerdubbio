@@ -28,10 +28,11 @@ const spoken = (s: TrailerScene) =>
     s.volto && `${s.volto}.`,
     ...(s.titolo ?? []),
     s.sotto,
+    s.numero && `${s.numero.valore} ${s.numero.testo}.`,
     ...(s.r ?? []).map((l) => l[1]),
     // Nel mazzo chi si gira di spalle è morto: si leggono solo gli altri.
     s.mazzo &&
-      `Chi è rimasto: ${s.mazzo
+      `${s.testata ?? "Chi è rimasto"}: ${s.mazzo
         .filter((c) => !c[1])
         .map((c) => c[0])
         .join(", ")}.`,
@@ -44,12 +45,21 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 type TrailerProps = {
   script: TrailerScript;
-  tmdbId: number;
-  season: number;
-  title: string;
-  /** Mostra «Leggi tutta la storia» alla fine: non serve se si arriva già dal racconto. */
-  storyLink?: boolean;
+  music: string;
+  /** Le due righe della schermata iniziale: «House of the Dragon», «Stagione 2». */
+  heading: [string, string];
+  intro: string;
+  /** Il pulsante che fa partire. */
+  openLabel: string;
+  /** Quanto dura fare il video, se non è un minuto e mezzo. */
+  videoHint?: string;
+  /** Il racconto da proporre alla fine: non serve se si arriva già da lì. */
+  story?: { tmdbId: number; season: number };
 };
+
+/** La colonna sonora del recap di una stagione. */
+export const seasonMusic = (tmdbId: number, season: number) =>
+  `/recap-music/trailer-${tmdbId}-${season}.mp3`;
 
 /** Trailer della stagione a schermo intero. */
 export function TrailerReel({ onClose, ...props }: TrailerProps & { onClose: () => void }) {
@@ -73,14 +83,15 @@ export function TrailerReel({ onClose, ...props }: TrailerProps & { onClose: () 
  */
 function TrailerStage({
   script,
-  tmdbId,
-  season,
-  title,
-  storyLink = false,
+  music,
+  heading,
+  intro,
+  openLabel,
+  videoHint,
+  story,
   opener,
 }: TrailerProps & { opener: Element | null }) {
   const { t } = useI18n();
-  const music = `/recap-music/trailer-${tmdbId}-${season}.mp3`;
   const [phase, setPhase] = useState<Phase>("loading");
   const [attempt, setAttempt] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -290,7 +301,7 @@ function TrailerStage({
     setMuted(!muted);
   };
 
-  const name = `${title}, ${t("recap.season", { n: season })}`;
+  const name = heading.join(", ");
   return (
     <DialogPrimitive.Content
       aria-describedby={undefined}
@@ -368,12 +379,12 @@ function TrailerStage({
         {(phase === "loading" || phase === "error" || phase === "ready") && (
           <div className="absolute inset-0 flex flex-col justify-end gap-3 bg-linear-to-b from-transparent from-30% to-[#0d0818]/90 to-70% p-5 pb-[calc(28px+env(safe-area-inset-bottom))]">
             <p className="font-display text-[4.2rem] leading-[0.86] font-extrabold text-balance">
-              {title}
+              {heading[0]}
               <br />
-              {t("recap.season", { n: season })}
+              {heading[1]}
             </p>
             <p className="text-[1.0625rem]" role="status">
-              {t(phase === "error" ? "recap.trailerError" : "recap.trailerIntro")}
+              {phase === "error" ? t("recap.trailerError") : intro}
               {phase !== "error" && ` ${t("recap.trailerHint")}`}
             </p>
             {phase === "error" ? (
@@ -393,20 +404,20 @@ function TrailerStage({
                 ) : (
                   <Play className="fill-current" aria-hidden />
                 )}
-                {t(phase === "loading" ? "recap.trailerLoading" : "recap.trailerOpen")}
+                {phase === "loading" ? t("recap.trailerLoading") : openLabel}
               </button>
             )}
           </div>
         )}
 
         {phase === "ended" && (
-          <TrailerEnd script={script} music={music} name={name}>
+          <TrailerEnd script={script} music={music} name={name} videoHint={videoHint}>
             {(videoReady) => (
               <>
-                {storyLink && (
+                {story && (
                   <Link
                     to="/racconto/$id/$season"
-                    params={{ id: String(tmdbId), season: String(season) }}
+                    params={{ id: String(story.tmdbId), season: String(story.season) }}
                     className={videoReady ? "btn-line" : "btn-main"}
                   >
                     <BookOpen aria-hidden /> {t("recap.storyOpen")}
@@ -459,11 +470,13 @@ function TrailerEnd({
   script,
   music,
   name,
+  videoHint,
   children,
 }: {
   script: TrailerScript;
   music: string;
   name: string;
+  videoHint?: string;
   children: (videoReady: boolean) => React.ReactNode;
 }) {
   const { t } = useI18n();
@@ -560,13 +573,11 @@ function TrailerEnd({
               {t(video ? "recap.exportShare" : "recap.trailerVideo")}
             </button>
             <p className="text-center text-sm" role="status">
-              {t(
-                state === "failed"
-                  ? "recap.exportError"
-                  : video
-                    ? "recap.exportReady"
-                    : "recap.trailerVideoHint",
-              )}
+              {state === "failed"
+                ? t("recap.exportError")
+                : video
+                  ? t("recap.exportReady")
+                  : (videoHint ?? t("recap.trailerVideoHint"))}
             </p>
           </>
         )}

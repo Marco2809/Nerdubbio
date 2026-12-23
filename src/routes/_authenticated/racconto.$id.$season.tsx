@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Clapperboard, Loader2 } from "lucide-react";
 import { Cover } from "@/components/nerdubbio/Cover";
-import { TrailerReel } from "@/components/nerdubbio/recap/TrailerReel";
+import { seasonMusic, TrailerReel } from "@/components/nerdubbio/recap/TrailerReel";
 import { pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useSmartBack } from "@/lib/media-nav";
 import { storyQuery, type RecapStory } from "@/lib/php/recap-client";
@@ -104,9 +104,10 @@ function StoryPage() {
             {data.trailer && trailerOpen && (
               <TrailerReel
                 script={data.trailer}
-                tmdbId={tmdbId}
-                season={number}
-                title={item?.title ?? t("recap.storyTitle")}
+                music={seasonMusic(tmdbId, number)}
+                heading={[item?.title ?? t("recap.storyTitle"), t("recap.season", { n: number })]}
+                intro={t("recap.trailerIntro")}
+                openLabel={t("recap.trailerOpen")}
                 onClose={() => setTrailerOpen(false)}
               />
             )}

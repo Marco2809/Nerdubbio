@@ -9,7 +9,7 @@ import { tmdbSeason, tmdbCredits, type SeasonSummary, type CastMember } from "@/
 import { recapApi, storyQuery, type RecapScene, type RecapEpisodeInput } from "@/lib/php/recap-client";
 import { commentsApi } from "@/lib/php/comments-client";
 import { RecapReel } from "./RecapReel";
-import { TrailerReel } from "./TrailerReel";
+import { seasonMusic, TrailerReel } from "./TrailerReel";
 import { moodFromGenres } from "./recapMusic";
 
 export function RecapSection({
@@ -252,10 +252,11 @@ export function RecapSection({
       {trailer && trailerOpen && effective != null && (
         <TrailerReel
           script={trailer}
-          tmdbId={tmdbId}
-          season={effective}
-          title={title}
-          storyLink
+          music={seasonMusic(tmdbId, effective)}
+          heading={[title, t("recap.season", { n: effective })]}
+          intro={t("recap.trailerIntro")}
+          openLabel={t("recap.trailerOpen")}
+          story={{ tmdbId, season: effective }}
           onClose={() => setTrailerOpen(false)}
         />
       )}

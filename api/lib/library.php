@@ -1025,54 +1025,112 @@ function library_fetch_watch_stats(PDO $pdo, string $userId): array {
     $totStmt->execute([$userId]);
     $totalEpisodes = (int) $totStmt->fetchColumn();
 
-    // Blocco per l'anno corrente — alimenta il Wrapped.
-    $year = (int) date('Y');
-    $yearTopStmt = $pdo->prepare(
-        'SELECT um.title, um.media_key, SUM(ue.watch_count) AS ep_count
-         FROM user_episodes ue
-         JOIN user_media um ON um.user_id = ue.user_id AND um.media_key = ue.media_key
-         WHERE ue.user_id = ? AND YEAR(ue.watched_at) = ?
-         GROUP BY ue.media_key, um.title
-         ORDER BY ep_count DESC
-         LIMIT 5'
-    );
-    $yearTopStmt->execute([$userId, $year]);
-    $yearTop = [];
-    foreach ($yearTopStmt->fetchAll() as $row) {
-        $yearTop[] = [
-            'title'    => $row['title'] ?? $row['media_key'],
-            'mediaKey' => $row['media_key'],
-            'episodes' => (int) $row['ep_count'],
-        ];
-    }
-
-    $yearEpisodes = 0;
-    $busiest = null;
-    foreach ($byMonth as $m) {
-        if (strpos($m['month'], (string) $year) !== 0) continue;
-        $yearEpisodes += $m['episodes'];
-        if ($busiest === null || $m['episodes'] > $busiest['episodes']) $busiest = $m;
-    }
-
-    // Serie completate quest'anno (status completed aggiornato nell'anno).
-    $doneStmt = $pdo->prepare(
-        "SELECT COUNT(*) FROM user_media
-         WHERE user_id = ? AND status = 'completed' AND media_key LIKE 'tv-%' AND YEAR(updated_at) = ?"
-    );
-    $doneStmt->execute([$userId, $year]);
-
     return [
         'totalEpisodes' => $totalEpisodes,
         'hoursEstimate' => (int) round($totalEpisodes * 45 / 60),
         'byMonth'       => $byMonth,
         'topShows'      => $topShows,
-        'year'          => [
-            'year'            => $year,
-            'episodes'        => $yearEpisodes,
-            'hoursEstimate'   => (int) round($yearEpisodes * 45 / 60),
-            'topShows'        => $yearTop,
-            'busiestMonth'    => $busiest,
-            'completedSeries' => (int) $doneStmt->fetchColumn(),
-        ],
+        'year'          => library_fetch_year($pdo, $userId),
+    ];
+}
+
+/**
+ * «Il tuo anno»: i numeri del trailer in Statistiche. A gennaio racconta ancora l'anno appena finito.
+ *
+ * Contano solo gli episodi segnati man mano. Gli import e «segna tutta la stagione» scrivono molti
+ * episodi con la stessa data: più di 3 nello stesso secondo o più di 30 nello stesso giorno non sono
+ * visioni di quel giorno e restano fuori, altrimenti i record sarebbero inventati.
+ */
+function library_fetch_year(PDO $pdo, string $userId, ?int $year = null): ?array {
+    $year = $year ?? (int) date('Y') - ((int) date('n') === 1 ? 1 : 0);
+    $range = [$year . '-01-01 00:00:00', ($year + 1) . '-01-01 00:00:00'];
+
+    $stmt = $pdo->prepare(
+        'SELECT x.media_key, x.day, mk.kind FROM (
+           SELECT media_key, DATE(watched_at) AS day, watched_at,
+                  COUNT(*) OVER (PARTITION BY watched_at) AS same_second,
+                  COUNT(*) OVER (PARTITION BY DATE(watched_at)) AS same_day
+           FROM user_episodes WHERE user_id = ? AND watched_at >= ? AND watched_at < ?
+         ) x LEFT JOIN media_kind mk ON mk.media_key = x.media_key
+         WHERE x.same_second <= 3 AND x.same_day <= 30
+         ORDER BY x.watched_at'
+    );
+    $stmt->execute([$userId, ...$range]);
+
+    $days = array_fill(0, (int) date('z', strtotime("$year-12-31")) + 1, 0);
+    $byShow = [];   // media_key => [giorno dell'anno => episodi]
+    $minutes = 0;
+    $episodes = 0;
+    foreach ($stmt->fetchAll() as $r) {
+        $d = (int) date('z', strtotime($r['day']));
+        $days[$d]++;
+        $byShow[$r['media_key']][$d] = ($byShow[$r['media_key']][$d] ?? 0) + 1;
+        $minutes += $r['kind'] === 'anime' ? 24 : 45;
+        $episodes++;
+    }
+
+    $stmt = $pdo->prepare('SELECT media_key, title, poster_url, backdrop_url, status, rating FROM user_media WHERE user_id = ? AND media_key LIKE \'tv-%\'');
+    $stmt->execute([$userId]);
+    $media = [];
+    foreach ($stmt->fetchAll() as $r) if (isset($byShow[$r['media_key']]) && $r['title']) $media[$r['media_key']] = $r;
+    $byShow = array_intersect_key($byShow, $media);
+    // Con troppo poco materiale non c'è un anno da raccontare.
+    if ($episodes < 20 || count($byShow) < 3) return null;
+
+    $stmt = $pdo->prepare(
+        'SELECT media_key, title, poster_url, backdrop_url, rating FROM (
+           SELECT *, COUNT(*) OVER (PARTITION BY last_watched_at) AS same_second
+           FROM user_media WHERE user_id = ? AND media_key LIKE \'movie-%\' AND status = \'completed\'
+             AND last_watched_at >= ? AND last_watched_at < ?
+         ) x WHERE x.same_second <= 3'
+    );
+    $stmt->execute([$userId, ...$range]);
+    $films = $stmt->fetchAll();
+    $minutes += count($films) * 110;
+
+    $totals = array_map('array_sum', $byShow);
+    arsort($totals);
+    $item = static fn(array $m, array $extra): array => [
+        'mediaKey' => $m['media_key'], 'title' => $m['title'], 'poster' => $m['poster_url'], 'backdrop' => $m['backdrop_url'],
+    ] + $extra;
+
+    // La giornata record e la serie che l'ha riempita.
+    $recordDay = (int) array_search(max($days), $days, true);
+    $recordKey = null;
+    foreach ($byShow as $k => $d) if (($d[$recordDay] ?? 0) > ($recordKey ? $byShow[$recordKey][$recordDay] : 0)) $recordKey = $k;
+
+    // La serie divorata: più episodi in tre giorni di fila, se si può diversa da quella del record.
+    $binge = null;
+    foreach ($byShow as $k => $d) {
+        foreach (array_keys($d) as $from) {
+            $in = array_filter([$d[$from], $d[$from + 1] ?? 0, $d[$from + 2] ?? 0]);
+            $n = array_sum($in);
+            $span = isset($d[$from + 2]) ? 3 : (isset($d[$from + 1]) ? 2 : 1);
+            $better = !$binge || [$k !== $recordKey, $n, -$span] > [$binge['key'] !== $recordKey, $binge['n'], -$binge['span']];
+            if ($n >= 6 && $better) $binge = ['key' => $k, 'n' => $n, 'span' => $span];
+        }
+    }
+
+    $dropped = null;
+    foreach ($totals as $k => $n) if ($media[$k]['status'] === 'dropped') { $dropped = $item($media[$k], ['episodes' => $n]); break; }
+
+    $rated = array_filter([...array_values($media), ...$films], static fn(array $m): bool => $m['rating'] !== null && (float) $m['rating'] <= 6);
+    usort($rated, static fn(array $a, array $b): int => $a['rating'] <=> $b['rating']);
+    $rated = array_values(array_filter($rated, static fn(array $m): bool => $m['media_key'] !== ($dropped['mediaKey'] ?? null)));
+
+    $top = [];
+    foreach (array_slice($totals, 0, 9, true) as $k => $n) $top[] = $item($media[$k], ['episodes' => $n]);
+
+    return [
+        'year'          => $year,
+        'episodes'      => $episodes,
+        'films'         => count($films),
+        'hoursEstimate' => (int) round($minutes / 60),
+        'days'          => $days,
+        'topShows'      => $top,
+        'record'        => $recordKey ? $item($media[$recordKey], ['day' => $recordDay, 'episodes' => $days[$recordDay]]) : null,
+        'binge'         => $binge ? $item($media[$binge['key']], ['episodes' => $binge['n'], 'days' => $binge['span']]) : null,
+        'dropped'       => $dropped,
+        'worst'         => $rated ? $item($rated[0], ['rating' => (float) $rated[0]['rating']]) : null,
     ];
 }
