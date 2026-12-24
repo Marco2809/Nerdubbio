@@ -96,5 +96,6 @@ export function GoogleSignInButton({ onSuccess, width }: GoogleSignInButtonProps
 
   if (!CLIENT_ID) return null;
   if (failed) return <p className="text-muted-foreground">{t('auth.googleError')}</p>;
-  return <div ref={ref} className="flex justify-center w-full" />;
+  // Il riquadro di Google è chiaro: in una pagina scura il browser gli metterebbe dietro una fascia bianca.
+  return <div ref={ref} className="flex justify-center w-full scheme-light" />;
 }
