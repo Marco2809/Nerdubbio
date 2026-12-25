@@ -21,6 +21,15 @@ type NerdacoloTexts = {
     seasons: (s: number, eps: number) => string;
     long: (s: number) => string;
   };
+  /** La domanda fatta con i titoli già visti, e come se ne parla nel verdetto. */
+  taste: {
+    question: string;
+    hint: string;
+    none: string;
+    reaction: string;
+    again: (title: string) => string;
+    near: (titles: string[]) => string;
+  };
   explain: {
     open: (title: string) => string;
     openBold: (title: string) => string;
@@ -86,6 +95,14 @@ const IT: NerdacoloTexts = {
     mini: (eps) => `Miniserie · ~${eps} min/ep`,
     seasons: (s, eps) => `${s} stagioni · ~${eps} min/ep`,
     long: (s) => `${s}+ stagioni · impegno lungo`,
+  },
+  taste: {
+    question: "Quale di questi rivedresti stasera?",
+    hint: "Li hai già visti: scegline uno e cerco qualcosa che gli somigli.",
+    none: "Nessuno: portami altrove",
+    reaction: "Ottimo. Cerco i suoi parenti.",
+    again: (t) => `Rivedresti ${t}: questo gli somiglia.`,
+    near: (t) => `È vicino a ${t.join(" e ")}, che hai già visto.`,
   },
   explain: {
     open: (t) => `Stasera: ${t}.`,
@@ -156,6 +173,14 @@ const EN: NerdacoloTexts = {
     seasons: (s, eps) => `${s} seasons · ~${eps} min/ep`,
     long: (s) => `${s}+ seasons · long commitment`,
   },
+  taste: {
+    question: "Which of these would you rewatch tonight?",
+    hint: "You've seen them all: pick one and I'll look for something like it.",
+    none: "None: take me somewhere else",
+    reaction: "Great. Looking for its relatives.",
+    again: (t) => `You'd rewatch ${t}: this one is a lot like it.`,
+    near: (t) => `It's close to ${t.join(" and ")}, which you've already seen.`,
+  },
   explain: {
     open: (t) => `Tonight: ${t}.`,
     openBold: (t) => `Bold pick: ${t}.`,
@@ -224,6 +249,14 @@ const ES: NerdacoloTexts = {
     mini: (eps) => `Miniserie · ~${eps} min/ep`,
     seasons: (s, eps) => `${s} temporadas · ~${eps} min/ep`,
     long: (s) => `${s}+ temporadas · compromiso largo`,
+  },
+  taste: {
+    question: "¿Cuál de estos volverías a ver esta noche?",
+    hint: "Ya los has visto: elige uno y busco algo que se le parezca.",
+    none: "Ninguno: llévame a otro sitio",
+    reaction: "Genial. Busco a sus parientes.",
+    again: (t) => `Volverías a ver ${t}: esto se le parece.`,
+    near: (t) => `Se parece a ${t.join(" y ")}, que ya has visto.`,
   },
   explain: {
     open: (t) => `Esta noche: ${t}.`,
@@ -294,6 +327,14 @@ const FR: NerdacoloTexts = {
     seasons: (s, eps) => `${s} saisons · ~${eps} min/ép`,
     long: (s) => `${s}+ saisons · engagement long`,
   },
+  taste: {
+    question: "Lequel reverrais-tu ce soir ?",
+    hint: "Tu les as déjà vus : choisis-en un et je cherche quelque chose qui lui ressemble.",
+    none: "Aucun : emmène-moi ailleurs",
+    reaction: "Parfait. Je cherche ses cousins.",
+    again: (t) => `Tu reverrais ${t} : celui-ci lui ressemble.`,
+    near: (t) => `Il est proche de ${t.join(" et ")}, que tu as déjà vu.`,
+  },
   explain: {
     open: (t) => `Ce soir : ${t}.`,
     openBold: (t) => `Choix audacieux : ${t}.`,
@@ -362,6 +403,14 @@ const DE: NerdacoloTexts = {
     mini: (eps) => `Miniserie · ~${eps} Min./Folge`,
     seasons: (s, eps) => `${s} Staffeln · ~${eps} Min./Folge`,
     long: (s) => `${s}+ Staffeln · langer Aufwand`,
+  },
+  taste: {
+    question: "Was davon würdest du heute noch mal schauen?",
+    hint: "Du kennst sie alle: Wähl eins, und ich suche etwas Ähnliches.",
+    none: "Keins: Bring mich woandershin",
+    reaction: "Super. Ich suche die Verwandtschaft.",
+    again: (t) => `${t} würdest du noch mal schauen: Das hier ist ähnlich.`,
+    near: (t) => `Ähnlich wie ${t.join(" und ")} – kennst du schon.`,
   },
   explain: {
     open: (t) => `Heute Abend: ${t}.`,

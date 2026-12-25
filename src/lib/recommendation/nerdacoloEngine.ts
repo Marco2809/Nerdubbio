@@ -55,6 +55,44 @@ function pickOracleLine(lang: Locale, extra?: string): string {
   return lines[Math.floor(Math.random() * lines.length)]!;
 }
 
+const SEEDS_PER_TYPE = 30;
+const RECENT_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * Da quali titoli visti si capiscono i gusti. Quasi nessuno vota, quindi conta anche
+ * cosa si è rivisto, finito o guardato da poco; il resto è un campione che cambia a
+ * ogni partita, così la stessa libreria non porta sempre allo stesso titolo.
+ */
+function tasteSeeds(state: LibraryState): NonNullable<NerdacoloUserContext["tasteSeeds"]> {
+  const seeds = Object.entries(state.media).flatMap(([key, m]) => {
+    if (!m.title || m.status === "plan_to_watch" || m.status === "dropped") return [];
+    if (!m.favorite && m.rating != null && m.rating < 6.5) return [];
+    const episodes = m.watchedEpisodes?.length ?? 0;
+    if (key.startsWith("tv-") && m.status !== "completed" && !m.favorite && !m.rating && episodes < 6) return [];
+    let weight = 1;
+    if (m.favorite || (m.rating ?? 0) >= 7.5) weight = 3;
+    else if ((m.watchCount ?? 0) >= 2) weight = 2.5;
+    else if (m.lastWatchedAt && Date.now() - Date.parse(m.lastWatchedAt) < RECENT_MS) weight = 1.5;
+    else if (episodes >= 40) weight = 1.3;
+    return [{ key, title: m.title, weight, order: weight + Math.random() }];
+  }).sort((a, b) => b.order - a.order);
+  return ["movie-", "tv-"].flatMap(type => {
+    const own = seeds.filter(s => s.key.startsWith(type));
+    // Due terzi dal segnale più forte, un terzo a sorpresa dal resto della libreria.
+    const strong = own.slice(0, (SEEDS_PER_TYPE * 2) / 3);
+    const others = own.slice(strong.length).sort(() => Math.random() - 0.5).slice(0, SEEDS_PER_TYPE - strong.length);
+    return [...strong, ...others].map(({ key, title, weight }) => ({ key, title, weight }));
+  });
+}
+
+/** Nove titoli visti su dieci sono di quest'anno o più recenti. Con pochi titoli non si sa. */
+function eraFrom(state: LibraryState, type: string): number | undefined {
+  const years = Object.entries(state.media)
+    .flatMap(([key, m]) => (key.startsWith(type) && m.year && m.status !== "plan_to_watch" ? [m.year] : []))
+    .sort((a, b) => a - b);
+  return years.length >= 30 ? years[Math.floor(years.length / 10)] : undefined;
+}
+
 /** Costruisce contesto utente dalla libreria Nerdubbio. */
 export function buildNerdacoloUserContext(
   state: LibraryState,
@@ -86,6 +124,8 @@ export function buildNerdacoloUserContext(
 
   return {
     userId,
+    tasteSeeds: tasteSeeds(state),
+    eraFrom: { movie: eraFrom(state, "movie-"), tv: eraFrom(state, "tv-") },
     seenIds,
     dismissedIds: state.dismissed,
     watchlistIds,
@@ -284,6 +324,12 @@ function applyEffectsToCandidate(
   const reasons = [...c.reasons];
   const penalties = [...c.penalties];
 
+  if (effects.boostLink) {
+    if (c.links?.some(l => l.key === effects.boostLink)) {
+      score += 22;
+      reasons.push("vicino al titolo scelto");
+    }
+  }
   if (effects.boostTraits) {
     for (const [k, v] of Object.entries(effects.boostTraits)) {
       if (k in c.traits) {
@@ -452,8 +498,58 @@ const FOLLOW_UP: Record<string, string> = {
   weird: "scifi-depth",
 };
 
+const TASTE_ID = "taste";
+
 /**
- * Apertura fissa: cosa vuoi, quanto tempo hai, approfondimento. Solo dopo
+ * "Quale rivedresti stasera?": quattro titoli già visti dall'utente che portano a
+ * qualcosa fra i candidati rimasti. Dipende solo dalla sessione, quindi la stessa
+ * sessione ridà la stessa domanda quando arriva la risposta.
+ */
+function tasteQuestion(s: NerdacoloSessionState): NerdacoloQuestion | null {
+  const covered = new Map<string, { title: string; reach: Set<string> }>();
+  for (const c of s.candidates.slice(0, 80)) {
+    for (const { key, title } of c.links ?? []) {
+      const seed = covered.get(key) ?? { title, reach: new Set<string>() };
+      seed.reach.add(c.mediaKey);
+      covered.set(key, seed);
+    }
+  }
+  // A ogni passo il titolo che apre più strade nuove: quattro scelte davvero diverse.
+  const open = new Set<string>();
+  const picked: { key: string; title: string }[] = [];
+  while (picked.length < 4) {
+    let best: { key: string; title: string; fresh: string[] } | null = null;
+    for (const [key, { title, reach }] of covered) {
+      const fresh = [...reach].filter(k => !open.has(k));
+      if (fresh.length > (best?.fresh.length ?? 0)) best = { key, title, fresh };
+    }
+    if (!best) break;
+    best.fresh.forEach(k => open.add(k));
+    covered.delete(best.key);
+    picked.push(best);
+  }
+  if (picked.length < 2) return null;
+  const T = ncTexts(s.language).taste;
+  return {
+    id: TASTE_ID,
+    category: "taste",
+    text: T.question,
+    subtitle: T.hint,
+    appliesTo: "both",
+    priority: 9,
+    maxAskOnce: true,
+    discriminates: [],
+    options: [
+      ...picked.map(({ key, title }) => ({
+        id: key, label: title, funnyReaction: T.reaction, effects: { boostLink: key },
+      })),
+      { id: "none", label: T.none, funnyReaction: T.reaction, effects: {} },
+    ],
+  };
+}
+
+/**
+ * Apertura fissa: cosa vuoi, quanto tempo hai, quale rivedresti, approfondimento. Solo dopo
  * decide la formula statistica, che da sola non faceva quasi mai le domande
  * legate a ciò che l'utente aveva appena chiesto.
  */
@@ -464,6 +560,8 @@ function scriptedQuestion(s: NerdacoloSessionState, pool: NerdacoloQuestion[]): 
   const time = s.mode === "tv" ? "time-tv" : s.mode === "movie" ? "time-movie" : null;
   const second = time ? open(time) : null;
   if (second) return second;
+  const taste = s.askedQuestionIds.includes(TASTE_ID) ? null : tasteQuestion(s);
+  if (taste) return taste;
   const mood = s.answers.find(a => a.questionId === "mood-night")?.answerId;
   const follow = mood ? FOLLOW_UP[mood] : undefined;
   return follow ? open(follow) : null;
@@ -597,7 +695,9 @@ export function answerQuestion(
   questionId: string,
   answerId: string,
 ): NerdacoloAnswerResult {
-  const question = questionById(sessionState.language, questionId);
+  const question = questionId === TASTE_ID
+    ? tasteQuestion(sessionState)
+    : questionById(sessionState.language, questionId);
   if (!question) throw new Error(`Domanda sconosciuta: ${questionId}`);
 
   const answer = question.options.find(o => o.id === answerId);
@@ -774,7 +874,12 @@ export function generateFinalRecommendation(
     parts.push(T.explain.seriesShape(main.numberOfSeasons, main.numberOfEpisodes, main.episodeRuntime));
   }
   if (main.reasons.includes("in watchlist")) parts.push(T.explain.watchlist);
-  if (main.becauseOf) parts.push(T.explain.lovedSimilar(main.becauseOf));
+  const chosen = sessionState.answers.find(a => a.questionId === TASTE_ID)?.answerId;
+  const again = main.links?.find(l => l.key === chosen);
+  const near = (main.links ?? []).slice(0, 2).map(l => l.title);
+  if (again) parts.push(T.taste.again(again.title));
+  else if (main.becauseOf) parts.push(T.explain.lovedSimilar(main.becauseOf));
+  else if (near.length) parts.push(T.taste.near(near));
   if (main.tmdbRating >= 7) parts.push(T.explain.rating(main.tmdbRating.toFixed(1)));
   parts.push(isBoldPick ? T.explain.bold : T.explain.discarded(sessionState.eliminatedCount));
   const explanation = parts.join(" ");

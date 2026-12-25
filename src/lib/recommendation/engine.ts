@@ -17,6 +17,7 @@ export interface UserProfile {
   highlyRatedIds?: string[];
   watchingIds?: string[];
   platforms?: string[];
+  tasteSeeds?: { key: string; title: string; weight: number }[];
 }
 
 export interface RecommendationResult {

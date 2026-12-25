@@ -75,12 +75,14 @@ export function inferTraitsFromCatalog(item: CatalogItem): NerdacoloTraits {
   // Le keyword sono forti; la trama pesa poco: "demoni" e "fantasmi" compaiono
   // anche nel Signore degli Anelli, che non è un horror.
   const kw = (item.keywords ?? []).join(" | ");
+  const tone = (words: RegExp) => (item.keywords ?? []).filter(k => words.test(k)).length;
   if (/\b(horror|slasher|zombie|haunted house|haunting|exorcism)\b/.test(kw)) horror += 0.8;
   else if (/\b(haunted|ghosts?|demons?|slasher|zombies?)\b/.test(text)) horror += 0.3;
 
   let comedy = has("comedy", "commedia") ? 0.8 : 0;
   if (moodHit("funny", "cozy")) comedy += 0.5;
   if (/\b(funny|hilarious|parody|sitcom|satire)\b/.test(text)) comedy += 0.3;
+  if (tone(/^(hilarious|amused|witty|playful|lighthearted|slapstick comedy|romcom)$/)) comedy += 0.4;
   // Parasite è "Commedia" per TMDB, ma non è una serata leggera.
   if (has("thriller", "horror", "war", "crime")) comedy -= 0.7;
 
@@ -96,12 +98,18 @@ export function inferTraitsFromCatalog(item: CatalogItem): NerdacoloTraits {
   else if (moodHit("slow-burn", "cozy")) pace = "slow";
 
   let complexity: ComplexityLevel = "medium";
-  if (moodHit("mind-bending")) complexity = "complex";
+  const twisted = tone(/^(complex|complicated|philosophical|nonlinear timeline|time loop|surrealism|unreliable narrator|plot twist|psychological drama)$/);
+  if (moodHit("mind-bending") || twisted) complexity = "complex";
   else if (moodHit("cozy", "funny") && !moodHit("mind-bending")) complexity = "easy";
 
+  // "Commuove" non è "cupo": una storia di zombie è dark, ma non fa piangere nessuno.
+  const tears = tone(/tearjerker|heartbreak|grief|mourning|terminal illness|cancer|traged|tragic|melanchol|loss of |death of |suicide|dying|unrequited|holocaust|compassionate|depression|orphan/);
+  let sorrow = Math.min(tears, 3) * 0.45 + (has("drama") ? 0.35 : 0) + (has("romance", "war", "history") ? 0.15 : 0);
+  if (has("comedy")) sorrow -= 0.4;
+  if (has("action", "horror", "animation")) sorrow -= 0.3;
   let emotional: EmotionalLevel = "medium";
-  if (moodHit("sad", "dark")) emotional = "heavy";
-  else if (moodHit("funny", "cozy")) emotional = "light";
+  if (sorrow >= 0.7) emotional = "heavy";
+  else if (sorrow <= 0 && comedy > 0.2) emotional = "light";
 
   const runtime = item.runtimeMin ?? (item.type === "movie" ? 110 : 45);
   const seasons = item.seasons ?? (item.type === "tv" ? 2 : 0);
@@ -207,25 +215,23 @@ export function catalogToCandidate(
     reasons.push("in watchlist");
   }
 
-  if (item.becauseOf) {
+  if (item.affinity != null) {
+    // Quanti dei titoli che hai visto portano qui: è il segnale più forte che abbiamo.
+    score += item.affinity * 24;
+    if (item.becauseOf) reasons.push("parente di un titolo amato");
+  } else if (item.becauseOf) {
     score += 14;
     reasons.push("parente di un titolo amato");
   }
 
   const rating = weightedRating(item);
-  if (rating >= 7.5) {
-    score += (rating - 7) * 4;
-    reasons.push(`TMDB ${item.rating.toFixed(1)}`);
-  } else if (rating < 6.5) {
-    score -= 12;
-    penalties.push("voto TMDB basso");
-  }
-
-  if (item.popularity >= 70 && item.rating >= 7.5) {
-    score += 4;
-  } else if (item.popularity < 30) {
-    score -= 3;
-  }
+  score += Math.max(-12, Math.min(10, (rating - 6.8) * 8));
+  if (rating >= 7.5) reasons.push(`TMDB ${item.rating.toFixed(1)}`);
+  else if (rating < 6.5) penalties.push("voto TMDB basso");
+  // Chi guarda quasi solo cose recenti non vuole un film del '74, a meno che sia in lista.
+  if (item.year && item.year < (profile.eraFrom?.[item.type] ?? 0)) score -= 22;
+  // Un voto altissimo con quattro gatti non è un voto.
+  if (item.voteCount != null && item.voteCount < 50) score -= 10;
 
   if (profile.moodProfile.length) {
     const moodMatch = traits.mood.some(m =>
@@ -252,6 +258,7 @@ export function catalogToCandidate(
     genreKeys: item.genreKeys,
     where: item.where,
     becauseOf: item.becauseOf,
+    links: item.links,
     numberOfEpisodes: item.episodes,
     runtimeMinutes: item.type === "movie" && item.runtimeMin ? item.runtimeMin : undefined,
     episodeRuntime: item.type === "tv" && item.runtimeMin ? item.runtimeMin : undefined,

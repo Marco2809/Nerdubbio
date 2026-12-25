@@ -81,6 +81,8 @@ function DubbioQuiz() {
       watchlistIds: [],
       highlyRatedIds: [],
       highlyRatedTitles: [],
+      tasteSeeds: [],
+      eraFrom: undefined,
     };
   }, [state, groupId, groupCtxQ.data, user?.id]);
 

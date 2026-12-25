@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n";
-import type { CatalogItem } from "@/lib/mock-catalog";
+import type { CatalogItem, TasteLink } from "@/lib/mock-catalog";
 
 /** Modalità sessione Nerdacolo. */
 export type NerdacoloMode = "movie" | "tv" | "surprise";
@@ -40,6 +40,8 @@ export type NerdacoloCandidate = {
   where?: string[];
   /** Titolo amato dall'utente di cui questo è parente secondo TMDB. */
   becauseOf?: string;
+  /** Titoli già visti dall'utente a cui somiglia. */
+  links?: TasteLink[];
   keywords: string[];
   runtimeMinutes?: number;
   episodeRuntime?: number;
@@ -75,6 +77,10 @@ export type NerdacoloUserContext = {
   highlyRatedIds: string[];
   /** Nomi dei titoli votati ≥8 — usati per spiegazioni concrete ("hai amato Dark") */
   highlyRatedTitles?: string[];
+  /** Titoli visti da cui partire per capire i gusti, con quanto contano. */
+  tasteSeeds?: { key: string; title: string; weight: number }[];
+  /** Anno prima del quale l'utente guarda di rado, per tipo. */
+  eraFrom?: { movie?: number; tv?: number };
   language: Locale;
   country: string;
 };
@@ -93,6 +99,8 @@ export type ScoringEffects = {
   penalizeTraits?: Partial<Record<keyof NerdacoloTraits | string, number>>;
   boostMoods?: string[];
   penalizeMoods?: string[];
+  /** Premia i titoli vicini a questo, scelto dall'utente fra quelli già visti. */
+  boostLink?: string;
   hardFilters?: {
     maxRuntimeMinutes?: number;
     minRuntimeMinutes?: number;
@@ -146,7 +154,8 @@ export type NerdacoloQuestionCategory =
   | "socialContext"
   | "ending"
   | "binge"
-  | "fantasy";
+  | "fantasy"
+  | "taste";
 
 export type NerdacoloQuestion = {
   id: string;
@@ -227,7 +236,7 @@ export type NerdacoloFinalResult = {
 export const MAX_QUESTIONS = 5;
 /** Sotto questa soglia di domande non si chiude per confidence/gap: il gap
     iniziale viene dal pool, non dalle risposte dell'utente. */
-export const MIN_QUESTIONS = 3;
+export const MIN_QUESTIONS = 4;
 export const MIN_CANDIDATES = 5;
 export const CONFIDENCE_STOP = 85;
 export const SCORE_GAP_STOP = 15;

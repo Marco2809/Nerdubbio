@@ -1669,6 +1669,156 @@ async function hiddenGemPage(type: "movie" | "tv", page: number, providerIds?: S
   return res.results ?? [];
 }
 
+/**
+ * Il tono di una serata: TMDB etichetta i titoli anche così, e dice molto più del
+ * genere ("Drama" è mezzo catalogo). Sono nomi: gli ID li risolve TMDB.
+ */
+const MOOD_KEYWORDS: Record<string, string[]> = {
+  cozy: ["lighthearted", "heartwarming", "cheerful", "feel-good", "joyful", "friendship"],
+  laugh: ["hilarious", "witty", "sitcom", "parody", "amused", "slapstick comedy"],
+  mystery: ["murder mystery", "whodunit", "psychological thriller", "suspenseful", "investigation", "missing person"],
+  action: ["exhilarated", "intense", "martial arts", "heist", "shootout", "one man army"],
+  scare: ["horror", "supernatural horror", "survival horror", "psychological horror", "haunted house", "slasher"],
+  cry: ["tearjerker", "heartbreaking", "grief", "loss of loved one", "tragedy", "terminal illness", "melancholy"],
+  weird: ["surrealism", "absurd", "time loop", "parallel universe", "mind-bending", "philosophical", "dark fantasy"],
+};
+const keywordIds = new Map<string, Promise<number[]>>();
+
+function moodKeywordIds(mood: string): Promise<number[]> {
+  const names = MOOD_KEYWORDS[mood];
+  if (!names) return Promise.resolve([]);
+  let ids = keywordIds.get(mood);
+  if (!ids) {
+    ids = Promise.all(names.map(async query => {
+      const res = await tmdb<any>("/search/keyword", { query });
+      return (res.results ?? []).filter((k: any) => k.name === query).map((k: any) => Number(k.id));
+    })).then(found => found.flat());
+    ids.catch(() => keywordIds.delete(mood));
+    keywordIds.set(mood, ids);
+  }
+  return ids;
+}
+
+type MoodRow = {
+  r: any;
+  type: "movie" | "tv";
+  tone?: boolean;
+  weight: number;
+  links: { key: string; title: string; weight: number }[];
+};
+
+/** Il dettaglio di ogni titolo costa una chiamata: si chiede solo per i più promettenti. */
+const MOOD_ROWS = 170;
+
+/**
+ * Candidati per una serata: i parenti di ciò che l'utente ha già visto (più titoli
+ * suoi portano allo stesso, più è nelle sue corde), la sua lista e i titoli con quel tono.
+ */
+async function moodRows(o: {
+  mood: string;
+  genreNames: string[];
+  types: ("movie" | "tv")[];
+  exclude: Set<string>;
+  providerIds?: Set<number>;
+  tasteSeeds?: { key: string; title: string; weight: number }[];
+  watchlistIds?: string[];
+}) {
+  const rows = new Map<string, MoodRow>();
+  const put = (r: any, type: "movie" | "tv") => {
+    const key = `${type}-${r.id}`;
+    if (o.exclude.has(key)) return null;
+    // «文豪ストレイドッグス» vuol dire che la traduzione manca: nessuno saprebbe cosa cercare.
+    if (/[^\P{L}\p{Script=Latin}]/u.test(r.title ?? r.name ?? "")) return null;
+    let row = rows.get(key);
+    if (!row) rows.set(key, row = { r, type, weight: 0, links: [] });
+    return row;
+  };
+  const solid = (r: any) => Number(r.vote_count ?? 0) >= 50 && Number(r.vote_average ?? 0) >= 6.2;
+  const genres = { movie: tmdbGenreIds(o.genreNames, "movie"), tv: tmdbGenreIds(o.genreNames, "tv") };
+  const none = () => ({ results: [] });
+
+  const seeds = (o.tasteSeeds ?? []).flatMap(seed => {
+    const media = parseMediaKey(seed.key);
+    return media && o.types.includes(media.type) ? [{ ...seed, ...media }] : [];
+  });
+  const tone = await moodKeywordIds(o.mood).catch(() => []);
+  const where = {
+    watch_region: "IT",
+    with_watch_monetization_types: "flatrate|free|ads",
+    ...providerParams(o.providerIds),
+  };
+  const pages = o.types.flatMap(type => {
+    const base = { include_adult: "false", "vote_average.gte": 6.3, ...where };
+    const byGenre = genres[type].length ? { with_genres: genres[type].join("|") } : {};
+    // Per le serie TMDB non ha il genere Horror: lì il tono arriva dalle parole chiave.
+    const toned = o.mood === "scare" && type === "tv" ? {} : byGenre;
+    return [
+      ...(tone.length ? [1, 2, 3].map(page => ({
+        type, tone: true,
+        params: { ...base, ...toned, with_keywords: tone.join("|"), sort_by: "vote_count.desc", "vote_count.gte": 80, page },
+      })) : []),
+      ...[1, 2, 3].map(page => ({
+        type, tone: false, params: { ...base, ...byGenre, sort_by: "vote_count.desc", "vote_count.gte": 80, page },
+      })),
+      { type, tone: false, params: { ...base, ...byGenre, sort_by: "popularity.desc", "vote_count.gte": 150, page: 1 } },
+      { type, tone: false, params: { ...base, ...byGenre, sort_by: "vote_average.desc", "vote_count.gte": 200, "vote_count.lte": 2500, page: 1 } },
+    ];
+  });
+
+  const [related, found] = await Promise.all([
+    Promise.all(seeds.map(s => tmdb<any>(`/${s.type}/${s.tmdbId}/recommendations`, { page: 1 }).catch(none))),
+    Promise.all(pages.map(p => tmdb<any>(`/discover/${p.type}`, p.params).catch(none))),
+  ]);
+  related.forEach((res, i) => {
+    const { type, key, title, weight } = seeds[i]!;
+    for (const r of res.results ?? []) {
+      const ids: number[] = r.genre_ids ?? [];
+      if (!solid(r) || (genres[type].length && !ids.some(id => genres[type].includes(id)))) continue;
+      const row = put(r, type);
+      if (!row) continue;
+      row.weight += weight;
+      row.links.push({ key, title, weight });
+    }
+  });
+  found.forEach((res, i) => {
+    for (const r of res.results ?? []) {
+      const row = put(r, pages[i]!.type);
+      if (row && pages[i]!.tone) row.tone = true;
+    }
+  });
+
+  const affinity = (row: MoodRow) => 1 - Math.exp(-row.weight / 3);
+  const promise = (row: MoodRow) => {
+    const votes = Number(row.r.vote_count ?? 0);
+    const rating = (votes * Number(row.r.vote_average ?? 0) + 200 * 6.8) / (votes + 200);
+    return affinity(row) * 24 + (rating - 6.5) * 6 + (row.tone ? 8 : 0) + Math.random() * 4;
+  };
+  const best = o.types.flatMap(type => [...rows.values()]
+    .filter(row => row.type === type)
+    .map(row => ({ row, value: promise(row) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, Math.round(MOOD_ROWS / o.types.length))
+    .map(({ row }) => row));
+  // La lista da vedere c'è sempre: l'ha scelta l'utente.
+  const listed = [...(o.watchlistIds ?? [])].sort(() => Math.random() - 0.5).flatMap(key => {
+    const media = parseMediaKey(key);
+    if (!media || !o.types.includes(media.type)) return [];
+    const row = put({ id: media.tmdbId }, media.type);
+    return row && !best.includes(row) ? [row] : [];
+  }).slice(0, 40);
+
+  return [...best, ...listed].map(row => {
+    const links = row.links.sort((a, b) => b.weight - a.weight);
+    return {
+      r: row.r,
+      type: row.type,
+      affinity: affinity(row),
+      links: links.slice(0, 8).map(({ key, title }) => ({ key, title })),
+      loved: links[0] && links[0].weight >= 2.5 ? links[0].title : undefined,
+    };
+  });
+}
+
 export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
   .inputValidator((data) =>
     z
@@ -1676,6 +1826,12 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
         mode: z.enum(["movie", "tv", "surprise"]),
         favoriteGenres: z.array(z.string()).optional(),
         moodGenres: z.array(z.string()).optional(),
+        mood: z.string().max(20).optional(),
+        tasteSeeds: z.array(z.object({
+          key: z.string().max(20),
+          title: z.string().max(255),
+          weight: z.number().min(0).max(3),
+        })).max(60).optional(),
         streamingOnly: z.boolean().optional(),
         watchlistIds: z.array(z.string()).optional(),
         highlyRatedIds: z.array(z.string()).optional(),
@@ -1732,6 +1888,18 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       rec.forEach(s => add(s));
       sim.forEach(s => add(s));
       return { items: [...byKey.values()] };
+    }
+
+    if (data.mood) {
+      const rows = await moodRows({ ...data, mood: data.mood, genreNames, types, exclude, providerIds });
+      const found = await Promise.all(rows.map(({ r, type }) => enrichDiscoverRow(r, type)));
+      found.forEach((item, i) => {
+        add(item, rows[i]!.loved);
+        const saved = item && byKey.get(`${item.type}-${item.tmdb_id}`);
+        if (saved) Object.assign(saved, { links: rows[i]!.links, affinity: rows[i]!.affinity });
+      });
+      const items = [...byKey.values()];
+      return { items, count: items.length };
     }
 
     // Watchlist utente (priorità)

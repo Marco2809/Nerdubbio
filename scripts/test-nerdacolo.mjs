@@ -185,8 +185,8 @@ test("Discover parte dal mood e verifica l'offerta IT anche se la lista provider
   };
   try {
     const items = await fetchDubbioPool("movie", { ...profile, platforms: ["Prime Video", "RaiPlay", "Mediaset Infinity"] }, "scare", "en-US");
-    assert.deepEqual(items.map(i => i.tmdb_id), [1, 5, 6]);
-    assert.deepEqual(items[0].where, ["Amazon Prime Video"]);
+    assert.deepEqual(items.map(i => i.tmdb_id).sort(), [1, 5, 6]);
+    assert.deepEqual(items.find(i => i.tmdb_id === 1).where, ["Amazon Prime Video"]);
     assert.ok(calls.some(url => url.searchParams.get("with_genres") === "27"));
     const empty = await fetchDubbioPool("movie", { ...profile, platforms: ["Disney+"] }, "scare");
     assert.deepEqual(empty, []);
@@ -195,6 +195,71 @@ test("Discover parte dal mood e verifica l'offerta IT anche se la lista provider
     }));
     const checked = await verifyFirstSeasons(start(tv, "tv"));
     assert.deepEqual(checked.candidates.map(c => [c.tmdbId, c.where]), [[2, ["Netflix"]]]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;
+    else delete process.env.TMDB_READ_ACCESS_TOKEN;
+  }
+});
+
+test("i gusti si capiscono dai titoli visti, non solo dai voti", () => {
+  const year = new Date().getFullYear();
+  const media = {
+    "movie-1": { status: "completed", title: "Amato", favorite: true, year },
+    "movie-2": { status: "completed", title: "Visto", year },
+    "movie-3": { status: "completed", title: "Bocciato", rating: 4, year },
+    "movie-4": { status: "plan_to_watch", title: "In lista", year },
+    "movie-5": { status: "dropped", title: "Lasciato", year },
+    "tv-6": { status: "watching", title: "Appena iniziata", watchedEpisodes: ["S1E1"], year },
+    "tv-7": { status: "watching", title: "Seguita", watchedEpisodes: Array.from({ length: 8 }, (_, i) => "S1E" + i), year },
+  };
+  const user = buildNerdacoloUserContext({ ...profile, dismissed: [], media });
+  assert.deepEqual(user.tasteSeeds.map(s => [s.key, s.weight]).sort(), [["movie-1", 3], ["movie-2", 1], ["tv-7", 1]]);
+  assert.equal(user.eraFrom.movie, undefined, "con pochi titoli non si indovina l'epoca");
+  const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["movie-" + i, { status: "completed", title: "F" + i, year: 1990 + i }]));
+  assert.equal(buildNerdacoloUserContext({ ...profile, dismissed: [], media: many }).eraFrom.movie, 1994);
+});
+
+test("«quale rivedresti» porta ai parenti del titolo scelto, e senza parenti non si chiede", () => {
+  const link = (key, title) => ({ key, title });
+  const items = Array.from({ length: 12 }, (_, i) => ({
+    ...film(i + 1, 80), affinity: 0.3, links: [i % 2 ? link("movie-90", "Pari") : link("movie-91", "Dispari")],
+  }));
+  let r = answerQuestion(start(items), "mood-night", "laugh");
+  r = answerQuestion(r.updatedSessionState, "time-movie", "90");
+  assert.equal(r.nextQuestion.id, "taste");
+  assert.deepEqual(r.nextQuestion.options.map(o => o.id).sort(), ["movie-90", "movie-91", "none"]);
+  const picked = answer(r.updatedSessionState, "taste", "movie-90");
+  assert.ok(picked.candidates.slice(0, 6).every(c => c.links[0].key === "movie-90"));
+  assert.ok(generateFinalRecommendation(picked).mainRecommendation.links[0].title === "Pari");
+  assert.throws(() => answerQuestion(r.updatedSessionState, "taste", "movie-1"));
+
+  const plain = answer(start(items.map(({ links, ...f }) => f)), "mood-night", "laugh");
+  assert.notEqual(answerQuestion(plain, "time-movie", "90").nextQuestion?.id, "taste");
+});
+
+test("la raccolta parte dai titoli visti e scarta voti deboli e titoli non tradotti", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = process.env.TMDB_READ_ACCESS_TOKEN;
+  process.env.TMDB_READ_ACCESS_TOKEN = "test";
+  const row = (id, title, vote_count = 900, vote_average = 7.4) => ({ id, title, vote_count, vote_average, genre_ids: [35] });
+  globalThis.fetch = async url => {
+    const path = url.pathname;
+    if (path.endsWith("/movie/500/recommendations"))
+      return Response.json({ results: [row(41, "Parente"), row(42, "文豪 DEAD APPLE"), row(43, "Quasi ignoto", 4), row(500, "Già visto")] });
+    if (path.includes("/discover/")) return Response.json({ results: [row(44, "Dal tono")] });
+    if (!path.match(/\/movie\/\d+$/)) return Response.json({ results: [] });
+    const id = Number(path.split("/").at(-1));
+    return Response.json({ id, title: "Film " + id, genres: [{ id: 35, name: "Comedy" }], release_date: "2020-03-01", runtime: 90,
+      "watch/providers": { results: { IT: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] } } } });
+  };
+  try {
+    const user = { ...profile, seenIds: ["movie-500"], tasteSeeds: [{ key: "movie-500", title: "Già visto", weight: 3 }] };
+    const items = await fetchDubbioPool("movie", user, "laugh", "it");
+    assert.deepEqual(items.map(i => i.tmdb_id).sort(), [41, 44]);
+    const kin = items.find(i => i.tmdb_id === 41);
+    assert.deepEqual(kin.links, [{ key: "movie-500", title: "Già visto" }]);
+    assert.ok(kin.affinity > 0.6 && !items.find(i => i.tmdb_id === 44).affinity);
   } finally {
     globalThis.fetch = originalFetch;
     if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;

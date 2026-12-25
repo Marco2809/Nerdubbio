@@ -107,6 +107,8 @@ export async function fetchDubbioPool(
     data: {
       mode,
       favoriteGenres: profile.favoriteGenres,
+      mood,
+      tasteSeeds: mood ? profile.tasteSeeds : undefined,
       moodGenres: mood ? MOOD_GENRES[mood] : undefined,
       streamingOnly: !!mood,
       watchlistIds: profile.watchlistIds,

@@ -31,7 +31,13 @@ export interface CatalogItem {
   episodes?: number;
   /** Titolo amato dall'utente di cui questo è parente secondo TMDB. */
   becauseOf?: string;
+  /** Titoli già visti dall'utente a cui TMDB lo collega, dal più amato. */
+  links?: TasteLink[];
+  /** Quanto somiglia a ciò che l'utente guarda, da 0 a 1. */
+  affinity?: number;
 }
+
+export type TasteLink = { key: string; title: string };
 
 // helper poster (colored gradient placeholder)
 const g = (from: string, to: string) =>
