@@ -924,6 +924,7 @@ export function startMockNerdacoloSession(mode: NerdacoloMode = "surprise"): Ner
 
 export const NERDACOLO_SESSION_KEY = "nerdubbio:nerdacolo-session:v2";
 export const NERDACOLO_RESULT_KEY = "nerdubbio:nerdacolo-result:v2";
+const NERDACOLO_QUIZ_KEY = "nerdubbio:nerdacolo-quiz:v1";
 
 const RECENT_KEY = "nerdubbio:nerdacolo-recent:";
 
@@ -963,6 +964,32 @@ export function loadNerdacoloSession(): NerdacoloSessionState | null {
   }
 }
 
+/** Domande già risposte, per ricaricare o tornare indietro senza ricominciare. */
+export interface NerdacoloQuiz {
+  /** Persona, gruppo, titolo di partenza e lingua: con altri non vale. */
+  owner: string;
+  mode: NerdacoloMode;
+  steps: { session: NerdacoloSessionState; question: NerdacoloQuestion }[];
+}
+
+export function saveNerdacoloQuiz(quiz: NerdacoloQuiz) {
+  try {
+    sessionStorage.setItem(NERDACOLO_QUIZ_KEY, JSON.stringify(quiz));
+  } catch {
+    // Memoria piena: si continua, ma una copia vecchia non deve riapparire.
+    sessionStorage.removeItem(NERDACOLO_QUIZ_KEY);
+  }
+}
+
+export function loadNerdacoloQuiz(owner: string): NerdacoloQuiz | null {
+  try {
+    const quiz = JSON.parse(sessionStorage.getItem(NERDACOLO_QUIZ_KEY) ?? "null") as NerdacoloQuiz | null;
+    return quiz?.owner === owner ? quiz : null;
+  } catch {
+    return null;
+  }
+}
+
 export function saveNerdacoloResult(result: NerdacoloFinalResult) {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.setItem(NERDACOLO_RESULT_KEY, JSON.stringify(result));
@@ -983,4 +1010,5 @@ export function clearNerdacoloSession() {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.removeItem(NERDACOLO_SESSION_KEY);
   sessionStorage.removeItem(NERDACOLO_RESULT_KEY);
+  sessionStorage.removeItem(NERDACOLO_QUIZ_KEY);
 }

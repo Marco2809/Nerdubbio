@@ -242,7 +242,9 @@ function SeenStep({ seen, onToggle }: { seen: TmdbItem[]; onToggle: (item: TmdbI
     staleTime: 5 * 60_000,
   });
   const active = searching ? search : trending;
-  const found: TmdbItem[] = active.data?.items ?? [];
+  const found: TmdbItem[] = searching
+    ? [...(search.data?.similar ?? []), ...(search.data?.items ?? [])]
+    : (trending.data?.items ?? []);
   // Quelli già scelti restano in vista anche cambiando ricerca.
   const items = searching
     ? found

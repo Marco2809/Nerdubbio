@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
 import { useAuth } from "@/lib/auth";
 import { NerdacoloTrigger } from "@/components/nerdubbio/NerdacoloTrigger";
@@ -14,15 +14,18 @@ import {
   buildNerdacoloUserContext,
   clearNerdacoloSession,
   generateFinalRecommendation,
+  loadNerdacoloQuiz,
   reconcileFeedbackBias,
+  saveNerdacoloQuiz,
   saveNerdacoloResult,
   saveNerdacoloSession,
   startNerdacoloSession,
+  type NerdacoloQuiz,
 } from "@/lib/recommendation/nerdacoloEngine";
-import type { NerdacoloMode, NerdacoloQuestion, NerdacoloSessionState } from "@/lib/recommendation/nerdacolo-types";
+import type { NerdacoloMode } from "@/lib/recommendation/nerdacolo-types";
 import { useUserStore } from "@/lib/user-store";
-import { useSmartBack } from "@/lib/media-nav";
-import { useMemo, useState } from "react";
+import { useNavState, useSmartBack } from "@/lib/media-nav";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { socialApi, SOCIAL_GROUPS_KEY } from "@/lib/php/social-client";
 import "@/components/nerdubbio/tonight.css";
@@ -86,12 +89,39 @@ function DubbioQuiz() {
     };
   }, [state, groupId, groupCtxQ.data, user?.id]);
 
-  const [mode, setMode] = useState<NerdacoloMode | null>(null);
-  const [steps, setSteps] = useState<{ session: NerdacoloSessionState; question: NerdacoloQuestion }[]>([]);
+  // Ogni domanda è un passo della cronologia: 0 film o serie, 1 il tono, poi steps[passo - 2].
+  // Così l'indietro del telefono torna alla domanda prima e ricaricare tiene il posto.
+  const router = useRouter();
+  const { from, quizStep = 0 } = useNavState();
+  const owner = [user?.id, groupId, seedKey, locale].join("|");
+  const [quiz, setQuiz] = useState<NerdacoloQuiz | null>(() => loadNerdacoloQuiz(owner));
+  const lost = quizStep > 0 && (quiz?.owner !== owner || quiz.steps.length < quizStep - 1);
+  const mode = quizStep > 0 && !lost ? quiz!.mode : null;
   const [loadingPool, setLoadingPool] = useState(false);
   const [error, setError] = useState("");
-  const step = steps.at(-1);
+  const step = mode && quizStep > 1 ? quiz!.steps[quizStep - 2] : undefined;
   const currentQuestion = step?.question ?? questionById(locale, "mood-night")!;
+
+  // Andando alla carta il passo cambia un attimo prima della pagina: lì non manca niente.
+  const here = useLocation().pathname === "/dubbio";
+  useEffect(() => {
+    if (lost && here) router.history.go(-quizStep);
+  }, [lost, here, quizStep, router]);
+
+  // Chi torna indietro mentre si cercano i titoli non va riportato avanti.
+  const run = useRef(0);
+  useEffect(() => () => {
+    run.current++;
+    setLoadingPool(false);
+    setError("");
+  }, [quizStep]);
+
+  const advance = (next: NerdacoloQuiz) => {
+    saveNerdacoloQuiz(next);
+    setQuiz(next);
+    void navigate({ to: "/dubbio", search: true, state: { from, quizStep: quizStep + 1 } as object });
+    window.scrollTo(0, 0);
+  };
 
   const selectMode = (m: NerdacoloMode) => {
     if (groupId && !groupCtxQ.data) {
@@ -100,18 +130,21 @@ function DubbioQuiz() {
     }
     clearNerdacoloSession();
     setError("");
-    setMode(m);
+    advance({ owner, mode: m, steps: [] });
   };
 
   const handleAnswer = async (answerId: string) => {
-    if (!mode || loadingPool) return;
+    if (!quiz || !mode || loadingPool) return;
     setError("");
+    const current = run.current;
+    let moved = false; // il caricamento finisce quando arriva la domanda nuova
     try {
       let session = step?.session;
       if (!session) {
         setLoadingPool(true);
         // Il primo tap sul mood orienta Discover prima di tagliare il catalogo.
         const pool = await fetchDubbioPool(mode, userContext, answerId, tmdbLocale, seedKey);
+        if (run.current !== current) return;
         if (!pool.length) {
           setError(t("dubbio.noMatch"));
           return;
@@ -126,6 +159,7 @@ function DubbioQuiz() {
         const final = result.updatedSessionState;
         if (final.candidates.some(c => c.mediaType === "tv")) setLoadingPool(true);
         const verified = await verifyFirstSeasons(final);
+        if (run.current !== current) return;
         if (!verified.candidates.length) {
           setError(t("dubbio.noMatch"));
           return;
@@ -139,29 +173,34 @@ function DubbioQuiz() {
         }
         saveNerdacoloSession(verified);
         saveNerdacoloResult(generateFinalRecommendation(verified));
-        await navigate({ to: "/dubbio/risultato" });
+        await navigate({ to: "/dubbio/risultato", state: { quizStep: quizStep + 1 } as object });
       } else if (result.nextQuestion) {
-        setSteps([...steps, { session: result.updatedSessionState, question: result.nextQuestion }]);
+        moved = true;
+        advance({
+          ...quiz,
+          steps: [
+            ...quiz.steps.slice(0, quizStep - 1),
+            { session: result.updatedSessionState, question: result.nextQuestion },
+          ],
+        });
       } else {
         setError(t("dubbio.noMatch"));
       }
     } catch {
-      setError(t("dubbio.tmdbFallback"));
+      if (run.current === current) setError(t("dubbio.tmdbFallback"));
     } finally {
-      setLoadingPool(false);
-      window.scrollTo(0, 0);
+      if (!moved && run.current === current) {
+        setLoadingPool(false);
+        window.scrollTo(0, 0);
+      }
     }
   };
 
   const leave = useSmartBack("/app");
-  const goBack = () => {
-    setError("");
-    if (steps.length) setSteps(steps.slice(0, -1));
-    else setMode(null);
-    window.scrollTo(0, 0);
-  };
+  // Dopo una ricarica il gruppo e la libreria vanno riletti prima di cercare i titoli.
+  const waiting = groupId && quizStep > 0 ? groupCtxQ.isPending : loading && quizStep < 2;
 
-  if (loadingPool || (loading && !mode)) {
+  if (loadingPool || lost || waiting) {
     return (
       <AppShell hideNav>
         <NerdacoloLoader title={t("dubbio.collectingPool")} />
@@ -235,7 +274,7 @@ function DubbioQuiz() {
         question={currentQuestion}
         session={step?.session}
         onAnswer={(id) => void handleAnswer(id)}
-        onBack={goBack}
+        onBack={() => router.history.back()}
       />
     </main>
   );

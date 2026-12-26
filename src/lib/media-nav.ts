@@ -3,6 +3,8 @@ import { useLocation, useRouter } from "@tanstack/react-router";
 
 export type AppNavState = {
   from?: string;
+  /** Passo del Nerdacolo: vedi dubbio.tsx. */
+  quizStep?: number;
   __TSR_index?: number;
 };
 

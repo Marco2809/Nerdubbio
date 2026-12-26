@@ -667,6 +667,7 @@ export default {
     title: "Search",
     placeholder: "Title, actor, director",
     resultsFor: "{{count}} results for \"{{query}}\"",
+    didYouMean: "Did you mean",
     people: "People",
     roleActor: "Actor",
     roleDirector: "Director",

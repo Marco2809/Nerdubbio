@@ -5,6 +5,7 @@ import { hasMoreToWatch } from "@/lib/next-episode";
 import { tmdbGenreIds, genreNamesFromIds } from "@/lib/recommendation/genre-map";
 import { tmdbToCatalogItem } from "@/lib/recommendation/tmdb-catalog";
 import { providerMatchesUser, streamingOffers, uniqueServices } from "@/lib/platforms";
+import { KNOWN_TITLE_VOTES, plainTitle, titleTypo, typoQueries } from "./typo";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const IMG_BASE = "https://image.tmdb.org/t/p";
@@ -299,12 +300,34 @@ export const tmdbSearch = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ query: z.string().min(1).max(200), locale: z.string().optional() }).parse(data))
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
     const res = await tmdb<any>(`/search/multi`, { query: data.query, include_adult: "false", page: 1 });
-    const items = (res.results ?? [])
+    const items: TmdbItem[] = (res.results ?? [])
       .map(mapMulti)
       .filter((x: TmdbItem | null): x is TmdbItem => x !== null)
       .slice(0, 30);
-    return { items };
+    return { items, similar: await similarTitles(data.query, res.results ?? []) };
   }));
+
+/** «Forse cercavi»: solo se tra i risultati nessun titolo noto contiene quello che è stato scritto. */
+async function similarTitles(query: string, found: any[]): Promise<TmdbItem[]> {
+  const q = plainTitle(query);
+  const known = (r: any) => Number(r.vote_count ?? 0) >= KNOWN_TITLE_VOTES;
+  const names = (r: any): (string | undefined)[] => [r.title ?? r.name, r.original_title ?? r.original_name];
+  if (q.length < 4 || found.some((r) => known(r) && names(r).some((n) => n && plainTitle(n).includes(q)))) return [];
+  const pages = await Promise.all(typoQueries(query).map((piece) =>
+    tmdb<any>(`/search/multi`, { query: piece, include_adult: "false", page: 1 }).catch(() => null)));
+  const near = new Map<string, { item: TmdbItem; typo: number }>();
+  for (const r of pages.flatMap((p) => p?.results ?? [])) {
+    const item = known(r) ? mapMulti(r) : null;
+    const typo = item && titleTypo(q, names(r));
+    if (item && typo != null) near.set(item.id, { item, typo });
+  }
+  const already = new Set(found.map((r) => `${r.media_type}-${r.id}`));
+  return [...near.values()]
+    .filter(({ item }) => !already.has(item.id))
+    .sort((a, b) => a.typo - b.typo || (b.item.voteCount ?? 0) - (a.item.voteCount ?? 0))
+    .slice(0, 6)
+    .map(({ item }) => item);
+}
 
 export interface PersonResult {
   id: number;

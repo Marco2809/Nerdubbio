@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { AppShell, BackButton } from "@/components/nerdubbio/AppShell";
 import { TmdbAttribution } from "@/components/nerdubbio/TmdbAttribution";
 import { CardBack, CardPair, Poster } from "@/components/nerdubbio/Cards";
@@ -19,6 +19,7 @@ import type {
   NerdacoloSessionState,
 } from "@/lib/recommendation/nerdacolo-types";
 import { useUserStore, type MediaMeta } from "@/lib/user-store";
+import { useNavState } from "@/lib/media-nav";
 import { saveTonightPick } from "@/lib/tonight-pick";
 import { ChevronRight, Loader2, RotateCcw, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -193,6 +194,8 @@ type FeedbackAction =
 function ResultPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const router = useRouter();
+  const { quizStep } = useNavState();
   const { state, addToList, removeFromList, dismiss, update } = useUserStore();
   const [result, setResult] = useState<NerdacoloFinalResult | null>(null);
   const [ready, setReady] = useState(false);
@@ -235,6 +238,13 @@ function ResultPage() {
     window.scrollTo(0, 0);
   }
 
+  // Alla prima domanda si torna, non si riparte da lì: altrimenti «indietro» ripasserebbe le vecchie.
+  function restart() {
+    clearNerdacoloSession();
+    if (quizStep) router.history.go(-quizStep);
+    else void navigate({ to: "/dubbio" });
+  }
+
   if (!ready) {
     return (
       <AppShell hideNav>
@@ -253,9 +263,9 @@ function ResultPage() {
         <p className="mx-auto mb-6 mt-3 max-w-[30ch] text-center text-muted-foreground">
           {t(deckEmpty ? "dubbio.deckEmptyHint" : "dubbio.noResultHint")}
         </p>
-        <Link to="/dubbio" onClick={() => clearNerdacoloSession()} className="btn-main">
+        <button type="button" onClick={restart} className="btn-main">
           {t(deckEmpty ? "dubbio.reshuffle" : "duo.draw")}
-        </Link>
+        </button>
         {previous.length > 0 && (
           <button type="button" className="mt-2 min-h-11 w-full font-semibold text-accent" onClick={takeBack}>
             {t("dubbio.prevCard")}
@@ -391,32 +401,27 @@ function ResultPage() {
         learn("lighter");
         dismiss(mediaId);
         toast(t("dubbio.lighterNext"));
-        clearNerdacoloSession();
-        navigate({ to: "/dubbio" });
+        restart();
         break;
       case "light":
         learn("heavier");
-        clearNerdacoloSession();
-        navigate({ to: "/dubbio" });
+        restart();
         toast(t("dubbio.heavierRetry"));
         break;
       case "long":
         learn("shorter");
         dismiss(mediaId);
-        clearNerdacoloSession();
-        navigate({ to: "/dubbio" });
+        restart();
         toast(t("dubbio.shorterSearch"));
         break;
       case "action":
         learn("action");
-        clearNerdacoloSession();
-        navigate({ to: "/dubbio" });
+        restart();
         toast(t("dubbio.actionRetry"));
         break;
       case "niche":
         learn("niche");
-        clearNerdacoloSession();
-        navigate({ to: "/dubbio" });
+        restart();
         toast(t("dubbio.nicheRetry"));
         break;
     }
@@ -628,13 +633,13 @@ function ResultPage() {
         <button type="button" onClick={() => void share()} className="btn-line">
           <Share2 aria-hidden /> {t("dubbio.share")}
         </button>
-        <Link
-          to="/dubbio"
-          onClick={() => clearNerdacoloSession()}
+        <button
+          type="button"
+          onClick={restart}
           className="flex min-h-11 items-center justify-center gap-2 font-semibold text-accent"
         >
           <RotateCcw className="size-4" aria-hidden /> {t("dubbio.retryDubbio")}
-        </Link>
+        </button>
       </div>
       <TmdbAttribution compact className="mt-9" />
     </main>

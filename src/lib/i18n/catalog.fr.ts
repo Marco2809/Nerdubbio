@@ -668,6 +668,7 @@ export default {
     title: "Recherche",
     placeholder: "Titre, acteur, réalisateur",
     resultsFor: "{{count}} résultats pour \"{{query}}\"",
+    didYouMean: "Vous cherchiez peut-être",
     people: "Personnes",
     roleActor: "Acteur",
     roleDirector: "Réalisateur",

@@ -343,26 +343,39 @@ function SearchPage() {
         ? discoverAcc
         : (trending.data?.items ?? []);
 
-  const results = useMemo(() => {
-    return raw
-      .filter((it) => type === "all" || it.type === type)
-      .filter((it) => minRating <= 0 || it.rating >= minRating)
-      .filter((it) => {
-        const entry = userState.media[it.id];
-        if (hideWatched && isMediaAlreadyWatched(entry)) return false;
-        if (hideInLibrary && !!entry) return false;
-        // In trending, di default nascondi comunque i già visti (come prima).
-        if (mode === "trending" && !hideWatched && isMediaAlreadyWatched(entry)) return false;
-        return true;
-      });
-  }, [raw, type, minRating, hideWatched, hideInLibrary, mode, userState.media]);
+  const { results, similar } = useMemo(() => {
+    const keep = (items: TmdbItem[]) =>
+      items
+        .filter((it) => type === "all" || it.type === type)
+        .filter((it) => minRating <= 0 || it.rating >= minRating)
+        .filter((it) => {
+          const entry = userState.media[it.id];
+          if (hideWatched && isMediaAlreadyWatched(entry)) return false;
+          if (hideInLibrary && !!entry) return false;
+          // In trending, di default nascondi comunque i già visti (come prima).
+          if (mode === "trending" && !hideWatched && isMediaAlreadyWatched(entry)) return false;
+          return true;
+        });
+    return {
+      results: keep(raw),
+      similar: keep(mode === "search" ? (search.data?.similar ?? []) : []),
+    };
+  }, [raw, search.data, type, minRating, hideWatched, hideInLibrary, mode, userState.media]);
 
   // Dove si vede ogni risultato: una sola chiamata batch per la griglia.
   const availItems: AvailabilityItem[] = useMemo(
-    () => results.map((it) => ({ type: it.type, tmdbId: it.tmdb_id })),
-    [results],
+    () => [...similar, ...results].map((it) => ({ type: it.type, tmdbId: it.tmdb_id })),
+    [similar, results],
   );
   const availability = useAvailability(availItems);
+
+  const card = (it: TmdbItem) => (
+    <TmdbCard
+      key={it.id}
+      item={it}
+      availability={availability[availabilityKey(it.type, it.tmdb_id)]}
+    />
+  );
 
   const loading =
     search.isFetching || trending.isFetching || discover.isFetching || peopleQuery.isFetching;
@@ -501,16 +514,27 @@ function SearchPage() {
         </div>
       )}
 
-      <p className="mt-5 text-muted-foreground" aria-live="polite">
-        {personMode
-          ? debouncedQ.length < 2
-            ? t("search.personHint")
-            : t("search.resultsFor", { count: people.length, query: debouncedQ })
-          : mode === "search"
-            ? t("search.resultsFor", { count: results.length, query: debouncedQ })
-            : mode === "discover"
-              ? t("search.browsing", { count: results.length })
-              : t("search.trendingNow")}
+      <div aria-live="polite">
+        {similar.length > 0 && !personMode && (
+          <h2 className="mt-6 text-[1.75rem]">{t("search.didYouMean")}</h2>
+        )}
+      </div>
+      {similar.length > 0 && !personMode && (
+        <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">{similar.map(card)}</div>
+      )}
+
+      <p className="mt-5 text-muted-foreground empty:hidden" aria-live="polite">
+        {similar.length > 0 && !personMode && results.length === 0
+          ? null
+          : personMode
+            ? debouncedQ.length < 2
+              ? t("search.personHint")
+              : t("search.resultsFor", { count: people.length, query: debouncedQ })
+            : mode === "search"
+              ? t("search.resultsFor", { count: results.length, query: debouncedQ })
+              : mode === "discover"
+                ? t("search.browsing", { count: results.length })
+                : t("search.trendingNow")}
       </p>
 
       {activeError && (
@@ -548,13 +572,7 @@ function SearchPage() {
       <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">
         {personMode
           ? people.map((p) => <PersonCard key={p.id} person={p} from={from} />)
-          : results.map((it) => (
-              <TmdbCard
-                key={it.id}
-                item={it}
-                availability={availability[availabilityKey(it.type, it.tmdb_id)]}
-              />
-            ))}
+          : results.map(card)}
       </div>
 
       {/* Carica altri (solo discover) */}
@@ -574,6 +592,7 @@ function SearchPage() {
         !activeError &&
         !personMode &&
         results.length === 0 &&
+        similar.length === 0 &&
         peopleInAll.length === 0 && (
           <p className="mt-6">{t(mode === "search" ? "search.noResults" : "search.noDiscover")}</p>
         )}

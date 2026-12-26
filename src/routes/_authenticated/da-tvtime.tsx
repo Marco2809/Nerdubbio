@@ -532,7 +532,7 @@ function TmdbSearchPicker({
     enabled: term.length >= 2,
     staleTime: 60_000,
   });
-  const results = (search.data?.items ?? [])
+  const results = [...(search.data?.similar ?? []), ...(search.data?.items ?? [])]
     .filter((i: TmdbItem) => !typeFilter || i.type === typeFilter)
     .slice(0, 8);
 
