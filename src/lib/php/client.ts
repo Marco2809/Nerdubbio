@@ -16,7 +16,7 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
-/** Errore HTTP dell'API, con lo stato: solo un 401 vuol dire «sessione finita». */
+/** Errore dell'API, con lo stato HTTP (0 = rete assente): solo un 401 vuol dire «sessione finita». */
 class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -25,19 +25,21 @@ class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-async function api<T = unknown>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+/** Chiamata con il gettone di chi è collegato; ogni errore arriva già nella sua lingua. */
+export async function request(path: string, init: { method: Method; headers?: Record<string, string>; body?: BodyInit }): Promise<Response> {
   const token = getToken();
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  } catch {
+    throw new ApiError(formatApiError('network'), 0);
+  }
 
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let msg = formatApiError('server_error');
     try {
       const body = await res.json();
       const { code, vars } = parseApiErrorBody(body);
@@ -47,6 +49,15 @@ async function api<T = unknown>(path: string, method: Method = 'GET', body?: unk
     }
     throw new ApiError(msg, res.status);
   }
+  return res;
+}
+
+async function api<T = unknown>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+  const res = await request(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;

@@ -22,6 +22,7 @@ import { libraryApi, LIBRARY_QUERY_KEY } from "@/lib/php/library-client";
 import { applyResolvedTvStatuses } from "@/lib/resolve-show-statuses";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Search, UploadCloud } from "lucide-react";
+import { errorText } from "@/lib/php/api-errors";
 import { toast } from "@/lib/toast";
 import { useI18n, pageTitle, translate } from "@/lib/i18n";
 
@@ -274,7 +275,7 @@ function DaTvTimePage() {
       setFileName(null);
       setSummary(null);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t("common.unknownError");
+      const msg = errorText(e, t("common.unknownError"));
       toast.error(t("tvtime.toastImportError"), { description: msg });
     } finally {
       setBusy("idle");

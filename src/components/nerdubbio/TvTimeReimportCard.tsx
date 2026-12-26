@@ -9,6 +9,7 @@ import {
   buildEntriesFromMatches,
   executeTvTimeImport,
 } from "@/lib/tvtime-import-run";
+import { errorText } from "@/lib/php/api-errors";
 import { toast } from "@/lib/toast";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -63,7 +64,7 @@ export function TvTimeReimportCard() {
         total: matches.length,
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("reimport.fileReadError"));
+      toast.error(errorText(e, t("reimport.fileReadError")));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -118,7 +119,7 @@ export function TvTimeReimportCard() {
       setPendingFile(null);
     } catch (e) {
       toast.error(t("reimport.updateError"), {
-        description: e instanceof Error ? e.message : undefined,
+        description: errorText(e, t("common.unknownError")),
       });
     } finally {
       setBusy(false);

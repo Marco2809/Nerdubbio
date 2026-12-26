@@ -879,7 +879,7 @@ export const tmdbAvailability = createServerFn({ method: "POST" })
         // In abbonamento / gratis / con pubblicità: è la risposta migliore.
         const streaming = [...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? [])].map(mapProvider);
         if (streaming.length) {
-          availability[key] = { status: "streaming", providers: streaming.slice(0, 3) };
+          availability[key] = { status: "streaming", providers: streaming };
           return;
         }
 
@@ -1353,8 +1353,25 @@ export interface ShowProgressResult {
   /** Nessun episodio già uscito da recuperare dopo l'ultimo visto. */
   caughtUp: boolean;
   next: NextUnwatchedInfo | null;
+  /** Episodi mai segnati prima dell'ultimo visto. */
+  skipped: number;
   /** Sposta automaticamente in "Vista" se la serie è chiusa e in pari. */
   shouldAutoComplete: boolean;
+}
+
+/** Si contano gli episodi, non i numeri: in certe serie la stagione 2 riparte da 13. */
+function skippedEpisodes(seasons: any[], watched: Set<string>, lastS: number, lastE: number): number {
+  const seen = new Map<number, number>();
+  for (const key of watched) {
+    const season = Number(/^S(\d+)E\d+$/.exec(key)?.[1] ?? 0);
+    seen.set(season, (seen.get(season) ?? 0) + 1);
+  }
+  return seasons.reduce((sum: number, s: any) => {
+    if (s.season_number < 1 || s.season_number > lastS) return sum;
+    const count = Number(s.episode_count ?? 0);
+    const due = s.season_number === lastS ? Math.min(lastE, count) : count;
+    return sum + Math.max(0, due - (seen.get(s.season_number) ?? 0));
+  }, 0);
 }
 
 async function analyzeShowProgress(
@@ -1377,13 +1394,16 @@ async function analyzeShowProgress(
     seriesStatusLabel: "",
     caughtUp: false,
     next: null,
+    skipped: 0,
     shouldAutoComplete: false,
   });
 
   let seriesStatus = "";
+  let seasons: any[] = [];
   try {
     const det = await tmdb<any>(`/tv/${tmdbId}`);
     seriesStatus = det.status ?? "";
+    seasons = det.seasons ?? [];
   } catch {
     return keepCurrent();
   }
@@ -1396,13 +1416,14 @@ async function analyzeShowProgress(
   }
   const seriesEnded = isDeadSeries(seriesStatus);
   const caughtUp = !next?.aired;
+  const frontier = computeWatchFrontier(watched, lastSeason, lastEpisode);
 
   let inferredStatus: ResolvedShowStatus = "watching";
   if (locked) {
     inferredStatus = (currentStatus as ResolvedShowStatus) ?? "watching";
   } else if (!hasProgress) {
     inferredStatus = "plan_to_watch";
-  } else if (hasMoreToWatch(next, computeWatchFrontier(watched, lastSeason, lastEpisode).lastS)) {
+  } else if (hasMoreToWatch(next, frontier.lastS)) {
     inferredStatus = "watching";
   } else {
     // In pari: serie conclusa, cancellata, o stagione nuova non ancora uscita,
@@ -1423,6 +1444,7 @@ async function analyzeShowProgress(
     seriesStatusLabel: formatSeriesStatusLabel(seriesStatus),
     caughtUp,
     next,
+    skipped: skippedEpisodes(seasons, frontier.watched, frontier.lastS, frontier.lastE),
     shouldAutoComplete,
   };
 }
@@ -1537,6 +1559,21 @@ function parseMediaKey(key: string): { type: "movie" | "tv"; tmdbId: number } | 
 
 /** Tutto nella stessa chiamata del dettaglio: disponibilità, parole chiave e trama inglese. */
 const NERDACOLO_APPEND = "watch/providers,keywords,translations";
+
+/**
+ * Per una serata film: niente cortometraggi, spettacoli comici dal vivo e concerti,
+ * che TMDB tiene tra i film. Un titolo messo in lista dall'utente resta.
+ */
+const MIN_FILM_MINUTES = 60;
+/** Parole chiave e unici generi ammessi: Whiplash e A Star Is Born hanno concerti, ma sono film. */
+const LIVE_SHOWS: [RegExp, Set<number>][] = [
+  [/^(stand-?up comedy|stand-?up special|comedy special)$/, new Set([35, 99, 10402, 10770])],
+  [/^(concert|concert film|live performance)$/, new Set([99, 10402, 10770])],
+];
+const notAFilm = (t: TmdbItem) => t.type === "movie"
+  && ((!!t.runtimeMin && t.runtimeMin < MIN_FILM_MINUTES)
+    || LIVE_SHOWS.some(([words, genres]) =>
+      !!t.keywords?.some(k => words.test(k)) && !!t.genreIds?.every(id => genres.has(id))));
 
 /** Disponibilità IT (flatrate/free/ads) dei titoli arricchiti dal Nerdacolo. */
 const providersOf = new WeakMap<object, string[]>();
@@ -1908,6 +1945,7 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       if (!t) return;
       const key = `${t.type}-${t.tmdb_id}`;
       if (exclude.has(key) || key === data.seedKey || !types.includes(t.type)) return;
+      if (notAFilm(t) && !data.watchlistIds?.includes(key)) return;
       const where = uniqueServices(providersOf.get(t) ?? []).filter(name =>
         !data.platforms?.length || providerMatchesUser(name, data.platforms));
       if ((data.streamingOnly || data.platforms?.length) && !where.length) return;

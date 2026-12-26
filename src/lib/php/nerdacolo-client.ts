@@ -23,11 +23,23 @@ export interface GroupVote {
   myVotes: Record<string, 1 | -1>;
 }
 
+/** Votazione ancora aperta in un gruppo. */
+export interface OpenVote {
+  id: string;
+  createdBy: string;
+  isCreator: boolean;
+  voted: boolean;
+}
+
+export const openVoteKey = (groupId: string) => ['nerdacolo-open-vote', groupId] as const;
 export const groupVoteKey = (id: string) => ['nerdacolo-vote', id] as const;
 
 export const nerdacoloApi = {
   createVote(groupId: string, candidates: VoteCandidate[]): Promise<{ id: string }> {
     return api('/api/nerdacolo.php?action=vote_create', 'POST', { group_id: groupId, candidates });
+  },
+  openVote(groupId: string): Promise<{ vote: OpenVote | null }> {
+    return api(`/api/nerdacolo.php?action=vote_open&group_id=${encodeURIComponent(groupId)}`);
   },
   getVote(id: string): Promise<GroupVote> {
     return api(`/api/nerdacolo.php?action=vote_get&id=${encodeURIComponent(id)}`);

@@ -29,6 +29,32 @@ function library_parse_media_key(string $key): ?array {
     return null;
 }
 
+const LIBRARY_STATUSES = ['plan_to_watch', 'watching', 'completed', 'paused', 'dropped'];
+
+function library_valid_media_key(mixed $key): bool {
+    return is_string($key) && preg_match('/^(tv|movie)-\d{1,9}$/D', $key) === 1;
+}
+
+/** Alcune serie usano l'anno come numero di stagione. */
+function library_valid_episode(int $season, int $episode): bool {
+    return (($season >= 0 && $season <= 100) || ($season >= 1900 && $season <= 2100))
+        && $episode >= 1 && $episode <= 9999;
+}
+
+/** Titolo, locandina e anno arrivano dal client e li vedono anche gli altri: solo valori che stanno in tabella. */
+function library_clean_meta(mixed $meta): ?array {
+    if (!is_array($meta)) return null;
+    foreach (['posterUrl', 'backdropUrl'] as $k) {
+        if (!isset($meta[$k])) continue;
+        $ok = is_string($meta[$k]) && strlen($meta[$k]) <= 1000 && str_starts_with($meta[$k], 'https://image.tmdb.org/');
+        if (!$ok) $meta[$k] = null;
+    }
+    if (isset($meta['title'])) $meta['title'] = is_string($meta['title']) ? mb_substr($meta['title'], 0, 255) : null;
+    if (isset($meta['type']) && !in_array($meta['type'], ['tv', 'movie'], true)) $meta['type'] = null;
+    if (isset($meta['year'])) $meta['year'] = is_numeric($meta['year']) ? max(0, min(9999, (int) $meta['year'])) : null;
+    return $meta;
+}
+
 function library_episode_key(int $season, int $episode): string {
     return "S{$season}E{$episode}";
 }
@@ -293,6 +319,23 @@ function library_has_more_to_watch(array $episodes, int $season, int $episode, s
     return false;
 }
 
+/**
+ * Quanti episodi non segnati ci sono prima dell'ultimo visto. Si contano, senza guardare i numeri:
+ * in certe serie la stagione 2 riparte da 13. Stessa regola di skippedEpisodes in tmdb.functions.ts.
+ * $watched = [[stagione, episodio], ...]
+ */
+function library_skipped_episodes(array $episodes, array $watched, int $season, int $episode): int {
+    $total = array_count_values(array_column($episodes, 0));
+    $seen = array_count_values(array_column($watched, 0));
+    $skipped = 0;
+    foreach ($total as $s => $count) {
+        if ($s > $season) continue;
+        $due = $s === $season ? min($episode, $count) : $count;
+        $skipped += max(0, $due - ($seen[$s] ?? 0));
+    }
+    return $skipped;
+}
+
 function library_merge_status(array $existing, array $incoming): ?string {
     if (!isset($incoming['status'])) return null;
     $inc = (string) $incoming['status'];
@@ -390,7 +433,7 @@ function library_sync_episodes(PDO $pdo, string $userId, string $mediaKey, array
         'INSERT INTO user_episodes (user_id, media_key, season, episode, watched_at, watch_count) VALUES (?, ?, ?, ?, ?, ?)'
     );
     foreach ($watchedKeys as $key) {
-        if (!preg_match('/^S(\d+)E(\d+)$/', $key, $m)) continue;
+        if (!is_string($key) || !preg_match('/^S(\d{1,4})E(\d{1,4})$/', $key, $m)) continue;
         $watchedAt = null;
         if (is_array($episodeDates) && isset($episodeDates[$key])) {
             $watchedAt = normalize_datetime($episodeDates[$key]);
@@ -839,7 +882,9 @@ function library_repair_cleanup(PDO $pdo, string $userId, array $keepIds): int {
 function library_bulk_import(PDO $pdo, string $userId, array $entries, bool $withXp, ?array $importPending = null, bool $replaceEpisodes = false, bool $mergeImport = false): array {
     $added = 0;
     foreach ($entries as $e) {
-        if (!is_array($e) || empty($e['id'])) continue;
+        if (!is_array($e) || !library_valid_media_key($e['id'] ?? null)) continue;
+        $e = library_clean_meta($e);
+        if (!in_array($e['status'] ?? null, [...LIBRARY_STATUSES, 'favorite'], true)) unset($e['status']);
         $existing = library_get_entry($pdo, $userId, $e['id']);
         $merged = array_merge($existing, $e);
         if (!empty($existing['addedAt'])) $merged['addedAt'] = $existing['addedAt'];

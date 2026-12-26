@@ -39,11 +39,18 @@ export async function applyShowProgressAfterWatch(opts: {
     return;
   }
 
+  const title = opts.title ?? opts.entry.title ?? opts.t("celebration.untitled");
+
+  // I buchi degli import sono normali; se invece li ha lasciati chi segna, non ha visto tutto.
+  const manual = (opts.entry.source ?? "manual") === "manual";
+  if (manual && result.skipped > 0 && (result.caughtUp || result.shouldAutoComplete)) {
+    toast(title, { description: opts.t("media.skippedEpisodes", { count: result.skipped }), duration: 6000 });
+    return;
+  }
+
   if (result.shouldAutoComplete) {
     await opts.setStatus(opts.entry.id, "completed", opts.meta);
   }
-
-  const title = opts.title ?? opts.entry.title ?? opts.t("celebration.untitled");
 
   // Traguardo? Modal celebrativo. Altrimenti (in pari settimanale) toast leggero.
   const finishedAvailable =

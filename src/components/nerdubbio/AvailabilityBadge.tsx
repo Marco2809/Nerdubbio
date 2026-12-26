@@ -52,7 +52,7 @@ export function AvailabilityBadge({ info }: { info?: AvailabilityInfo }) {
     return (
       <span
         className="flex items-center gap-0.5 rounded-full bg-background/90 p-0.5 pr-1"
-        title={info.providers.map((p) => p.name).join(", ") + (rent ? `, ${t("availability.rent")}` : "")}
+        title={info.providers.slice(0, 3).map((p) => p.name).join(", ") + (rent ? `, ${t("availability.rent")}` : "")}
       >
         {info.providers.slice(0, 2).map((p) =>
           p.logoUrl ? (

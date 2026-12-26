@@ -64,7 +64,7 @@ function show_episodes(int $tmdbId): ?array {
 
 // Entry candidate: tv, watching|completed, con almeno 1 episodio segnato.
 $rows = $pdo->query(
-    'SELECT um.user_id, COALESCE(p.handle, um.user_id) AS handle, um.media_key, um.title, um.status,
+    'SELECT um.user_id, COALESCE(p.handle, um.user_id) AS handle, um.media_key, um.title, um.status, um.source,
             um.current_season, um.current_episode
      FROM user_media um
      LEFT JOIN profiles p ON p.id = um.user_id
@@ -92,14 +92,17 @@ foreach ($rows as $r) {
     $epStmt->execute([$r['user_id'], $r['media_key']]);
     $fs = (int) ($r['current_season'] ?? 0);
     $fe = (int) ($r['current_episode'] ?? 0);
-    foreach ($epStmt->fetchAll() as $e) {
-        $s = (int) $e['season']; $ep = (int) $e['episode'];
+    $seen = $epStmt->fetchAll(PDO::FETCH_NUM);
+    foreach ($seen as $e) {
+        $s = (int) $e[0]; $ep = (int) $e[1];
         if ($s > $fs || ($s === $fs && $ep > $fe)) { $fs = $s; $fe = $ep; }
     }
     if ($fs === 0) continue;
 
     $more = library_has_more_to_watch($eps, $fs, $fe, $today);
     if ($r['status'] === 'watching' && !$more) {
+        // I buchi degli import sono normali; se li ha lasciati chi segna, non ha visto tutto.
+        if ($r['source'] === 'manual' && library_skipped_episodes($eps, $seen, $fs, $fe) > 0) continue;
         $toCompleted++;
         printf("  VISTA      @%-18s %-38s (in pari, niente da continuare)\n", $r['handle'], mb_substr($r['title'] ?? $r['media_key'], 0, 37));
         if ($apply) $upd->execute(['completed', $r['user_id'], $r['media_key']]);

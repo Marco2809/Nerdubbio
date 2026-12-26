@@ -25,7 +25,14 @@ export function formatApiError(code: string, vars?: Record<string, string | numb
   if (translated !== key) return translated;
   // Legacy: messaggio italiano testuale dal server pre-refactor
   if (/[àèéìòù]/i.test(code) || /\s/.test(code)) return code;
-  return code.replace(/_/g, " ");
+  // Codice senza testo: mai mostrarlo, è scritto per chi programma.
+  return translate(getApiLocale(), "apiErrors.server_error");
+}
+
+/** Testo da mostrare: quando manca la rete il browser lancia un TypeError in inglese. */
+export function errorText(e: unknown, fallback: string): string {
+  if (e instanceof TypeError) return formatApiError("network");
+  return e instanceof Error && e.message ? e.message : fallback;
 }
 
 export function parseApiErrorBody(body: unknown): { code: string; vars?: Record<string, string | number> } {

@@ -182,8 +182,8 @@ export function RecapSection({
         if (!ok) return;
       }
       setOpen(true);
-    } catch (e) {
-      toast.error((e as Error).message || t("recap.error"));
+    } catch {
+      toast.error(t("recap.error"));
     } finally {
       setLoading(false);
     }

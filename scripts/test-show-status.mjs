@@ -56,3 +56,12 @@ test("stagione che sta uscendo, in pari: resta in corso", async () => {
 test("in pausa resta in pausa", async () => {
   assert.equal((await check([first, [day(12)]], ["S1E1", "S1E2"], "paused")).inferredStatus, "paused");
 });
+test("stagioni saltate: si contano gli episodi mai segnati", async () => {
+  const r = await check([first, first, first], ["S1E1", "S1E2", "S3E1", "S3E2"]);
+  assert.equal(r.skipped, 2);
+  assert.equal((await check([first, first], ["S1E1", "S1E2", "S2E2"])).skipped, 1);
+});
+test("tutto visto, o stagione 2 numerata da 13: nessun buco", async () => {
+  assert.equal((await check([first, first], ["S1E1", "S1E2", "S2E1", "S2E2"])).skipped, 0);
+  assert.equal((await check([first, first], ["S1E1", "S1E2", "S2E13", "S2E14"])).skipped, 0);
+});

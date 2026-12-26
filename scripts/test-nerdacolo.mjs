@@ -344,3 +344,41 @@ test("serie commoventi: niente gialli o supereroi, anime solo se triste, e si pa
     else delete process.env.TMDB_READ_ACCESS_TOKEN;
   }
 });
+
+test("horror vero: niente commedie, né film né serie", () => {
+  const funny = { ...film(1, 80, "Horror"), genreKeys: ["Horror", "Comedy"] };
+  const series = { ...film(3, 45, "Comedy"), id: "tv-3", type: "tv", seasons: 1, keywords: ["zombie", "slasher"] };
+  const s = start([funny, film(2, 80, "Horror"), series], "surprise");
+  assert.deepEqual(answer(s, "mood-night", "scare").candidates.map(c => c.mediaKey), ["movie-2"]);
+});
+
+test("niente cortometraggi, comici dal vivo e concerti; i film con un concerto e la lista da vedere restano", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = process.env.TMDB_READ_ACCESS_TOKEN;
+  process.env.TMDB_READ_ACCESS_TOKEN = "test";
+  // [durata, generi, parole chiave]
+  const films = {
+    1: [90, [35], []], 2: [9, [35, 16], []], 3: [70, [35], ["stand-up comedy"]], 4: [130, [10402, 99], ["concert film"]],
+    5: [107, [18, 10402], ["concert"]], 6: [109, [35, 18], ["stand-up comedy"]], 7: [0, [35], []], 8: [9, [35], []], 9: [59, [35], []],
+  };
+  globalThis.fetch = async url => {
+    const path = url.pathname;
+    if (path.includes("/discover/")) return Response.json({ results: Object.keys(films).filter(id => id !== "8").map(id => ({ id: Number(id), title: "Film " + id, vote_count: 900, vote_average: 7 })) });
+    const id = Number(path.match(/\/movie\/(\d+)$/)?.[1]);
+    if (!films[id]) return Response.json({ results: [] });
+    const [runtime, genres, keywords] = films[id];
+    return Response.json({ id, title: "Film " + id, genres: genres.map(g => ({ id: g, name: "G" + g })), release_date: "2020-03-01", runtime,
+      keywords: { keywords: keywords.map(name => ({ id: 1, name })) },
+      "watch/providers": { results: { IT: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] } } } });
+  };
+  try {
+    for (const mood of ["laugh", undefined]) {
+      const items = await fetchDubbioPool("movie", { ...profile, watchlistIds: ["movie-8"] }, mood, "fr-FR");
+      assert.deepEqual(items.map(i => i.tmdb_id).sort(), [1, 5, 6, 7, 8], mood ?? "dado");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;
+    else delete process.env.TMDB_READ_ACCESS_TOKEN;
+  }
+});

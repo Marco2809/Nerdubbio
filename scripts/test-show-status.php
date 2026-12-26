@@ -16,3 +16,16 @@ foreach ($cases as $name => [$expected, $episodes, $season, $episode]) {
     if (library_has_more_to_watch($episodes, $season, $episode, $today) !== $expected) throw new RuntimeException($name);
     echo "OK  $name\n";
 }
+
+$s123 = [[1, 1, $today], [1, 2, $today], [2, 1, $today], [2, 2, $today], [3, 1, $today], [3, 2, $today]];
+$skipped = [
+    'Stagione 2 saltata' => [2, $s123, [[1, 1], [1, 2], [3, 1], [3, 2]], 3, 2],
+    'Episodio saltato nella stagione in corso' => [1, $s123, [[1, 1], [1, 2], [2, 2]], 2, 2],
+    'Tutto visto' => [0, $s123, [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2]], 3, 2],
+    'Stagione 2 numerata da 13' => [0, $s123, [[1, 1], [1, 2], [2, 13], [2, 14]], 2, 14],
+    'Speciali: non contano' => [0, $s123, [[0, 1], [1, 1], [1, 2]], 1, 2],
+];
+foreach ($skipped as $name => [$expected, $episodes, $watched, $season, $episode]) {
+    if (library_skipped_episodes($episodes, $watched, $season, $episode) !== $expected) throw new RuntimeException($name);
+    echo "OK  $name\n";
+}

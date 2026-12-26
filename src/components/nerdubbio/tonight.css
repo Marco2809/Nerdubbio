@@ -557,6 +557,11 @@
   .entries > * + * {
     border-top: 1px solid var(--border);
   }
+  /* Il riquadro taglia ciò che sporge: il contorno sta dentro la riga. */
+  .entries > :focus-visible {
+    outline-offset: -4px;
+    border-radius: 16px;
+  }
 
   /* Scheda titolo, episodio e persona. */
   .cover {

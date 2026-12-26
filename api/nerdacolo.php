@@ -91,6 +91,27 @@ if ($action === 'vote_create') {
     json_out(['id' => $id]);
 }
 
+// --- Votazione ancora aperta nel gruppo, la più recente (o null) -----------
+if ($action === 'vote_open') {
+    $groupId = (string) ($_GET['group_id'] ?? '');
+    if ($groupId === '' || !nv_is_member($pdo, $groupId, $uid)) api_err('not_group_member', 403);
+    $s = $pdo->prepare(
+        'SELECT s.id, COALESCE(p.display_name, p.handle) AS creator, s.created_by,
+                EXISTS (SELECT 1 FROM nerdacolo_votes v WHERE v.session_id = s.id AND v.user_id = ?) AS voted
+         FROM nerdacolo_vote_sessions s LEFT JOIN profiles p ON p.id = s.created_by
+         WHERE s.group_id = ? AND s.expires_at > NOW()
+         ORDER BY s.created_at DESC LIMIT 1'
+    );
+    $s->execute([$uid, $groupId]);
+    $row = $s->fetch();
+    json_out(['vote' => $row ? [
+        'id'        => $row['id'],
+        'createdBy' => $row['creator'],
+        'isCreator' => $row['created_by'] === $uid,
+        'voted'     => (bool) $row['voted'],
+    ] : null]);
+}
+
 // --- Stato della votazione (candidati, conteggi, miei voti) --------------
 if ($action === 'vote_get') {
     $row = nv_load_session($pdo, (string) ($_GET['id'] ?? ''), $uid);

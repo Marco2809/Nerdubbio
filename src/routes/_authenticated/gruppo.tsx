@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
+import { ChevronRight, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { AppShell } from "@/components/nerdubbio/AppShell";
 import { CardDeck } from "@/components/nerdubbio/Cards";
 import { ConfirmDialog } from "@/components/nerdubbio/ConfirmDialog";
 import { PersonLabel, personName } from "@/components/nerdubbio/PersonRow";
 import { pageTitle, useI18n } from "@/lib/i18n";
+import { nerdacoloApi, openVoteKey } from "@/lib/php/nerdacolo-client";
 import {
   SOCIAL_FRIENDS_KEY,
   SOCIAL_GROUPS_KEY,
@@ -32,6 +33,15 @@ function GroupPage() {
   const query = useQuery({ queryKey: SOCIAL_GROUPS_KEY, queryFn: () => socialApi.groups() });
   const groups = query.data?.groups ?? [];
   const active = groups.find((g) => g.id === activeId) ?? groups[0] ?? null;
+
+  const activeGroup = active?.id ?? "";
+  const vote = useQuery({
+    queryKey: openVoteKey(activeGroup),
+    queryFn: () => nerdacoloApi.openVote(activeGroup),
+    enabled: !!activeGroup,
+    refetchOnMount: "always",
+    refetchInterval: 30_000,
+  }).data?.vote;
 
   const change = useMutation({
     mutationFn: (fn: () => Promise<Groups>) => fn(),
@@ -97,6 +107,18 @@ function GroupPage() {
 
       {active && (
         <>
+          {vote && (
+            <Link
+              to="/voto/$id"
+              params={{ id: vote.id }}
+              className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2 text-left font-bold"
+            >
+              {vote.voted || vote.isCreator
+                ? t("gruppo.voteOpen")
+                : t("gruppo.voteWaiting", { name: vote.createdBy })}
+              <ChevronRight className="size-5 shrink-0 text-accent" aria-hidden />
+            </Link>
+          )}
           <Link to="/dubbio" search={{ group: active.id }} className="bleed mt-3 block">
             <CardDeck />
             <span className="btn-main relative z-10">{t("gruppo.dubbioCta")}</span>

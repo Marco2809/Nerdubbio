@@ -10,6 +10,26 @@ $body   = body();
 $jwt    = require_auth();
 $userId = (string) $jwt['sub'];
 
+function body_media_key(array $body): string {
+    $id = $body['id'] ?? '';
+    if ($id === '') api_err('missing_id', 400);
+    if (!library_valid_media_key($id)) api_err('invalid_media', 400);
+    return $id;
+}
+
+function body_status(mixed $status): string {
+    if (!in_array($status, LIBRARY_STATUSES, true)) api_err('invalid_action', 400);
+    return $status;
+}
+
+/** @return array{int, int} stagione ed episodio */
+function body_episode(array $body): array {
+    $season = (int) ($body['season'] ?? 0);
+    $episode = (int) ($body['episode'] ?? 0);
+    if (!library_valid_episode($season, $episode)) api_err('invalid_media', 400);
+    return [$season, $episode];
+}
+
 if ($action === 'get') {
     json_out(library_fetch_state($pdo, $userId));
 }
@@ -19,93 +39,85 @@ if ($action === 'patch_settings') {
 }
 
 if ($action === 'add_to_list') {
-    $id = (string) ($body['id'] ?? '');
-    $status = (string) ($body['status'] ?? 'plan_to_watch');
-    if ($id === '') api_err('missing_id', 400);
-    json_out(library_add_to_list($pdo, $userId, $id, $status, $body['meta'] ?? null));
+    $id = body_media_key($body);
+    $status = body_status($body['status'] ?? 'plan_to_watch');
+    json_out(library_add_to_list($pdo, $userId, $id, $status, library_clean_meta($body['meta'] ?? null)));
 }
 
 if ($action === 'set_status') {
-    $id = (string) ($body['id'] ?? '');
-    $status = (string) ($body['status'] ?? 'plan_to_watch');
-    if ($id === '') api_err('missing_id', 400);
-    json_out(library_set_status($pdo, $userId, $id, $status, is_array($body['meta'] ?? null) ? $body['meta'] : null));
+    $id = body_media_key($body);
+    $status = body_status($body['status'] ?? 'plan_to_watch');
+    json_out(library_set_status($pdo, $userId, $id, $status, library_clean_meta($body['meta'] ?? null)));
 }
 
 if ($action === 'set_favorite') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_set_favorite(
         $pdo,
         $userId,
         $id,
         !empty($body['favorite']),
-        is_array($body['meta'] ?? null) ? $body['meta'] : null,
+        library_clean_meta($body['meta'] ?? null),
     ));
 }
 
 if ($action === 'remove_from_list') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_remove_from_list($pdo, $userId, $id));
 }
 
 if ($action === 'dismiss') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_dismiss($pdo, $userId, $id));
 }
 
 if ($action === 'toggle_episode') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
+    [$season, $episode] = body_episode($body);
     json_out(library_toggle_episode(
         $pdo,
         $userId,
         $id,
-        (int) ($body['season'] ?? 0),
-        (int) ($body['episode'] ?? 0),
+        $season,
+        $episode,
         (int) ($body['episodesPerSeason'] ?? 1),
         (int) ($body['totalSeasons'] ?? 1),
-        is_array($body['meta'] ?? null) ? $body['meta'] : null,
+        library_clean_meta($body['meta'] ?? null),
         !empty($body['unwatch']),
     ));
 }
 
 if ($action === 'log_movie_watch') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_log_movie_watch(
         $pdo,
         $userId,
         $id,
-        is_array($body['meta'] ?? null) ? $body['meta'] : null,
+        library_clean_meta($body['meta'] ?? null),
     ));
 }
 
 if ($action === 'mark_all_watched') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_mark_all_watched(
         $pdo,
         $userId,
         $id,
         is_array($body['seasons'] ?? null) ? $body['seasons'] : [],
         !empty($body['onlyAired']),
-        $body['meta'] ?? null,
+        library_clean_meta($body['meta'] ?? null),
         !array_key_exists('complete', $body) || !empty($body['complete']),
     ));
 }
 
 if ($action === 'clear_watched') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
-    json_out(library_clear_watched($pdo, $userId, $id, $body['restoreStatus'] ?? null));
+    $id = body_media_key($body);
+    $restore = isset($body['restoreStatus']) ? body_status($body['restoreStatus']) : null;
+    json_out(library_clear_watched($pdo, $userId, $id, $restore));
 }
 
 if ($action === 'set_rating') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     // Voto 0.5–10 arrotondato al mezzo punto.
     $rating = null;
     if (array_key_exists('rating', $body) && $body['rating'] !== null) {
@@ -116,20 +128,19 @@ if ($action === 'set_rating') {
 }
 
 if ($action === 'set_notes') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
     json_out(library_set_notes($pdo, $userId, $id, (string) ($body['notes'] ?? '')));
 }
 
 if ($action === 'set_reaction') {
-    $id = (string) ($body['id'] ?? '');
-    if ($id === '') api_err('missing_id', 400);
+    $id = body_media_key($body);
+    [$season, $episode] = body_episode($body);
     json_out(library_set_reaction(
         $pdo,
         $userId,
         $id,
-        (int) ($body['season'] ?? 0),
-        (int) ($body['episode'] ?? 0),
+        $season,
+        $episode,
         isset($body['emoji']) ? (string) $body['emoji'] : null,
     ));
 }

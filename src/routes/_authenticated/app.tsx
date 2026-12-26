@@ -5,8 +5,9 @@ import { useUserStore, type UserMediaEntry } from "@/lib/user-store";
 import { isMediaAlreadyWatched } from "@/lib/library-display";
 import { Check, ChevronRight, Download } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { tmdbTrending, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
-import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
+import { tmdbAvailability, tmdbTrending, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
+import { useTmdbLocale, useTmdbRegion } from "@/lib/tmdb/use-tmdb-locale";
+import { providerMatchesUser } from "@/lib/platforms";
 import { HomeNextEpisodesSection } from "@/components/nerdubbio/HomeNextEpisodesSection";
 import { FriendRecommendationsSection } from "@/components/nerdubbio/FriendRecommendationsSection";
 import { SentRecommendationsNotice } from "@/components/nerdubbio/SentRecommendationsNotice";
@@ -71,6 +72,7 @@ function HomeDashboard() {
   const { state, loading, addToList } = useUserStore();
   const { user } = useAuthUser();
   const locale = useTmdbLocale();
+  const region = useTmdbRegion();
   const navigate = useNavigate();
   useEffect(() => {
     if (loading) return;
@@ -88,8 +90,16 @@ function HomeDashboard() {
   }, [state.media]);
 
   const trending = useQuery({
-    queryKey: ["tmdb", "trending", locale],
-    queryFn: () => tmdbTrending({ data: { window: "week", locale } }),
+    queryKey: ["tmdb", "trending", locale, region],
+    // Insieme alla disponibilità, così la carta non cambia sotto gli occhi.
+    queryFn: async () => {
+      const { items } = await tmdbTrending({ data: { window: "week", locale } });
+      const ids = (items as TmdbItem[]).map((it) => ({ type: it.type, tmdbId: it.tmdb_id }));
+      const { availability } = await tmdbAvailability({ data: { items: ids, region } }).catch(
+        () => ({ availability: {} as Awaited<ReturnType<typeof tmdbAvailability>>["availability"] }),
+      );
+      return { items: items as TmdbItem[], availability };
+    },
     staleTime: 1000 * 60 * 30,
   });
 
@@ -100,11 +110,20 @@ function HomeDashboard() {
     refetchInterval: q => q.state.data?.session?.matches === null ? 15000 : false,
     retry: false,
   }).data?.session;
-  const trendingItems = ((trending.data?.items ?? []) as TmdbItem[]).filter(
+  const trendingItems = (trending.data?.items ?? []).filter(
     it => !isMediaAlreadyWatched(state.media[it.id]) && !state.dismissed.includes(it.id),
   );
   const genreFor = (item: TmdbItem) => item.genres?.find(g => state.favoriteGenres?.includes(g));
-  const personalized = trendingItems.filter(genreFor);
+  // «Scelto per te» solo se si può vedere stasera: in streaming, sui servizi scelti se ce ne sono.
+  const watchable = (item: TmdbItem) => {
+    const info = trending.data?.availability[item.id];
+    return (
+      info?.status === "streaming" &&
+      (!state.platforms?.length ||
+        info.providers.some((p) => providerMatchesUser(p.name, state.platforms!)))
+    );
+  };
+  const personalized = trendingItems.filter((item) => genreFor(item) && watchable(item));
   const from = useReturnPath();
 
   const [tonight, setTonight] = useState<TonightPick | null>(null);

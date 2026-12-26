@@ -1,10 +1,23 @@
 <?php
 
+/** Nomi utente che farebbero passare una persona per chi gestisce il sito («admin_1» compreso). */
+function handle_reserved(string $handle): bool {
+    static $reserved = [
+        'admin', 'admins', 'administrator', 'amministratore', 'amministrazione', 'moderator', 'moderators',
+        'moderatore', 'moderatori', 'moderazione', 'mod', 'mods', 'staff', 'team', 'support', 'supporto',
+        'assistenza', 'help', 'info', 'official', 'ufficiale', 'system', 'sistema', 'root', 'security',
+        'sicurezza', 'privacy', 'cocoon',
+    ];
+    $plain = preg_replace('/[0-9_]+/', '', strtolower($handle));
+    return in_array($plain, $reserved, true) || str_contains($plain, 'nerdubbio') || str_contains($plain, 'nerdacolo');
+}
+
 function make_unique_handle(PDO $pdo, string $seed): string {
     $plain = Normalizer::normalize($seed, Normalizer::FORM_D) ?: $seed;
     $base = preg_replace('/[^a-z0-9_]/', '', strtolower($plain)) ?? '';
     if (strlen($base) < 3) $base = 'nerd' . $base;
     if (strlen($base) > 20) $base = substr($base, 0, 20);
+    if (handle_reserved($base)) $base = 'nerd';
 
     $candidate = $base;
     $suffix = 0;

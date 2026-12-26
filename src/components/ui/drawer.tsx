@@ -3,11 +3,17 @@ import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
 
+// autoFocus: vaul lo spegne, e da tastiera il fuoco resterebbe sulla pagina sotto.
 const Drawer = ({
   shouldScaleBackground = true,
+  autoFocus = true,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
+  <DrawerPrimitive.Root
+    shouldScaleBackground={shouldScaleBackground}
+    autoFocus={autoFocus}
+    {...props}
+  />
 );
 Drawer.displayName = "Drawer";
 

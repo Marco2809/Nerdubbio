@@ -199,6 +199,10 @@ if ($action === 'profile') {
             $dup = $pdo->prepare('SELECT 1 FROM profiles WHERE handle = ? AND id != ?');
             $dup->execute([$handle, $jwt['sub']]);
             if ($dup->fetch()) api_err('handle_taken', 409);
+            // Chi ha già un nome riservato può tenerlo.
+            if (handle_reserved($handle) && $handle !== (fetch_profile($pdo, $jwt['sub'])['handle'] ?? null)) {
+                api_err('handle_taken', 409);
+            }
         }
         $sets[] = "`$k` = ?";
         $vals[] = $body[$k];
