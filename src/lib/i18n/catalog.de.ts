@@ -567,7 +567,7 @@ export default {
     seasonTitle: "Staffel geschafft",
     nextSeasonBody: "Du hast alles gesehen, was von {{title}} erschienen ist. Die nächste Folge kommt am {{date}}.",
     caughtUpTitle: "Du bist auf dem Laufenden",
-    caughtUpBody: "Du hast alles gesehen, was von {{title}} erschienen ist. Vorerst gilt sie als gesehen; mit einem neuen Termin kommt sie zurück.",
+    caughtUpBody: "Du hast alles gesehen, was von {{title}} erschienen ist. Vorerst gilt sie als gesehen; sobald eine neue Folge erscheint, kommt sie zurück.",
     close: "Super",
     draw: "Etwas anderes ziehen",
     untitled: "dieser Serie",

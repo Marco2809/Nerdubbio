@@ -565,7 +565,7 @@ export default {
     seasonTitle: "Season finished",
     nextSeasonBody: "You've seen everything out so far of {{title}}. The next episode is out on {{date}}.",
     caughtUpTitle: "You're all caught up",
-    caughtUpBody: "You've seen everything out so far of {{title}}. It moves to watched for now and comes back when there's a new date.",
+    caughtUpBody: "You've seen everything out so far of {{title}}. It moves to watched for now and comes back when a new episode is out.",
     close: "Great",
     draw: "Draw something else",
     untitled: "this series",

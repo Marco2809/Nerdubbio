@@ -32,6 +32,17 @@ export function isEpisodeAfter(season: number, episode: number, lastS: number, l
   return season > lastS || (season === lastS && episode > lastE);
 }
 
+/**
+ * C'è qualcosa da continuare: un episodio già uscito, o il prossimo della stagione che sta
+ * uscendo. Una stagione nuova solo annunciata non basta: si aspetta il suo primo episodio.
+ */
+export function hasMoreToWatch(
+  next: Pick<NextUnwatchedInfo, "aired" | "airDate" | "season"> | null,
+  lastSeason: number | undefined,
+): boolean {
+  return !!next && (next.aired || (!!next.airDate && next.season === lastSeason));
+}
+
 /** Serie in corso più rilevante per la card home (ultima attività o progresso). */
 export function pickFeaturedWatchingShow(
   media: Record<string, UserMediaEntry>,

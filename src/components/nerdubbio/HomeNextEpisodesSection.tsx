@@ -5,7 +5,9 @@ import { useUserStore, type MediaMeta, type UserMediaEntry } from "@/lib/user-st
 import {
   HOME_NEXT_EPISODES_DISPLAY,
   HOME_NEXT_EPISODES_LIMIT,
+  hasMoreToWatch,
   listTvShowsForNextEpisode,
+  maxWatchedFrontier,
   tmdbIdFromMediaKey,
 } from "@/lib/next-episode";
 import { nextEpisodeQuery } from "@/lib/next-episode-query";
@@ -106,7 +108,7 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
     for (const [i, q] of nextQueries.entries()) {
       const pending = marked[inProgress[i]!.id];
       const row = q.data ?? (q.isLoading ? pending : undefined);
-      if (!row) continue;
+      if (!row || !hasMoreToWatch(row.next, maxWatchedFrontier(row.entry)?.season)) continue;
       const tmdbId = tmdbIdFromMediaKey(row.entry.id);
       if (!tmdbId) continue;
       out.push({ ...row, tmdbId });
@@ -116,7 +118,7 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
     //   1) sto guardando ORA + non preferito
     //   2) episodi usciti da vedere + preferito   (arretrato, non in binge attivo)
     //   3) episodi usciti da vedere + non preferito
-    //   4) futuri (premiere / con data)
+    //   4) il prossimo della stagione che sta uscendo
     // Dentro ogni fascia "uscita" → più recente in cima; nei futuri → data più vicina.
     const now = Date.now();
     const RECENT_MS = 14 * 86_400_000;

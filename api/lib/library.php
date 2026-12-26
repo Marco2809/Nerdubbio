@@ -279,6 +279,20 @@ function library_entry_episode_dates(array $entry): ?array {
     return is_array($dates) && $dates ? $dates : null;
 }
 
+/**
+ * C'è qualcosa da continuare dopo l'ultimo episodio visto: un episodio già uscito, o il
+ * prossimo della stagione che sta uscendo. Una stagione nuova solo annunciata non basta.
+ * Stessa regola di hasMoreToWatch in src/lib/next-episode.ts.
+ * $episodes = [[stagione, episodio, data|null], ...]
+ */
+function library_has_more_to_watch(array $episodes, int $season, int $episode, string $today): bool {
+    foreach ($episodes as [$s, $e, $air]) {
+        if ($air === null || $s < $season || ($s === $season && $e <= $episode)) continue;
+        if ($air <= $today || $s === $season) return true;
+    }
+    return false;
+}
+
 function library_merge_status(array $existing, array $incoming): ?string {
     if (!isset($incoming['status'])) return null;
     $inc = (string) $incoming['status'];

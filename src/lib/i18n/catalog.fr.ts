@@ -566,7 +566,7 @@ export default {
     seasonTitle: "Saison terminée",
     nextSeasonBody: "Tu as vu tout ce qui est sorti de {{title}}. Le prochain épisode sort le {{date}}.",
     caughtUpTitle: "Tu es à jour",
-    caughtUpBody: "Tu as vu tout ce qui est sorti de {{title}}. Elle passe dans les vus et reviendra dès qu'il y aura une date.",
+    caughtUpBody: "Tu as vu tout ce qui est sorti de {{title}}. Elle passe dans les vus et reviendra dès qu'un nouvel épisode sortira.",
     close: "Super",
     draw: "Pioche autre chose",
     untitled: "cette série",

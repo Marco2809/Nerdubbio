@@ -1,12 +1,13 @@
 <?php
 // Riallinea gli stati delle serie di TUTTI gli utenti al calendario TMDB.
 // Stessa regola dell'app, bidirezionale:
-//   - "in corso"  -> "vista"    se in pari e niente in calendario (nessun
-//                                episodio uscito dopo l'ultimo visto, nessun
-//                                episodio futuro con data)
-//   - "vista"     -> "in corso" se dopo l'ultimo visto c'è un episodio uscito
-//                                O anche solo annunciato con una data futura
-//                                (coerente col real-time: "la sto aspettando")
+//   - "in corso"  -> "vista"    se in pari: niente di uscito dopo l'ultimo visto
+//                                e nessun altro episodio con data nella stagione
+//                                che sta uscendo
+//   - "vista"     -> "in corso" se dopo l'ultimo visto è uscito un episodio, o la
+//                                stagione che sta uscendo ne ha un altro con data.
+//                                Una stagione nuova solo annunciata non basta:
+//                                si aspetta il primo episodio
 // Non tocca mai: pausa, abbandonate, da-vedere, entry senza episodi segnati
 // (stati impostati a mano restano tali).
 //
@@ -20,6 +21,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit('cli only'); }
 
 require_once __DIR__ . '/../api/lib/helpers.php';
 require_once __DIR__ . '/../api/lib/db.php';
+require_once __DIR__ . '/../api/lib/library.php';
 
 $apply = in_array('--apply', $argv, true);
 $tmdbKey = app_config('tmdb_api_key');
@@ -96,20 +98,14 @@ foreach ($rows as $r) {
     }
     if ($fs === 0) continue;
 
-    $airedAfter = false; $datedFuture = false;
-    foreach ($eps as [$s, $e, $air]) {
-        if (!($s > $fs || ($s === $fs && $e > $fe))) continue;
-        if ($air !== null && $air <= $today) { $airedAfter = true; break; }
-        if ($air !== null && $air > $today) $datedFuture = true;
-    }
-
-    if ($r['status'] === 'watching' && !$airedAfter && !$datedFuture) {
+    $more = library_has_more_to_watch($eps, $fs, $fe, $today);
+    if ($r['status'] === 'watching' && !$more) {
         $toCompleted++;
-        printf("  VISTA      @%-18s %-38s (in pari, niente in calendario)\n", $r['handle'], mb_substr($r['title'] ?? $r['media_key'], 0, 37));
+        printf("  VISTA      @%-18s %-38s (in pari, niente da continuare)\n", $r['handle'], mb_substr($r['title'] ?? $r['media_key'], 0, 37));
         if ($apply) $upd->execute(['completed', $r['user_id'], $r['media_key']]);
-    } elseif ($r['status'] === 'completed' && ($airedAfter || $datedFuture)) {
+    } elseif ($r['status'] === 'completed' && $more) {
         $toWatching++;
-        $why = $airedAfter ? "uscito un episodio dopo S{$fs}E{$fe}" : "nuovo episodio annunciato dopo S{$fs}E{$fe}";
+        $why = "altri episodi dopo S{$fs}E{$fe}";
         printf("  IN CORSO   @%-18s %-38s (%s)\n", $r['handle'], mb_substr($r['title'] ?? $r['media_key'], 0, 37), $why);
         if ($apply) $upd->execute(['watching', $r['user_id'], $r['media_key']]);
     }

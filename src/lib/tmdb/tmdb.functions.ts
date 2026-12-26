@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { hasMoreToWatch } from "@/lib/next-episode";
 import { tmdbGenreIds, genreNamesFromIds } from "@/lib/recommendation/genre-map";
 import { tmdbToCatalogItem } from "@/lib/recommendation/tmdb-catalog";
 import { providerMatchesUser, streamingOffers, uniqueServices } from "@/lib/platforms";
@@ -1401,16 +1402,12 @@ async function analyzeShowProgress(
     inferredStatus = (currentStatus as ResolvedShowStatus) ?? "watching";
   } else if (!hasProgress) {
     inferredStatus = "plan_to_watch";
-  } else if (next?.aired) {
-    // C'è un episodio già uscito da vedere.
-    inferredStatus = "watching";
-  } else if (next?.airDate) {
-    // Episodio futuro con data: la stai aspettando, resta in corso.
+  } else if (hasMoreToWatch(next, computeWatchFrontier(watched, lastSeason, lastEpisode).lastS)) {
     inferredStatus = "watching";
   } else {
-    // In pari e NIENTE in calendario: serie conclusa, cancellata, o stagione
-    // solo annunciata senza date. Tenerla "in corso" intasa la lista — va in
-    // Vista; quando usciranno date/episodi il sync la riporta in corso.
+    // In pari: serie conclusa, cancellata, o stagione nuova non ancora uscita,
+    // anche se ha già una data. Tenerla "in corso" intasa la lista: va in Vista
+    // e il sync la riporta in corso quando esce il primo episodio.
     inferredStatus = "completed";
   }
 
