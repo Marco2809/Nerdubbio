@@ -1699,6 +1699,27 @@ function moodKeywordIds(mood: string): Promise<number[]> {
   return ids;
 }
 
+/** Azione, horror, thriller, crime, mistero: anche se c'è un lutto, non si guardano per piangere. */
+const NOT_SAD = new Set([27, 28, 53, 80, 9648]);
+
+/**
+ * I film commoventi che l'utente ha già visto. La libreria non dice il tono, quindi si
+ * parte dall'elenco TMDB dei film commoventi e si tengono i suoi: un campione dei visti
+ * qualsiasi porta quasi solo ad azione e commedie.
+ */
+async function sadMoviesSeen(tone: number[], genres: number[], liked: Set<string>) {
+  const found = await Promise.all(Array.from({ length: 12 }, (_, i) => tmdb<any>("/discover/movie", {
+    include_adult: "false", with_keywords: tone.join("|"), with_genres: genres.join("|"),
+    sort_by: "vote_count.desc", page: i + 1,
+  }).catch(() => ({ results: [] }))));
+  return found
+    .flatMap(res => res.results ?? [])
+    .filter((r: any) => r.title && liked.has(`movie-${r.id}`) && !(r.genre_ids ?? []).some((id: number) => NOT_SAD.has(id)))
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 30)
+    .map((r: any) => ({ key: `movie-${r.id}`, title: String(r.title), weight: 1.5, type: "movie" as const, tmdbId: Number(r.id) }));
+}
+
 type MoodRow = {
   r: any;
   type: "movie" | "tv";
@@ -1721,6 +1742,7 @@ async function moodRows(o: {
   exclude: Set<string>;
   providerIds?: Set<number>;
   tasteSeeds?: { key: string; title: string; weight: number }[];
+  dislikedIds?: string[];
   watchlistIds?: string[];
 }) {
   const rows = new Map<string, MoodRow>();
@@ -1737,11 +1759,21 @@ async function moodRows(o: {
   const genres = { movie: tmdbGenreIds(o.genreNames, "movie"), tv: tmdbGenreIds(o.genreNames, "tv") };
   const none = () => ({ results: [] });
 
-  const seeds = (o.tasteSeeds ?? []).flatMap(seed => {
+  let seeds = (o.tasteSeeds ?? []).flatMap(seed => {
     const media = parseMediaKey(seed.key);
     return media && o.types.includes(media.type) ? [{ ...seed, ...media }] : [];
   });
   const tone = await moodKeywordIds(o.mood).catch(() => []);
+  if (o.mood === "cry" && tone.length && seeds.some(s => s.type === "movie")) {
+    const disliked = new Set(o.dislikedIds);
+    const own = await sadMoviesSeen(tone, genres.movie, new Set([...o.exclude].filter(k => !disliked.has(k))));
+    // Un voto alto o una revisione contano ancora di più.
+    const known = new Map(seeds.map(s => [s.key, s.weight]));
+    const sad = own.map(s => ({ ...s, weight: Math.max(s.weight, known.get(s.key) ?? 0) }));
+    // Con abbastanza film commoventi gli altri confondono: Top Gun non dice cosa ti fa piangere.
+    const keys = new Set(sad.map(s => s.key));
+    seeds = [...sad, ...seeds.filter(s => s.type === "tv" || (sad.length < 8 && !keys.has(s.key)))];
+  }
   const where = {
     watch_region: "IT",
     with_watch_monetization_types: "flatrate|free|ads",
@@ -1832,6 +1864,8 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
           title: z.string().max(255),
           weight: z.number().min(0).max(3),
         })).max(60).optional(),
+        /** Visti ma non piaciuti: restano fuori dai consigli e non dicono niente dei gusti. */
+        dislikedIds: z.array(z.string()).optional(),
         streamingOnly: z.boolean().optional(),
         watchlistIds: z.array(z.string()).optional(),
         highlyRatedIds: z.array(z.string()).optional(),

@@ -215,6 +215,7 @@ test("i gusti si capiscono dai titoli visti, non solo dai voti", () => {
   };
   const user = buildNerdacoloUserContext({ ...profile, dismissed: [], media });
   assert.deepEqual(user.tasteSeeds.map(s => [s.key, s.weight]).sort(), [["movie-1", 3], ["movie-2", 1], ["tv-7", 1]]);
+  assert.deepEqual(user.dislikedIds, ["movie-3", "movie-5"]);
   assert.equal(user.eraFrom.movie, undefined, "con pochi titoli non si indovina l'epoca");
   const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["movie-" + i, { status: "completed", title: "F" + i, year: 1990 + i }]));
   assert.equal(buildNerdacoloUserContext({ ...profile, dismissed: [], media: many }).eraFrom.movie, 1994);
@@ -260,6 +261,44 @@ test("la raccolta parte dai titoli visti e scarta voti deboli e titoli non trado
     const kin = items.find(i => i.tmdb_id === 41);
     assert.deepEqual(kin.links, [{ key: "movie-500", title: "Già visto" }]);
     assert.ok(kin.affinity > 0.6 && !items.find(i => i.tmdb_id === 44).affinity);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;
+    else delete process.env.TMDB_READ_ACCESS_TOKEN;
+  }
+});
+
+test("per commuoversi si parte dai film commoventi già visti, non dagli altri", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = process.env.TMDB_READ_ACCESS_TOKEN;
+  process.env.TMDB_READ_ACCESS_TOKEN = "test";
+  const row = (id, genre_ids = [18]) => ({ id, title: "Film " + id, vote_count: 900, vote_average: 7.4, genre_ids });
+  const asked = [];
+  globalThis.fetch = async url => {
+    const path = url.pathname, q = url.searchParams;
+    if (path.endsWith("/search/keyword")) return Response.json({ results: [{ id: 7, name: q.get("query") }] });
+    const from = path.match(/\/movie\/(\d+)\/recommendations$/);
+    if (from) { asked.push(Number(from[1])); return Response.json({ results: [row(1000 + Number(from[1]))] }); }
+    // L'elenco dei commoventi non guarda dove si vedono: 601-608 visti, 609 lasciato a metà, 610 thriller, 611 mai visto.
+    if (path.includes("/discover/") && !q.get("watch_region"))
+      return Response.json({ results: q.get("page") === "1" ? [601, 602, 603, 604, 605, 606, 607, 608, 609, 611].map(id => row(id)).concat(row(610, [18, 53])) : [] });
+    if (!path.match(/\/movie\/\d+$/)) return Response.json({ results: [] });
+    const id = Number(path.split("/").at(-1));
+    return Response.json({ id, title: "Film " + id, genres: [{ id: 18, name: "Drama" }], release_date: "2020-03-01", runtime: 90,
+      "watch/providers": { results: { IT: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] } } } });
+  };
+  try {
+    const user = {
+      ...profile, seenIds: [500, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610].map(id => "movie-" + id), dislikedIds: ["movie-609"],
+      tasteSeeds: [{ key: "movie-500", title: "Azione", weight: 3 }, { key: "movie-601", title: "Film 601", weight: 3 }],
+    };
+    const items = await fetchDubbioPool("movie", user, "cry", "it");
+    assert.deepEqual(asked.sort(), [601, 602, 603, 604, 605, 606, 607, 608]);
+    const affinity = id => items.find(i => i.tmdb_id === id).affinity;
+    assert.ok(affinity(1601) > affinity(1602), "il film votato alto conta di più");
+    asked.length = 0;
+    await fetchDubbioPool("movie", { ...user, dislikedIds: user.seenIds.slice(4) }, "cry", "en");
+    assert.deepEqual(asked.sort(), [500, 601, 602, 603], "con pochi film commoventi restano anche gli altri");
   } finally {
     globalThis.fetch = originalFetch;
     if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;

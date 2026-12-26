@@ -79,6 +79,7 @@ export type NerdacoloUserContext = {
   highlyRatedTitles?: string[];
   /** Titoli visti da cui partire per capire i gusti, con quanto contano. */
   tasteSeeds?: { key: string; title: string; weight: number }[];
+  dislikedIds?: string[];
   /** Anno prima del quale l'utente guarda di rado, per tipo. */
   eraFrom?: { movie?: number; tv?: number };
   language: Locale;

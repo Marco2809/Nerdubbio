@@ -125,6 +125,10 @@ export function buildNerdacoloUserContext(
   return {
     userId,
     tasteSeeds: tasteSeeds(state),
+    dislikedIds: [
+      ...state.dismissed,
+      ...Object.entries(state.media).filter(([, m]) => m.status === "dropped" || (!m.favorite && m.rating != null && m.rating < 6.5)).map(([k]) => k),
+    ],
     eraFrom: { movie: eraFrom(state, "movie-"), tv: eraFrom(state, "tv-") },
     seenIds,
     dismissedIds: state.dismissed,
