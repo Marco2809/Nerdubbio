@@ -305,3 +305,42 @@ test("per commuoversi si parte dai film commoventi già visti, non dagli altri",
     else delete process.env.TMDB_READ_ACCESS_TOKEN;
   }
 });
+
+test("serie commoventi: niente gialli o supereroi, anime solo se triste, e si parte dai drammi seguiti", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = process.env.TMDB_READ_ACCESS_TOKEN;
+  process.env.TMDB_READ_ACCESS_TOKEN = "test";
+  const names = { 16: "Animation", 18: "Drama", 80: "Crime", 10765: "Sci-Fi & Fantasy" };
+  // 901 dramma, 902 giallo, 903 anime senza etichette, 904 anime triste, 905 giallo in lista, 906 anime triste in lista.
+  const genres = { 901: [18], 902: [18, 80], 903: [16, 18], 904: [16, 18], 905: [18, 80], 906: [16, 18, 10765] };
+  const row = (id, genre_ids = [18]) => ({ id, name: "Serie " + id, vote_count: 900, vote_average: 7.4, genre_ids });
+  const asked = [];
+  globalThis.fetch = async url => {
+    const path = url.pathname, q = url.searchParams;
+    if (path.endsWith("/search/keyword")) return Response.json({ results: [{ id: 7, name: q.get("query") }] });
+    const from = path.match(/\/tv\/(\d+)\/recommendations$/);
+    if (from) { asked.push(Number(from[1])); return Response.json({ results: [901, 902, 903].map(id => row(id, genres[id])) }); }
+    if (path.includes("/discover/")) {
+      if (q.get("page") !== "1") return Response.json({ results: [] });
+      if (q.get("watch_region")) return Response.json({ results: q.get("with_keywords") ? [row(904, genres[904])] : [] });
+      // Elenchi senza piattaforma: 801 triste, 802 triste ma giallo; 811-818 drammi puri.
+      return Response.json({ results: q.get("with_keywords") ? [row(801), row(802, [18, 80])] : [811, 812, 813, 814, 815, 816, 817, 818].map(id => row(id)) });
+    }
+    const id = Number(path.match(/\/tv\/(\d+)$/)?.[1]);
+    if (!genres[id]) return Response.json({ results: [] });
+    return Response.json({ id, name: "Serie " + id, genres: genres[id].map(g => ({ id: g, name: names[g] })), first_air_date: "2020-03-01",
+      number_of_seasons: 1, episode_run_time: [45], keywords: { results: id === 904 || id === 906 ? [{ id: 7, name: "tragedy" }] : [] },
+      "watch/providers": { results: { IT: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] } } } });
+  };
+  try {
+    const seen = [700, 801, 802, 811, 812, 813, 814, 815, 816, 817, 818].map(id => "tv-" + id);
+    const user = { ...profile, seenIds: seen, dislikedIds: ["tv-818"], watchlistIds: ["tv-905", "tv-906"], tasteSeeds: [{ key: "tv-700", title: "Supereroi", weight: 3 }] };
+    const items = await fetchDubbioPool("tv", user, "cry", "it");
+    assert.deepEqual(asked.sort(), [801, 811, 812, 813, 814, 815, 816, 817]);
+    assert.deepEqual(items.map(i => i.tmdb_id).sort(), [901, 904, 906]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (token) process.env.TMDB_READ_ACCESS_TOKEN = token;
+    else delete process.env.TMDB_READ_ACCESS_TOKEN;
+  }
+});

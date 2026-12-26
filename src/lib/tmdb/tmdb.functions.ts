@@ -1700,24 +1700,38 @@ function moodKeywordIds(mood: string): Promise<number[]> {
 }
 
 /** Azione, horror, thriller, crime, mistero: anche se c'è un lutto, non si guardano per piangere. */
-const NOT_SAD = new Set([27, 28, 53, 80, 9648]);
+const NOT_SAD = new Set([27, 28, 53, 80, 9648, 10759]);
+/** Anime e fantasy: qualcuno commuove davvero, ma solo se TMDB lo dice. */
+const RARELY_SAD = new Set([16, 10765]);
+
+/** Una serie che non farebbe piangere nessuno: TMDB chiama "Drama" anche polizieschi e supereroi. */
+const drySeries = (genreIds: number[], sad: boolean) =>
+  genreIds.some(id => NOT_SAD.has(id) || (!sad && RARELY_SAD.has(id)));
 
 /**
- * I film commoventi che l'utente ha già visto. La libreria non dice il tono, quindi si
- * parte dall'elenco TMDB dei film commoventi e si tengono i suoi: un campione dei visti
- * qualsiasi porta quasi solo ad azione e commedie.
+ * I titoli commoventi che l'utente ha già visto. La libreria non dice il tono, quindi si
+ * parte dagli elenchi TMDB e si tengono i suoi: un campione dei visti qualsiasi porta
+ * quasi solo ad azione e commedie. Le serie etichettate così sono poche: valgono anche
+ * i drammi puri, che contano meno.
  */
-async function sadMoviesSeen(tone: number[], genres: number[], liked: Set<string>) {
-  const found = await Promise.all(Array.from({ length: 12 }, (_, i) => tmdb<any>("/discover/movie", {
-    include_adult: "false", with_keywords: tone.join("|"), with_genres: genres.join("|"),
-    sort_by: "vote_count.desc", page: i + 1,
-  }).catch(() => ({ results: [] }))));
-  return found
-    .flatMap(res => res.results ?? [])
-    .filter((r: any) => r.title && liked.has(`movie-${r.id}`) && !(r.genre_ids ?? []).some((id: number) => NOT_SAD.has(id)))
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 30)
-    .map((r: any) => ({ key: `movie-${r.id}`, title: String(r.title), weight: 1.5, type: "movie" as const, tmdbId: Number(r.id) }));
+async function sadTitlesSeen(type: "movie" | "tv", tone: number[], genres: number[], liked: Set<string>) {
+  const list = (pages: number, params: Record<string, string>) => Promise.all(Array.from({ length: pages }, (_, i) =>
+    tmdb<any>(`/discover/${type}`, {
+      include_adult: "false", with_genres: genres.join("|"), sort_by: "vote_count.desc", ...params, page: i + 1,
+    }).catch(() => ({ results: [] })))).then(found => found.flatMap(res => res.results ?? []));
+  const [toned, plain] = await Promise.all([
+    list(12, { with_keywords: tone.join("|") }),
+    type === "tv" ? list(12, { without_genres: [...NOT_SAD, ...RARELY_SAD].join(",") }) : [],
+  ]);
+  const own = new Map<string, { key: string; title: string; weight: number; type: "movie" | "tv"; tmdbId: number }>();
+  const keep = (rows: any[], weight: number, sad: boolean) => rows.forEach((r: any) => {
+    const key = `${type}-${r.id}`, title = String(r.title ?? r.name ?? "");
+    if (!title || own.has(key) || !liked.has(key) || drySeries(r.genre_ids ?? [], sad)) return;
+    own.set(key, { key, title, weight, type, tmdbId: Number(r.id) });
+  });
+  keep(toned, 1.5, true);
+  keep(plain, 1, false);
+  return [...own.values()].sort((a, b) => b.weight + Math.random() - a.weight - Math.random()).slice(0, 30);
 }
 
 type MoodRow = {
@@ -1764,15 +1778,18 @@ async function moodRows(o: {
     return media && o.types.includes(media.type) ? [{ ...seed, ...media }] : [];
   });
   const tone = await moodKeywordIds(o.mood).catch(() => []);
-  if (o.mood === "cry" && tone.length && seeds.some(s => s.type === "movie")) {
+  if (o.mood === "cry" && tone.length && seeds.length) {
     const disliked = new Set(o.dislikedIds);
-    const own = await sadMoviesSeen(tone, genres.movie, new Set([...o.exclude].filter(k => !disliked.has(k))));
+    const liked = new Set([...o.exclude].filter(k => !disliked.has(k)));
     // Un voto alto o una revisione contano ancora di più.
     const known = new Map(seeds.map(s => [s.key, s.weight]));
-    const sad = own.map(s => ({ ...s, weight: Math.max(s.weight, known.get(s.key) ?? 0) }));
-    // Con abbastanza film commoventi gli altri confondono: Top Gun non dice cosa ti fa piangere.
-    const keys = new Set(sad.map(s => s.key));
-    seeds = [...sad, ...seeds.filter(s => s.type === "tv" || (sad.length < 8 && !keys.has(s.key)))];
+    const own = await Promise.all(o.types.map(type => sadTitlesSeen(type, tone, genres[type], liked)));
+    seeds = o.types.flatMap((type, i) => {
+      const sad = own[i]!.map(s => ({ ...s, weight: Math.max(s.weight, known.get(s.key) ?? 0) }));
+      const keys = new Set(sad.map(s => s.key));
+      // Con abbastanza titoli commoventi gli altri confondono: Top Gun non dice cosa ti fa piangere.
+      return sad.length >= 8 ? sad : [...sad, ...seeds.filter(s => s.type === type && !keys.has(s.key))];
+    });
   }
   const where = {
     watch_region: "IT",
@@ -1826,7 +1843,7 @@ async function moodRows(o: {
     return affinity(row) * 24 + (rating - 6.5) * 6 + (row.tone ? 8 : 0) + Math.random() * 4;
   };
   const best = o.types.flatMap(type => [...rows.values()]
-    .filter(row => row.type === type)
+    .filter(row => row.type === type && !(o.mood === "cry" && type === "tv" && drySeries(row.r.genre_ids ?? [], !!row.tone)))
     .map(row => ({ row, value: promise(row) }))
     .sort((a, b) => b.value - a.value)
     .slice(0, Math.round(MOOD_ROWS / o.types.length))
@@ -1928,6 +1945,9 @@ export const tmdbDubbioCandidates = createServerFn({ method: "POST" })
       const rows = await moodRows({ ...data, mood: data.mood, genreNames, types, exclude, providerIds });
       const found = await Promise.all(rows.map(({ r, type }) => enrichDiscoverRow(r, type)));
       found.forEach((item, i) => {
+        // Vale anche per la lista da vedere, di cui prima del dettaglio non si sa il genere.
+        if (item && data.mood === "cry" && item.type === "tv"
+          && drySeries(item.genreIds ?? [], (item.keywords ?? []).some(k => MOOD_KEYWORDS.cry!.includes(k)))) return;
         add(item, rows[i]!.loved);
         const saved = item && byKey.get(`${item.type}-${item.tmdb_id}`);
         if (saved) Object.assign(saved, { links: rows[i]!.links, affinity: rows[i]!.affinity });
