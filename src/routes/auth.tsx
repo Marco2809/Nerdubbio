@@ -6,7 +6,7 @@ import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { CardPair } from "@/components/nerdubbio/Cards";
 import { Wordmark } from "@/components/nerdubbio/Wordmark";
 import { useAuth } from "@/lib/auth";
-import { I18nProvider, pageTitle, translate, useI18n } from "@/lib/i18n";
+import { I18nProvider, pageTitle, translate, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
 import { auth as phpAuth } from "@/lib/php/client";
 
@@ -54,6 +54,7 @@ type Notice = { kind: "error" | "info"; title: string; text?: string };
 
 function AuthForm() {
   const { t } = useI18n();
+  useDocumentTitle(t("meta.auth"));
   const navigate = useNavigate();
   const { redirect, mode: asked } = Route.useSearch();
   const { user, loading: authLoading, signIn, signUp } = useAuth();

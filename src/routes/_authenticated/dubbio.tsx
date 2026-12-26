@@ -30,7 +30,7 @@ import { useQuery } from "@tanstack/react-query";
 import { socialApi, SOCIAL_GROUPS_KEY } from "@/lib/php/social-client";
 import "@/components/nerdubbio/tonight.css";
 import { toast } from "@/lib/toast";
-import { useI18n, localeToBcp47, pageTitle } from "@/lib/i18n";
+import { useDocumentTitle, useI18n, localeToBcp47, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dubbio")({
   head: () => ({ meta: [{ title: pageTitle("dubbio") }] }),
@@ -49,6 +49,7 @@ function DubbioPage() {
 
 function DubbioQuiz() {
   const { t, locale } = useI18n();
+  useDocumentTitle(t("meta.dubbio"));
   const tmdbLocale = localeToBcp47(locale);
   const navigate = useNavigate();
   const { user } = useAuth();

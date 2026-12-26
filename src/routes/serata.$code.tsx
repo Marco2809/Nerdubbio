@@ -14,7 +14,7 @@ import {
   OneField,
 } from "@/components/nerdubbio/Night";
 import { useAuth } from "@/lib/auth";
-import { localeToBcp47, pageTitle, useI18n } from "@/lib/i18n";
+import { localeToBcp47, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import {
   nightApi,
   NightError,
@@ -48,6 +48,7 @@ function NightRoute() {
 
 function Over({ text }: { text: string }) {
   const { t } = useI18n();
+  useDocumentTitle(t("meta.serata"));
   return (
     <>
       <h1 className="mt-2 mb-6 text-[2.9rem]">{t(text)}</h1>
@@ -87,6 +88,7 @@ function useRevealed(room: NightRoom | null | undefined): boolean {
 
 function Night({ code }: { code: string }) {
   const { t } = useI18n();
+  useDocumentTitle(t("meta.serata"));
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const client = useQueryClient();

@@ -96,6 +96,7 @@ function MediaNotFound() {
 function Message({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   const { t } = useI18n();
   const goBack = useSmartBack("/app");
+  useDocumentTitle(t("meta.media"));
   return (
     <main className="px-safe mx-auto grid min-h-dvh max-w-md content-center gap-4">
       <h1 className="text-[2.6rem]">{children}</h1>
@@ -137,7 +138,8 @@ function MediaPage() {
       </div>
     );
   }
-  const item: MediaItem | undefined = mock ?? detail.data?.item;
+  const item: MediaItem | null | undefined = mock ?? detail.data?.item;
+  if (item === null) return <MediaNotFound />;
   if (!item) {
     return <Message onRetry={() => void detail.refetch()}>{t("media.loadFailed")}</Message>;
   }

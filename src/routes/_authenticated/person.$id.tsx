@@ -30,7 +30,9 @@ function PersonPage() {
     staleTime: 1000 * 60 * 60,
   });
   const p = q.data?.person;
-  useDocumentTitle(p?.name);
+  // Un numero sbagliato o una persona che non c'è: riprovare non serve.
+  const missing = !q.isPending ? p === null : q.fetchStatus === "idle";
+  useDocumentTitle(p?.name ?? t("meta.person"));
   const day = (iso: string) =>
     new Date(iso).toLocaleDateString(localeToBcp47(language), {
       day: "numeric",
@@ -45,6 +47,10 @@ function PersonPage() {
         <div className="mt-4 flex gap-4" role="status" aria-label={t("person.loading")}>
           <span className="aspect-2/3 w-28 animate-pulse rounded-xl bg-surface" />
           <span className="h-24 flex-1 animate-pulse rounded-xl bg-surface" />
+        </div>
+      ) : missing ? (
+        <div className="panel" role="alert">
+          <p className="font-semibold">{t("person.notFound")}</p>
         </div>
       ) : !p ? (
         <div className="panel" role="alert">

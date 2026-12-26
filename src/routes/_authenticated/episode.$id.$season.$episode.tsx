@@ -70,7 +70,13 @@ function EpisodePage() {
     : ep && item?.seasons && season < item.seasons
       ? { season: season + 1, episode: 1, name: "" }
       : null;
-  useDocumentTitle(ep?.name || undefined);
+  useDocumentTitle(ep?.name || t("meta.media"));
+  // La serie, la stagione o la puntata non esiste: riprovare non serve.
+  const missing =
+    !valid ||
+    show.data?.item === null ||
+    (!!q.data && !ep) ||
+    (q.isError && !!item?.seasons && season > item.seasons);
   const times = getEpisodeWatchCount(entry, season, number);
   const busy = saving.has(`S${season}E${number}`) || !item;
   const date = ep?.airDate
@@ -103,7 +109,12 @@ function EpisodePage() {
           </Link>
         )}
 
-        {(q.isError || (q.data && !ep)) && (
+        {missing && (
+          <div className="panel" role="alert">
+            <p className="font-semibold">{t("media.episodeNotFound")}</p>
+          </div>
+        )}
+        {q.isError && !missing && (
           <div className="panel" role="alert">
             <p className="font-semibold">{t("media.loadEpisodesError")}</p>
             <button

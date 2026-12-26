@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { NightAlert, NightPage, OneField } from "@/components/nerdubbio/Night";
-import { pageTitle, useI18n } from "@/lib/i18n";
+import { pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { lastNight, nightApi, NIGHT_CODE } from "@/lib/php/serata-client";
 
 export const Route = createFileRoute("/serata/")({
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/serata/")({
 
 function Start() {
   const { t } = useI18n();
+  useDocumentTitle(t("meta.serata"));
   const navigate = useNavigate();
   const [wrong, setWrong] = useState(false);
   const last = lastNight()?.code;

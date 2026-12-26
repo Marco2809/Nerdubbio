@@ -113,7 +113,8 @@ function social_search_users(PDO $pdo, string $userId, string $query, int $limit
          ORDER BY p.handle ASC
          LIMIT ' . (int) $limit
     );
-    $like = '%' . $q . '%';
+    // «%» e «_» sono lettere come le altre: senza, «%%» elencherebbe tutti.
+    $like = '%' . addcslashes($q, '\\\\%_') . '%';
     $stmt->execute([$userId, $userId, $userId, $like, $like]);
     return array_map('social_public_card', $stmt->fetchAll());
 }

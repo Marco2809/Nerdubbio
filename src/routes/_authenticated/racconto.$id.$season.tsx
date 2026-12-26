@@ -50,7 +50,9 @@ function StoryPage() {
   });
   const item = show.data?.item;
   const data = story.data;
-  useDocumentTitle(item ? `${item.title}, ${t("recap.season", { n: number })}` : undefined);
+  useDocumentTitle(
+    item ? `${item.title}, ${t("recap.season", { n: number })}` : t("recap.storyTitle"),
+  );
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl pb-16">

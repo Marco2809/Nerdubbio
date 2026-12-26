@@ -26,7 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { nerdacoloApi } from "@/lib/php/nerdacolo-client";
-import { localeToBcp47, useI18n, pageTitle } from "@/lib/i18n";
+import { localeToBcp47, useDocumentTitle, useI18n, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dubbio/risultato")({
   head: () => ({ meta: [{ title: pageTitle("dubbioResult") }] }),
@@ -193,6 +193,7 @@ type FeedbackAction =
 
 function ResultPage() {
   const { t, locale } = useI18n();
+  useDocumentTitle(t("meta.dubbioResult"));
   const navigate = useNavigate();
   const router = useRouter();
   const { quizStep } = useNavState();

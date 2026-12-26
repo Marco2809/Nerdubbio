@@ -300,12 +300,22 @@ export const tmdbSearch = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ query: z.string().min(1).max(200), locale: z.string().optional() }).parse(data))
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
     const res = await tmdb<any>(`/search/multi`, { query: data.query, include_adult: "false", page: 1 });
-    const items: TmdbItem[] = (res.results ?? [])
+    const items: TmdbItem[] = uniqueById<TmdbItem>((res.results ?? [])
       .map(mapMulti)
-      .filter((x: TmdbItem | null): x is TmdbItem => x !== null)
+      .filter((x: TmdbItem | null): x is TmdbItem => x !== null))
       .slice(0, 30);
     return { items, similar: await similarTitles(data.query, res.results ?? []) };
   }));
+
+/** TMDB ripete a volte la stessa voce nella stessa pagina di risultati. */
+function uniqueById<T extends { id: string | number }>(items: T[]): T[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()];
+}
+
+/** Il titolo o la persona non esiste (404): riprovare non serve, a differenza di un guasto. */
+function isMissing(e: unknown): boolean {
+  return e instanceof Error && e.message.startsWith("TMDB 404");
+}
 
 /** «Forse cercavi»: solo se tra i risultati nessun titolo noto contiene quello che è stato scritto. */
 async function similarTitles(query: string, found: any[]): Promise<TmdbItem[]> {
@@ -364,7 +374,7 @@ export const tmdbSearchPeople = createServerFn({ method: "GET" })
     else if (data.role === "director") people = people.filter((p) => p.department === "Directing" || p.department === "Writing");
 
     people.sort((a, b) => b.popularity - a.popularity);
-    return { people: people.slice(0, 30) };
+    return { people: uniqueById(people).slice(0, 30) };
   }));
 
 function cleanMatchTitle(title: string): { title: string; year?: number } {
@@ -464,7 +474,11 @@ export const tmdbTrending = createServerFn({ method: "GET" })
 export const tmdbDetail = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ type: z.enum(["movie", "tv"]), tmdbId: z.number().int().positive(), locale: z.string().optional() }).parse(data))
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
-    const res = await tmdb<any>(`/${data.type}/${data.tmdbId}`);
+    const res = await tmdb<any>(`/${data.type}/${data.tmdbId}`).catch((e: unknown) => {
+      if (isMissing(e)) return null;
+      throw e;
+    });
+    if (!res) return { item: null };
     // Fallback EN per la trama se manca nella lingua scelta.
     if (!res.overview?.trim() && currentTmdbLanguage().slice(0, 2) !== "en") {
       try {
@@ -567,7 +581,7 @@ export const tmdbDiscover = createServerFn({ method: "GET" })
     } else {
       items = perType[0] ?? [];
     }
-    return { items, page: data.page };
+    return { items: uniqueById(items), page: data.page };
   }));
 
 export interface EpisodeInfo {
@@ -741,10 +755,15 @@ export interface PersonDetail {
 export const tmdbPerson = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ personId: z.number().int().positive(), locale: z.string().optional() }).parse(data))
   .handler(async ({ data }) => runWithLocale(data.locale, async () => {
-    const [p, credits] = await Promise.all([
+    const found = await Promise.all([
       tmdb<any>(`/person/${data.personId}`),
       tmdb<any>(`/person/${data.personId}/combined_credits`),
-    ]);
+    ]).catch((e: unknown) => {
+      if (isMissing(e)) return null;
+      throw e;
+    });
+    if (!found) return { person: null };
+    const [p, credits] = found;
     // Fallback biography EN se manca nella lingua scelta
     let biography: string = p.biography ?? "";
     if (!biography) {
@@ -900,7 +919,7 @@ export const tmdbAvailability = createServerFn({ method: "POST" })
         const r = res["watch/providers"]?.results?.[region] ?? {};
 
         // In abbonamento / gratis / con pubblicità: è la risposta migliore.
-        const streaming = [...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? [])].map(mapProvider);
+        const streaming = uniqueById([...(r.flatrate ?? []), ...(r.free ?? []), ...(r.ads ?? [])].map(mapProvider));
         if (streaming.length) {
           availability[key] = { status: "streaming", providers: streaming };
           return;
@@ -933,7 +952,7 @@ export const tmdbAvailability = createServerFn({ method: "POST" })
           }
         }
 
-        const rentBuy = [...(r.rent ?? []), ...(r.buy ?? [])].map(mapProvider);
+        const rentBuy = uniqueById([...(r.rent ?? []), ...(r.buy ?? [])].map(mapProvider));
         availability[key] = rentBuy.length
           ? { status: "rent", providers: rentBuy.slice(0, 3) }
           : { status: "none", providers: [] };

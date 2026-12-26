@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { auth as phpAuth } from "@/lib/php/client";
 import { z } from "zod";
-import { I18nProvider, useI18n, pageTitle } from "@/lib/i18n";
+import { I18nProvider, useDocumentTitle, useI18n, pageTitle } from "@/lib/i18n";
 import { useGuestLocale } from "@/lib/i18n/use-guest-locale";
 import { Wordmark } from "@/components/nerdubbio/Wordmark";
 
@@ -29,6 +29,7 @@ function ResetPasswordPageWrapper() {
 
 function ResetPasswordPage() {
   const { t } = useI18n();
+  useDocumentTitle(t("meta.resetPassword"));
   const navigate = useNavigate();
   const { token } = Route.useSearch();
   const [password, setPassword] = useState("");

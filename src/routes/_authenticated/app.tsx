@@ -21,7 +21,7 @@ import { TmdbAttribution } from "@/components/nerdubbio/TmdbAttribution";
 import { loadTonightPick, saveTonightPick, type TonightPick } from "@/lib/tonight-pick";
 import { toast } from "@/lib/toast";
 import { genreLabel } from "@/lib/genre-label";
-import { useI18n, pageTitle } from "@/lib/i18n";
+import { useDocumentTitle, useI18n, pageTitle } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/app")({
   head: () => ({ meta: [{ title: pageTitle("home") }] }),
@@ -69,15 +69,16 @@ function paramsFor(card: LibCard) {
 
 function HomeDashboard() {
   const { t } = useI18n();
-  const { state, loading, addToList } = useUserStore();
+  useDocumentTitle(t("meta.home"));
+  const { state, loading, libraryError, addToList, refresh } = useUserStore();
   const { user } = useAuthUser();
   const locale = useTmdbLocale();
   const region = useTmdbRegion();
   const navigate = useNavigate();
   useEffect(() => {
-    if (loading) return;
+    if (loading || libraryError) return;
     if (!state.onboardingDone) navigate({ to: "/onboarding", replace: true });
-  }, [navigate, loading, state.onboardingDone]);
+  }, [navigate, loading, libraryError, state.onboardingDone]);
   // Memo: le liste derivate si ricalcolano solo quando cambia la libreria.
   const { empty, plan, hasTvTimeImport } = useMemo(() => {
     const all = Object.values(state.media);
@@ -146,6 +147,28 @@ function HomeDashboard() {
     } catch {
       toast.error(t("media.saveStatusError"));
     }
+  }
+
+  // Finché non si sa se i primi passi sono fatti, la Home non si mostra: lampeggerebbe a chi è appena iscritto.
+  if (!state.onboardingDone) {
+    return libraryError && !loading ? (
+      <AppShell>
+        <div className="panel" role="alert">
+          <p className="font-semibold">{t("duo.error")}</p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="min-h-11 font-semibold text-accent"
+          >
+            {t("media.retry")}
+          </button>
+        </div>
+      </AppShell>
+    ) : (
+      <div className="grid min-h-dvh place-items-center" role="status">
+        <p className="animate-pulse text-sm text-muted-foreground">{t("common.loading")}</p>
+      </div>
+    );
   }
 
   return (
