@@ -60,6 +60,12 @@ export interface TrailerScene {
   b: number;
   /** Comincia un pezzo nuovo della barra in alto. */
   atto?: 1;
+  /** Il racconto della scena: una o due frasi intere, che si capiscono da sole. */
+  t?: string;
+  /** Quando o dove succede: «Nel passato», «Tre mesi dopo». */
+  quando?: string;
+  /** Chi è il personaggio della carta, per chi non se lo ricorda. */
+  ruolo?: string;
   /** Righe di testo: [battuta in cui entrano, testo, 1 se in giallo]. */
   r?: [number, string, 1?][];
   /** Battuta dell'impatto. */
@@ -113,6 +119,8 @@ export interface RecapStory {
   chi: { nome: string; personaggio?: string; chi: string; fine: string }[];
   ricorda: { titolo: string; testo: string }[];
   fonte: { nome: string; url: string };
+  /** Da dove viene il riassunto di ciò che è successo prima, se è un'altra pagina. */
+  fontePrima?: { nome: string; url: string };
   /** Copione del trailer: se manca, la stagione ha solo il video generato. */
   trailer?: TrailerScript;
 }

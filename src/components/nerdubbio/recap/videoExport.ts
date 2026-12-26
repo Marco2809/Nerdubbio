@@ -615,7 +615,8 @@ export async function recordCanvas(opts: {
   const { mime, ext } = pickMime();
   const rec = new MediaRecorder(stream, {
     ...(mime ? { mimeType: mime } : {}),
-    videoBitsPerSecond: 4_500_000,
+    // Tre minuti a piena qualità pesano 100 MB: troppi da mandare in chat.
+    videoBitsPerSecond: totalMs > 100_000 ? 2_600_000 : 4_500_000,
   });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => {

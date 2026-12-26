@@ -2,6 +2,15 @@
   "breve": "Mercoledì torna a Nevermore da celebrità e ha una visione: la tomba di Enid. Indagando su una serie di omicidi scopre che in un ospedale psichiatrico si rubavano i poteri ai reietti. Il vero nemico però è Isaac Night, un ex studente riportato in vita per sbaglio da Pugsley. Mano, che era la sua mano, lo uccide. Ma Enid resta un lupo mannaro e scompare a nord.",
   "capitoli": [
     {
+      "titolo": "Prima di questa stagione",
+      "episodi": "Dalla stagione 1",
+      "testo": [
+        "**Mercoledì Addams** studia a Nevermore, la scuola dei reietti: lupi mannari, sirene e altre persone con poteri. Lei ha delle visioni. La sua compagna di stanza è **Enid**, un lupo mannaro.",
+        "Mercoledì indagava su un mostro che uccideva nei boschi, un **Hyde**: una persona che si trasforma e obbedisce a un padrone. Era **Tyler**, il ragazzo che le piaceva, figlio dello sceriffo Galpin. A comandarlo era la professoressa Thornhill, in realtà **Laurel Gates**.",
+        "Enid si è trasformata per la prima volta per salvare Mercoledì da Tyler. La preside Weems è morta, Tyler è stato rinchiuso e la scuola si è salvata."
+      ]
+    },
+    {
       "titolo": "I corvi e la lapide di Enid",
       "episodi": "Episodi 1–2",
       "testo": [
@@ -16,14 +25,14 @@
       "testo": [
         "Gli indizi di Galpin portano a **LOIS**, un programma segreto dell’ospedale di Willow Hill: pazienti dichiarati morti, tenuti prigionieri per trasferire i loro poteri a persone comuni.",
         "A muovere i corvi è **Judi**, l’assistente della psichiatra, che ha ottenuto quel potere proprio con gli esperimenti del padre.",
-        "**Zio Fester** si fa ricoverare e libera tutti. Nel caos Slurp uccide la psichiatra e il padre di Judi, e ricomincia a parlare. **Tyler** torna libero, uccide Laurel Gates che lo aveva fatto evadere e scaraventa Mercoledì da una finestra."
+        "**Zio Fester** si fa ricoverare e libera tutti. Nel caos Slurp uccide la psichiatra e il padre di Judi, e ricomincia a parlare. **Tyler** torna libero, uccide Laurel Gates, la sua vecchia padrona e scaraventa Mercoledì da una finestra."
       ]
     },
     {
       "titolo": "La famiglia di Tyler",
       "episodi": "Episodi 5–6",
       "testo": [
-        "Mercoledì si risveglia dal coma con una nuova guida spirituale: l’ex preside **Weems**. La donna misteriosa che aveva salvato dall’ospedale è **Françoise**, la madre di Tyler, anche lei una Hyde.",
+        "Mercoledì si risveglia dal coma con una nuova guida spirituale: l’ex preside **Weems**, morta nella stagione precedente. La donna misteriosa che aveva salvato dall’ospedale è **Françoise**, la madre di Tyler, anche lei una Hyde.",
         "Slurp è **Isaac Night**, il fratello di Françoise. Uccide Judi e costruisce una macchina per togliere alla sorella il mostro che ha dentro.",
         "Per recuperare i poteri, Mercoledì finisce per scambiarsi di corpo con Enid. Le due imparano a capirsi, fermano la macchina e tornano normali. Weems avverte: la morte di Enid è evitata, ma ora toccherà a **un Addams**."
       ]
@@ -43,56 +52,125 @@
     "La scuola chiude in anticipo. La professoressa **Capri**, in parte Hyde, invita Tyler in un branco segreto e lui accetta. Mercoledì parte verso nord con Fester e Mano per cercare Enid. L’ultima visione le mostra **zia Ophelia**, prigioniera di nonna Frump, che scrive con il sangue: «Mercoledì deve morire»."
   ],
   "chi": [
-    { "nome": "Mercoledì Addams", "personaggio": "Wednesday", "chi": "Indaga senza poteri per quasi tutta la stagione.", "fine": "In viaggio verso nord per ritrovare Enid." },
-    { "nome": "Enid Sinclair", "personaggio": "Enid", "chi": "La sua migliore amica, lupo mannaro.", "fine": "Trasformata in lupo alfa e scomparsa." },
-    { "nome": "Tyler Galpin", "personaggio": "Tyler", "chi": "L’Hyde della prima stagione.", "fine": "Orfano, si unisce al branco di Capri." },
-    { "nome": "Isaac Night", "personaggio": "Isaac", "chi": "L’ex studente rianimato da Pugsley, detto Slurp.", "fine": "Ucciso da Mano." },
-    { "nome": "Françoise Galpin", "personaggio": "Françoise", "chi": "Madre di Tyler e sorella di Isaac.", "fine": "Morta cadendo dalla torre." },
-    { "nome": "Pugsley Addams", "personaggio": "Pugsley", "chi": "Il fratello di Mercoledì, al primo anno.", "fine": "Rapito da Isaac, si salva." },
-    { "nome": "Morticia Addams", "personaggio": "Morticia", "chi": "In conflitto con la figlia: brucia il libro di Goody per proteggerla.", "fine": "Viva." },
-    { "nome": "Barry Dort", "personaggio": "Dort", "chi": "Il preside che controlla il fuoco e guidava la setta.", "fine": "Pietrificato e distrutto." },
-    { "nome": "Bianca Barclay", "personaggio": "Bianca", "chi": "La sirena ricattata dal preside.", "fine": "Libera, con la madre in salvo." },
-    { "nome": "Agnes DeMille", "personaggio": "Agnes", "chi": "La studentessa invisibile.", "fine": "Da persecutrice ad alleata." },
-    { "nome": "Hester Frump", "personaggio": "Hester", "chi": "La nonna materna, ricchissima.", "fine": "Tiene prigioniera la figlia Ophelia." }
+    {
+      "nome": "Mercoledì Addams",
+      "personaggio": "Wednesday",
+      "chi": "Indaga senza poteri per quasi tutta la stagione.",
+      "fine": "In viaggio verso nord per ritrovare Enid."
+    },
+    {
+      "nome": "Enid Sinclair",
+      "personaggio": "Enid",
+      "chi": "La sua migliore amica, lupo mannaro.",
+      "fine": "Trasformata in lupo alfa e scomparsa."
+    },
+    {
+      "nome": "Tyler Galpin",
+      "personaggio": "Tyler",
+      "chi": "L’Hyde della prima stagione.",
+      "fine": "Orfano, si unisce al branco di Capri."
+    },
+    {
+      "nome": "Isaac Night",
+      "personaggio": "Isaac",
+      "chi": "L’ex studente rianimato da Pugsley, detto Slurp.",
+      "fine": "Ucciso da Mano."
+    },
+    {
+      "nome": "Françoise Galpin",
+      "personaggio": "Françoise",
+      "chi": "Madre di Tyler e sorella di Isaac.",
+      "fine": "Morta cadendo dalla torre."
+    },
+    {
+      "nome": "Pugsley Addams",
+      "personaggio": "Pugsley",
+      "chi": "Il fratello di Mercoledì, al primo anno.",
+      "fine": "Rapito da Isaac, si salva."
+    },
+    {
+      "nome": "Morticia Addams",
+      "personaggio": "Morticia",
+      "chi": "In conflitto con la figlia: brucia il libro di Goody per proteggerla.",
+      "fine": "Viva."
+    },
+    {
+      "nome": "Barry Dort",
+      "personaggio": "Dort",
+      "chi": "Il preside che controlla il fuoco e guidava la setta.",
+      "fine": "Pietrificato e distrutto."
+    },
+    {
+      "nome": "Bianca Barclay",
+      "personaggio": "Bianca",
+      "chi": "La sirena ricattata dal preside.",
+      "fine": "Libera, con la madre in salvo."
+    },
+    {
+      "nome": "Agnes DeMille",
+      "personaggio": "Agnes",
+      "chi": "La studentessa invisibile.",
+      "fine": "Da persecutrice ad alleata."
+    },
+    {
+      "nome": "Hester Frump",
+      "personaggio": "Hester",
+      "chi": "La nonna materna, ricchissima.",
+      "fine": "Tiene prigioniera la figlia Ophelia."
+    }
   ],
   "ricorda": [
-    { "titolo": "Enid potrebbe restare un lupo", "testo": "Si è trasformata per salvare Mercoledì. Nessuno sa dove sia di preciso." },
-    { "titolo": "Zia Ophelia è viva", "testo": "La nonna la tiene in una cella, e lei scrive che Mercoledì deve morire." },
-    { "titolo": "Il branco degli Hyde", "testo": "Tyler non è più solo e la professoressa Capri è una di loro." },
-    { "titolo": "Il libro di Goody non esiste più", "testo": "Morticia lo ha bruciato." }
+    {
+      "titolo": "Enid potrebbe restare un lupo",
+      "testo": "Si è trasformata per salvare Mercoledì. Nessuno sa dove sia di preciso."
+    },
+    {
+      "titolo": "Zia Ophelia è viva",
+      "testo": "La nonna la tiene in una cella, e lei scrive che Mercoledì deve morire."
+    },
+    {
+      "titolo": "Il branco degli Hyde",
+      "testo": "Tyler non è più solo e la professoressa Capri è una di loro."
+    },
+    {
+      "titolo": "Il libro di Goody non esiste più",
+      "testo": "Morticia lo ha bruciato."
+    }
   ],
-  "fonte": { "nome": "Wikipedia, Wednesday (TV series)", "url": "https://en.wikipedia.org/wiki/Wednesday_(TV_series)" },
+  "fonte": {
+    "nome": "Wikipedia, Wednesday (TV series)",
+    "url": "https://en.wikipedia.org/wiki/Wednesday_(TV_series)"
+  },
   "trailer": {
     "battuta": 0.6,
     "tinta": [38,30,110],
-    "foto": {"legata":"1L5TJquVHoCp19w5tKy48DfcCnZ.jpg","pugsley":"k5g6TAHMpXC8o85OZAOW2rfEWcG.jpg","medico":"irw76zkymiXrrAyC1ftq8Jomsuh.jpg","ospedale":"7ophg7pjLtQhLsLiD46aTTAnpbY.jpg","enid":"dXZnTHnv0wHwFWfTqfhs5A0z7ZO.jpg","ballo":"eDtRN5bifoC2Zur9pjYQpSuqzWM.jpg","sfondo":"iHSwvRVsRyxpX7FE7GbviaDvgGZ.jpg","locandina":"5jOocQRnt2Ews9AbV7kLAqPwwdr.jpg"},
-    "volti": {"Mercoledì":"lftmmrZSSHfWpPxBUEc20On8GH0.jpg","Enid":"v1Y8RP39135ZOary9M4MbkrCAdn.jpg","Tyler":"ihno5ut6ha8TaubQFgl5Ozco2K1.jpg","Isaac":"7x7WhM8eNOK7SRmDuiO2Ld47jZn.jpg","Françoise":"tWGMS7DciV43tlxA6UEc2UqxrhL.jpg","Pugsley":"A7nPlTnn2Cho7GXcMI9ldkvxSBm.jpg","Dort":"n0pZumkrcZrAPMoPq684RhYnjPV.jpg","Agnes":"kowwVLBpMVdGsmnscwWHr8uiTvC.jpg","Judi":"afZhMKmsAHZA9jHq7F9tNUFZci6.jpg","Galpin":"wojvRZMpAwytyoFTMFOpvZ26qJq.jpg"},
+    "foto": {"legata":"1L5TJquVHoCp19w5tKy48DfcCnZ.jpg","pugsley":"k5g6TAHMpXC8o85OZAOW2rfEWcG.jpg","ospedale":"7ophg7pjLtQhLsLiD46aTTAnpbY.jpg","enid":"dXZnTHnv0wHwFWfTqfhs5A0z7ZO.jpg","sfondo":"iHSwvRVsRyxpX7FE7GbviaDvgGZ.jpg","locandina":"5jOocQRnt2Ews9AbV7kLAqPwwdr.jpg"},
+    "volti": {"Mercoledì":"lftmmrZSSHfWpPxBUEc20On8GH0.jpg","Enid":"v1Y8RP39135ZOary9M4MbkrCAdn.jpg","Tyler":"ihno5ut6ha8TaubQFgl5Ozco2K1.jpg","Isaac":"7x7WhM8eNOK7SRmDuiO2Ld47jZn.jpg","Françoise":"tWGMS7DciV43tlxA6UEc2UqxrhL.jpg","Pugsley":"A7nPlTnn2Cho7GXcMI9ldkvxSBm.jpg","Dort":"n0pZumkrcZrAPMoPq684RhYnjPV.jpg","Agnes":"kowwVLBpMVdGsmnscwWHr8uiTvC.jpg","Judi":"afZhMKmsAHZA9jHq7F9tNUFZci6.jpg","Fester":"rhPN8Zx6nrtNiQN2JwPkJ3ZFJ9z.jpg","Galpin":"wojvRZMpAwytyoFTMFOpvZ26qJq.jpg"},
     "scene": [
-      {"atto":1,"b":6,"foto":"legata","f":[0.5,0.45],"z":[1,1.1],"sfuma":1,"r":[[1,"Mercoledì torna"],[2.5,"a Nevermore."]]},
-      {"b":5,"foto":"legata","f":[0.5,0.36],"z":[1.6,1.8],"colpo":0,"r":[[0.5,"E ha una visione."]]},
-      {"b":4,"nero":1,"r":[[0.5,"La tomba di Enid."]]},
-      {"b":6,"volto":"Galpin","colpo":1,"r":[[2.5,"L’ex sceriffo muore,"],[3.5,"ucciso dai corvi."]]},
-      {"b":5,"foto":"ospedale","f":[0.45,0.35],"z":[1.1,1.25],"entra":"carta","r":[[2,"E lei perde"],[3,"i suoi poteri."]]},
-      {"b":6,"volto":"Agnes","colpo":1,"r":[[2.5,"La perseguita."],[4,"Ma non uccide."]]},
-      {"atto":1,"b":6,"titolo":["Mercoledì"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.35],"z":[1.25,1.05],"colpo":0},
-      {"atto":1,"b":6,"foto":"medico","f":[0.47,0.4],"z":[1,1.1],"entra":"carta","r":[[1.5,"A Willow Hill rubano"],[3,"i poteri ai reietti."]]},
-      {"b":5,"volto":"Judi","colpo":1,"r":[[2,"I corvi sono suoi."]]},
-      {"b":6,"foto":"pugsley","f":[0.42,0.38],"z":[1.02,1.12],"colpo":0,"r":[[0.5,"Pugsley ha riportato"],[2,"in vita un morto."]]},
-      {"b":6,"volto":"Isaac","colpo":1,"r":[[2,"È lui."],[3,"E uccide Judi."]]},
-      {"b":5,"volto":"Tyler","colpo":1,"r":[[2,"Scaraventa Mercoledì"],[3,"da una finestra."]]},
-      {"b":5,"foto":"enid","f":[0.55,0.4],"z":[1,1.08],"colpo":0,"r":[[0.5,"Mercoledì ed Enid"],[2,"si scambiano il corpo."]]},
-      {"atto":1,"b":7,"foto":"enid","f":[0.58,0.32],"z":[1.4,1.55],"sfuma":1,"r":[[1.5,"E imparano"],[3,"a capirsi."]]},
-      {"b":6,"foto":"ballo","f":[0.5,0.4],"z":[1.05,1.15],"r":[[1,"Poi il ballo"],[2,"in maschera."]]},
-      {"atto":1,"b":6,"volto":"Dort","colpo":1,"r":[[2,"Il preside diventa pietra."],[3.5,"E va in pezzi."]]},
-      {"b":5,"volto":"Pugsley","colpo":1,"r":[[2,"Isaac lo rapisce."]]},
-      {"b":5,"foto":"legata","f":[0.5,0.37],"z":[2,1.6],"colpo":0,"r":[[0.5,"E seppellisce viva"],[2,"Mercoledì.",1]]},
-      {"b":6,"volto":"Enid","colpo":1,"r":[[2.5,"Diventa lupo"],[3.5,"per salvarla."]]},
-      {"b":5,"volto":"Françoise","colpo":1,"r":[[2.5,"Cade dalla torre."]]},
-      {"b":6,"volto":"Isaac","colpo":1,"r":[[2,"Mano era la sua mano."],[3.8,"Gli strappa il cuore."]]},
-      {"b":5,"nero":1,"colpo":0,"r":[[1,"Ma Enid"],[2,"resta un lupo."]]},
-      {"atto":1,"b":6,"foto":"sfondo","f":[0.5,0.25],"z":[1.7,1.5],"r":[[1,"Mercoledì parte"],[2.5,"a cercarla."]]},
-      {"b":6,"nero":1,"r":[[0.5,"E zia Ophelia scrive:"],[2.5,"«Mercoledì"],[3.2,"deve morire»."]]},
-      {"b":11,"mazzo":[["Mercoledì"],["Enid"],["Pugsley"],["Judi",3.5],["Tyler"],["Dort",4.5],["Agnes"],["Isaac",5.5],["Françoise",6]]},
+      {"volto":"Mercoledì","ruolo":"Studentessa che ha visioni","colpo":1,"t":"Studia a Nevermore, la scuola dei reietti: lupi mannari, sirene, persone con poteri.","atto":1,"b":13},
+      {"volto":"Tyler","ruolo":"Il ragazzo che le piaceva","colpo":1,"t":"Era lui il mostro che uccideva nei boschi, un Hyde. Mercoledì lo ha scoperto, e lo hanno rinchiuso.","b":14},
+      {"volto":"Enid","ruolo":"La sua compagna di stanza","colpo":1,"t":"È un lupo mannaro. Si è trasformata per la prima volta per salvare Mercoledì da Tyler.","b":13},
+      {"titolo":["Mercoledì"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.35],"z":[1.25,1.05],"colpo":0,"b":6,"atto":1},
+      {"foto":"legata","f":[0.5,0.45],"z":[1,1.1],"t":"Mercoledì torna a Nevermore. In una visione vede la tomba di Enid, poi i suoi poteri si spengono.","quando":"Il nuovo anno","entra":"carta","atto":1,"b":13},
+      {"volto":"Galpin","ruolo":"Ex sceriffo, padre di Tyler","colpo":1,"t":"Viene ucciso da uno stormo di corvi. I suoi indizi portano a Willow Hill, un ospedale psichiatrico.","b":15},
+      {"volto":"Agnes","ruolo":"Una studentessa invisibile","colpo":1,"t":"Perseguita Mercoledì perché la adora. Con gli omicidi non c’entra, e finisce per aiutarla.","b":14},
+      {"foto":"ospedale","f":[0.45,0.35],"z":[1.1,1.25],"t":"A Willow Hill dei reietti dati per morti sono prigionieri: qualcuno ruba i loro poteri per darli ad altri.","colpo":0,"b":13},
+      {"volto":"Judi","ruolo":"Assistente nell’ospedale","colpo":1,"t":"È lei a comandare i corvi, con un potere rubato. Gli esperimenti li aveva cominciati suo padre.","b":14},
+      {"foto":"pugsley","f":[0.42,0.38],"z":[1.02,1.12],"t":"Intanto Pugsley, il fratello di Mercoledì, ha riportato in vita uno studente morto. Lo tiene come un animale.","colpo":0,"b":14},
+      {"volto":"Fester","ruolo":"Lo zio di Mercoledì","colpo":1,"t":"Entra nell’ospedale e libera i prigionieri. Nel caos esce anche Tyler, rinchiuso lì, che butta Mercoledì da una finestra.","b":16},
+      {"foto":"enid","f":[0.55,0.4],"z":[1,1.08],"t":"Mercoledì cerca di riavere i poteri, ma finisce per scambiarsi di corpo con Enid. Così imparano a capirsi.","sfuma":1,"atto":1,"b":13},
+      {"volto":"Isaac","ruolo":"Lo studente tornato in vita","colpo":1,"t":"È lo zio di Tyler. Uccide Judi e costruisce una macchina per togliere il mostro dal corpo della sorella Françoise.","b":16},
+      {"volto":"Dort","ruolo":"Il nuovo preside di Nevermore","colpo":1,"t":"Al ballo in maschera è costretto a confessare: guidava una setta. Trasformato in pietra, va in pezzi.","b":15},
+      {"volto":"Pugsley","ruolo":"Ha il potere dell’elettricità","colpo":1,"t":"Quel potere serve a far funzionare la macchina. Durante la festa Isaac lo rapisce.","atto":1,"b":13},
+      {"foto":"legata","f":[0.5,0.37],"z":[2,1.6],"t":"Isaac si riattacca con la forza Mano, l’aiutante degli Addams: era la sua mano. Poi seppellisce viva Mercoledì.","colpo":0,"b":14},
+      {"volto":"Enid","ruolo":"La visione stava per avverarsi","colpo":1,"t":"Per salvare Mercoledì diventa un lupo alfa, sapendo che potrebbe non tornare mai più umana.","b":14},
+      {"volto":"Françoise","ruolo":"La madre di Tyler, anche lei una Hyde","colpo":1,"t":"Tyler attacca Isaac. Françoise si trasforma per fermare il figlio, ma cade dalla torre e muore.","b":15},
+      {"volto":"Isaac","ruolo":"Tradito dalla sua stessa mano","colpo":1,"t":"Mano però sta dalla parte degli Addams: si ribella, gli strappa il cuore meccanico e lo uccide.","b":14},
+      {"nero":1,"t":"Pugsley è salvo. Ma Enid è rimasta un lupo, e nessuno sa dove sia.","colpo":0,"b":9},
+      {"foto":"sfondo","f":[0.5,0.25],"z":[1.7,1.5],"t":"Mercoledì parte verso nord per ritrovarla, insieme a zio Fester e a Mano.","atto":1,"b":10},
+      {"volto":"Tyler","ruolo":"Libero e senza più madre","colpo":1,"t":"La professoressa Capri lo invita in un branco segreto di Hyde. Lui accetta.","b":12},
+      {"nero":1,"t":"Un’ultima visione: la zia Ophelia, che la nonna tiene prigioniera, scrive con il sangue «Mercoledì deve morire».","b":14},
+      {"b":11,"mazzo":[["Mercoledì"],["Enid"],["Pugsley"],["Judi",3.5],["Tyler"],["Dort",4.5],["Agnes"],["Isaac",5.5],["Françoise",6]],"atto":1},
       {"b":6,"coda":["La stagione 3","riparte da qui"]}
     ]
   }

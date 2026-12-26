@@ -25,7 +25,9 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Le parole della scena per chi usa un lettore di schermo: sul canvas sono solo disegnate. */
 const spoken = (s: TrailerScene) =>
   [
-    s.volto && `${s.volto}.`,
+    s.quando && `${s.quando}.`,
+    s.volto && `${s.volto}${s.ruolo ? `, ${s.ruolo}` : ""}.`,
+    s.t,
     ...(s.titolo ?? []),
     s.sotto,
     s.puntata && `${s.puntata.titolo}. ${s.puntata.testo}`,
@@ -55,7 +57,7 @@ type TrailerProps = {
   intro: string;
   /** Il pulsante che fa partire. */
   openLabel: string;
-  /** Quanto dura fare il video, se non è un minuto e mezzo. */
+  /** Quanto dura fare il video, se non sono tre minuti. */
   videoHint?: string;
   /** Il racconto da proporre alla fine: non serve se si arriva già da lì. */
   story?: { tmdbId: number; season: number };
@@ -382,7 +384,7 @@ function TrailerStage({
         {phase === "paused" && (
           <Play
             aria-hidden
-            className={`pointer-events-none absolute left-1/2 size-16 -translate-1/2 fill-current drop-shadow-lg ${script.scene[scene]?.nero ? "top-3/4" : "top-1/2"}`}
+            className={`pointer-events-none absolute left-1/2 size-16 -translate-1/2 fill-current drop-shadow-lg ${script.scene[scene]?.nero ? "top-3/4" : script.scene[scene]?.t ? "top-1/4" : "top-1/2"}`}
           />
         )}
 

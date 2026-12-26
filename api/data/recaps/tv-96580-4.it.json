@@ -2,12 +2,21 @@
   "breve": "Il Mantide ha preso il posto di Harry sulla Terra, mentre lui è prigioniero sulla Luna. Harry torna, ma i Grigi gli hanno tolto l’essenza aliena: è bloccato in un corpo umano, e scopre di avere un’anima. Riporta il bambino a Ben e Kate, uccide suo padre per salvare Max e sconfigge il Mantide. Alla fine lascia Patience con Bridget e torna da Heather e dai figli.",
   "capitoli": [
     {
+      "titolo": "Prima di questa stagione",
+      "episodi": "Dalle stagioni 1–3",
+      "testo": [
+        "Un alieno è precipitato vicino a Patience, in Colorado, con la missione di sterminare gli umani. Ha preso l’aspetto di un medico, **Harry**, e vivendo con la gente del paese si è affezionato a loro. La sua migliore amica è **Asta**, l’infermiera, che sa chi è davvero.",
+        "Il nemico sono diventati i **Grigi**, altri alieni che rapiscono gli umani. Hanno portato via anche il bambino che **Kate** aspettava da **Ben**, il sindaco. Il loro figlio più grande, **Max**, riesce a vedere gli alieni sotto qualunque faccia.",
+        "Harry ha anche un figlio alieno, **Bridget**, e ha amato **Heather**, un’aliena che ha dovuto lasciare la Terra. Alla fine lui e Bridget sono prigionieri dei Grigi sulla Luna, mentre un altro alieno, il **Mantide**, ha preso il suo posto."
+      ]
+    },
+    {
       "titolo": "Bloccato in un corpo umano",
       "episodi": "Episodi 1–2",
       "testo": [
         "Il **Mantide** vive a Patience con la faccia di **Harry**. Quello vero è in una base sulla Luna con **Bridget**. Bruce, il Grigio che li sorveglia, li lascia andare in cambio di un viaggio sulla Terra.",
         "Harry affronta il Mantide e scopre che non riesce più a tornare alieno. Bruce, prima di dissolversi nell’atmosfera terrestre, gli spiega perché: i Grigi gli hanno preso l’essenza. La restituirebbero in cambio di una tecnologia che serve a sterminare la sua specie.",
-        "**D’arcy** ha un segreto: ha salvato il bambino di **Ben e Kate**, ma non glielo ha detto per paura che i Grigi lo riprendano. Lo affida a Kayla."
+        "**D’arcy** ha un segreto: ha salvato il bambino di **Ben e Kate**, ma non glielo ha detto per paura che i Grigi lo riprendano. Lo affida a Kayla, la cugina di Asta."
       ]
     },
     {
@@ -51,54 +60,117 @@
     "Ognuno trova la sua strada. **Asta** parte per la Louisiana con un’organizzazione di infermieri, **D’arcy** segue una giovane sciatrice che sta uscendo dall’alcol, Kate torna a fare l’avvocata, Mike e Liv entrano nel programma alieno del governo. **Harry e Bridget** lasciano la Terra per raggiungere Heather e i figli."
   ],
   "chi": [
-    { "nome": "Harry Vanderspeigle", "personaggio": "Harry", "chi": "L’alieno medico di Patience, diventato quasi umano.", "fine": "Lascia la Terra con Bridget." },
-    { "nome": "Asta Twelvetrees", "personaggio": "Asta", "chi": "La sua migliore amica.", "fine": "Infermiera volontaria in Louisiana." },
-    { "nome": "D’arcy Bloom", "personaggio": "D'arcy", "chi": "Ha nascosto il bambino e lottato con l’alcol.", "fine": "Sobria, aiuta una giovane sciatrice." },
-    { "nome": "Sceriffo Mike Thompson", "personaggio": "Mike", "chi": "Finalmente crede agli alieni.", "fine": "Nel programma alieno del governo." },
-    { "nome": "Liv Baker", "personaggio": "Liv", "chi": "La vicesceriffa che ha sempre avuto ragione.", "fine": "Nel programma con Mike." },
-    { "nome": "Ben Hawthorne", "personaggio": "Ben", "chi": "Il sindaco, marito di Kate.", "fine": "Ha di nuovo suo figlio." },
-    { "nome": "Kate Hawthorne", "personaggio": "Kate", "chi": "Rapita più volte dai Grigi.", "fine": "Ha il bambino e torna al suo lavoro." },
-    { "nome": "Max Hawthorne", "personaggio": "Max", "chi": "Il figlio che vede gli alieni per quello che sono.", "fine": "Salvo." },
-    { "nome": "Joseph", "personaggio": "Joseph", "chi": "Innamorato di Asta, le chiede di sposarlo.", "fine": "Sfregiato dal Mantide." },
-    { "nome": "Heather", "personaggio": "Heather", "chi": "L’aliena da cui Harry ha avuto sei figli.", "fine": "Lo aspetta sul suo pianeta." }
+    {
+      "nome": "Harry Vanderspeigle",
+      "personaggio": "Harry",
+      "chi": "L’alieno medico di Patience, diventato quasi umano.",
+      "fine": "Lascia la Terra con Bridget."
+    },
+    {
+      "nome": "Asta Twelvetrees",
+      "personaggio": "Asta",
+      "chi": "La sua migliore amica.",
+      "fine": "Infermiera volontaria in Louisiana."
+    },
+    {
+      "nome": "D’arcy Bloom",
+      "personaggio": "D'arcy",
+      "chi": "Ha nascosto il bambino e lottato con l’alcol.",
+      "fine": "Sobria, aiuta una giovane sciatrice."
+    },
+    {
+      "nome": "Sceriffo Mike Thompson",
+      "personaggio": "Mike",
+      "chi": "Finalmente crede agli alieni.",
+      "fine": "Nel programma alieno del governo."
+    },
+    {
+      "nome": "Liv Baker",
+      "personaggio": "Liv",
+      "chi": "La vicesceriffa che ha sempre avuto ragione.",
+      "fine": "Nel programma con Mike."
+    },
+    {
+      "nome": "Ben Hawthorne",
+      "personaggio": "Ben",
+      "chi": "Il sindaco, marito di Kate.",
+      "fine": "Ha di nuovo suo figlio."
+    },
+    {
+      "nome": "Kate Hawthorne",
+      "personaggio": "Kate",
+      "chi": "Rapita più volte dai Grigi.",
+      "fine": "Ha il bambino e torna al suo lavoro."
+    },
+    {
+      "nome": "Max Hawthorne",
+      "personaggio": "Max",
+      "chi": "Il figlio che vede gli alieni per quello che sono.",
+      "fine": "Salvo."
+    },
+    {
+      "nome": "Joseph",
+      "personaggio": "Joseph",
+      "chi": "Innamorato di Asta, le chiede di sposarlo.",
+      "fine": "Sfregiato dal Mantide."
+    },
+    {
+      "nome": "Heather",
+      "personaggio": "Heather",
+      "chi": "L’aliena da cui Harry ha avuto sei figli.",
+      "fine": "Lo aspetta sul suo pianeta."
+    }
   ],
   "ricorda": [
-    { "titolo": "Il bambino è a casa", "testo": "I Grigi hanno rinunciato a riprenderlo." },
-    { "titolo": "Il Mantide è morto", "testo": "Anche le uova sono state distrutte." },
-    { "titolo": "C’è un nuovo alieno a Patience", "testo": "Ha la faccia del dottor Stone e sta imparando a voler bene agli umani." },
-    { "titolo": "Il governo sa", "testo": "Ha trovato un’arma come quella di Harry e ha arruolato Mike e Liv." }
+    {
+      "titolo": "Il bambino è a casa",
+      "testo": "I Grigi hanno rinunciato a riprenderlo."
+    },
+    {
+      "titolo": "Il Mantide è morto",
+      "testo": "Anche le uova sono state distrutte."
+    },
+    {
+      "titolo": "C’è un nuovo alieno a Patience",
+      "testo": "Ha la faccia del dottor Stone e sta imparando a voler bene agli umani."
+    },
+    {
+      "titolo": "Il governo sa",
+      "testo": "Ha trovato un’arma come quella di Harry e ha arruolato Mike e Liv."
+    }
   ],
-  "fonte": { "nome": "Wikipedia, Resident Alien (TV series)", "url": "https://en.wikipedia.org/wiki/Resident_Alien_(TV_series)" },
+  "fonte": {
+    "nome": "Wikipedia, Resident Alien (TV series)",
+    "url": "https://en.wikipedia.org/wiki/Resident_Alien_(TV_series)"
+  },
   "trailer": {
     "battuta": 0.56,
     "tinta": [20,90,96],
     "foto": {"luna":"m4nHltZJcws5CD7gO9yKjvJiLlS.jpg","asta":"1Cc6GorTZAgJl2Wf48Lk2u5SJ9I.jpg","darcy":"a5M9QAQogIitHr8333nkRDv5YAf.jpg","alieno":"5UKzYsBaJaZMICHnfFzkYOeAw9E.jpg","bar":"xeWMee1E94ktDTEqvKOcNgjOtVL.jpg","polizia":"gzchccng1waxwPcOGbgyDMnJXs6.jpg","genitori":"vcrGtEWNAWtp3b07UgI5N6EihiB.jpg","notte":"w5ky7nGtZXErTuAIx0APW9KN6Go.jpg","harry":"rEhjJyXG82u71VvPgoyeoz2qK1P.jpg","sfondo":"aCbOj4wc6vQUUVNKppssj2PYUy0.jpg","locandina":"3qQpf8Zyumcq8J3BFbXsHcfOEkQ.jpg"},
     "volti": {"Harry":"jUuUbPuMGonFT5E2pcs4alfqaCN.jpg","Asta":"7RERjTTifM6U8NqKSoq9lvGMP3M.jpg","D’arcy":"xnZocFDqS3WAaQYxd9XsUgPBAwl.jpg","Mike":"bLtKPVOoWcdvilRGTiVGXDpbH7X.jpg","Liv":"9exEyYzQS7BkFb3QFTeItwt2vwO.jpg","Kate":"eydBZ2pgBrC1lpoerwUc4I038SE.jpg","Max":"iQ5jUV5TC6eD0pVEygSoqRG8uGV.jpg","Heather":"ecVF2n0OrZcbDlPEkNnrAUyWQuH.jpg","Ben":"h8Xdu8oXVsATnLDf4Qqnsu08jts.jpg"},
     "scene": [
-      {"atto":1,"b":7,"foto":"luna","f":[0.6,0.4],"z":[1,1.1],"sfuma":1,"r":[[1,"Harry è prigioniero"],[2.5,"sulla Luna."]]},
-      {"b":6,"foto":"harry","f":[0.55,0.3],"z":[1.4,1.55],"colpo":0,"r":[[0.5,"Ma a Patience"],[2,"c’è un altro Harry."]]},
-      {"b":4,"nero":1,"r":[[0.5,"È il Mantide."]]},
-      {"b":7,"foto":"alieno","f":[0.46,0.4],"f2":[0.67,0.4],"z":[1.05,1.12],"entra":"carta","r":[[1.5,"Harry torna. Ma resta"],[3,"bloccato da umano."]]},
-      {"b":6,"foto":"notte","f":[0.5,0.25],"z":[1.5,1.8],"colpo":0,"r":[[0.5,"E scopre"],[1.5,"di avere un’anima."]]},
-      {"atto":1,"b":7,"titolo":["Resident","Alien"],"sotto":"Stagione 4","foto":"sfondo","f":[0.62,0.4],"z":[1.2,1.02],"colpo":0},
-      {"atto":1,"b":7,"foto":"darcy","f":[0.68,0.35],"z":[1.02,1.12],"entra":"carta","r":[[1.5,"D’arcy nasconde"],[3,"il bambino di Ben e Kate."]]},
-      {"b":5,"foto":"genitori","f":[0.33,0.35],"f2":[0.62,0.35],"z":[1.05,1.1],"colpo":0,"r":[[0.5,"E non glielo dice."]]},
-      {"b":6,"volto":"Max","colpo":1,"r":[[2.5,"Il Mantide"],[3.5,"vuole mangiarlo."]]},
-      {"b":7,"volto":"Heather","colpo":1,"r":[[2.5,"Lo salva. E chiede"],[3.5,"a Harry di sposarla."]]},
-      {"b":4,"nero":1,"r":[[0.5,"Lui dice di no."]]},
-      {"atto":1,"b":7,"foto":"bar","f":[0.62,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"D’arcy ricomincia"],[2.5,"a bere."]]},
-      {"b":7,"foto":"bar","f":[0.62,0.3],"z":[1.4,1.55],"r":[[0.5,"Harry le parla."],[2.5,"Lei chiede aiuto."]]},
-      {"b":7,"foto":"notte","f":[0.5,0.3],"z":[1.05,1.15],"r":[[0.5,"Per il bambino"],[2,"lui dà in pegno l’anima."]]},
-      {"b":5,"foto":"genitori","f":[0.65,0.25],"z":[1.6,1.75],"r":[[0.5,"E Ben e Kate"],[1.5,"lo riabbracciano."]]},
-      {"atto":1,"b":6,"volto":"Harry","colpo":1,"r":[[2.5,"Suo padre gli ordina"],[3.5,"di uccidere Max."]]},
-      {"b":5,"nero":1,"colpo":1,"r":[[1,"Harry uccide"],[2,"suo padre."]]},
-      {"b":6,"foto":"polizia","f":[0.22,0.4],"f2":[0.85,0.4],"z":[1.05,1.08],"colpo":0,"r":[[0.5,"Il Mantide è"],[2,"tra i poliziotti."]]},
-      {"b":6,"volto":"Liv","colpo":1,"r":[[2.5,"E prende"],[3.5,"la sua faccia."]]},
-      {"b":6,"volto":"Asta","colpo":1,"r":[[2.5,"Avvelenata."],[4,"Il sangue di Harry la salva."]]},
-      {"b":5,"nero":1,"colpo":0,"r":[[1,"Il Mantide"],[2,"è sconfitto."]]},
-      {"atto":1,"b":7,"foto":"asta","f":[0.65,0.35],"z":[1.1,1.2],"r":[[1,"Asta lascia"],[2.5,"Patience."]]},
-      {"b":7,"foto":"sfondo","f":[0.62,0.25],"z":[1.9,1.5],"colpo":0,"r":[[0.5,"E Harry"],[2,"lascia la Terra."]]},
-      {"b":12,"mazzo":[["Harry"],["Asta"],["D’arcy"],["Mike"],["Ben"],["Liv"],["Kate"],["Max"],["Heather"]]},
+      {"volto":"Harry","ruolo":"Un alieno con la faccia di un medico","colpo":1,"t":"Doveva sterminare gli umani. Ma a Patience, la cittadina dove vive, si è affezionato a loro e ora li difende.","atto":1,"b":17},
+      {"volto":"Asta","ruolo":"Infermiera e migliore amica di Harry","colpo":1,"t":"È tra i pochi che sanno chi è davvero. Con lui ha combattuto i Grigi, alieni che rapiscono gli umani.","b":16},
+      {"foto":"luna","f":[0.6,0.4],"z":[1,1.1],"t":"Dopo l’ultima battaglia Harry e il figlio alieno, che si chiama Bridget, sono prigionieri dei Grigi sulla Luna.","quando":"Prima di questa stagione","sfuma":1,"b":17},
+      {"titolo":["Resident","Alien"],"sotto":"Stagione 4","foto":"sfondo","f":[0.62,0.4],"z":[1.2,1.02],"colpo":0,"b":7,"atto":1},
+      {"foto":"harry","f":[0.55,0.3],"z":[1.4,1.55],"t":"A Patience c’è un altro Harry. È il Mantide, un alieno che prende l’aspetto degli altri e mangia le persone.","colpo":0,"atto":1,"b":15},
+      {"foto":"alieno","f":[0.46,0.4],"z":[1.05,1.12],"t":"Harry riesce a tornare. Ma i Grigi gli hanno tolto l’essenza aliena: è bloccato in un corpo umano.","f2":[0.67,0.4],"entra":"carta","b":13},
+      {"foto":"darcy","f":[0.68,0.35],"z":[1.02,1.12],"t":"D’arcy, amica di Asta, nasconde un bambino salvato dai Grigi: è il figlio del sindaco Ben e di sua moglie Kate.","b":15},
+      {"foto":"genitori","f":[0.33,0.35],"z":[1.05,1.1],"t":"Ai genitori D’arcy non dice niente: teme che i Grigi tornino a riprendersi il bambino.","f2":[0.62,0.35],"colpo":0,"b":12},
+      {"volto":"Max","ruolo":"Il figlio maggiore di Ben e Kate","colpo":1,"t":"Riconosce gli alieni sotto qualunque faccia. Il Mantide lo ha trovato e sta per mangiarlo.","b":15},
+      {"volto":"Heather","ruolo":"L’aliena che Harry ha amato","colpo":1,"t":"Uccide il Mantide, o così sembra, e salva Max. Chiede a Harry di sposarla, ma lui ormai è umano e rinuncia.","b":16},
+      {"foto":"bar","f":[0.62,0.4],"z":[1,1.08],"t":"D’arcy ricomincia a bere, perde i soldi di Asta e tocca il fondo. Harry le parla, e lei accetta di farsi aiutare.","sfuma":1,"atto":1,"b":15},
+      {"foto":"notte","f":[0.5,0.3],"z":[1.05,1.15],"t":"I Grigi rivogliono il bambino. Per tenerlo sulla Terra Harry offre in pegno la sua anima: ha scoperto di averne una.","b":15},
+      {"foto":"genitori","f":[0.65,0.25],"z":[1.6,1.75],"t":"Così Ben e Kate possono finalmente riabbracciare il loro bambino.","b":10},
+      {"volto":"Harry","ruolo":"Messo alla prova da suo padre","colpo":1,"t":"Riavrà la sua essenza aliena solo se uccide Max. Harry invece uccide il padre, e torna alieno.","atto":1,"b":15},
+      {"foto":"polizia","f":[0.22,0.4],"z":[1.05,1.08],"t":"Il Mantide non era morto: si nasconde tra i poliziotti, con la faccia di un’amica della vicesceriffa Liv.","f2":[0.85,0.4],"colpo":0,"b":14},
+      {"volto":"Liv","ruolo":"La vicesceriffa","colpo":1,"t":"Il Mantide la rapisce, prende il suo aspetto e attira Harry e lo sceriffo Mike dentro la miniera.","b":14},
+      {"volto":"Asta","ruolo":"Avvelenata nello scontro","colpo":1,"t":"Harry sconfigge il Mantide con l’aiuto di tutti. Poi la salva con il suo sangue alieno.","b":14},
+      {"nero":1,"t":"Harry e Mike distruggono anche le uova del Mantide e liberano Liv. Patience è al sicuro.","colpo":0,"b":12},
+      {"foto":"notte","f":[0.5,0.25],"z":[1.5,1.8],"t":"Arriva un altro alieno, deciso a sterminare gli umani. Harry e gli amici lo portano a bere, e lui comincia a ripensarci.","atto":1,"b":16},
+      {"foto":"asta","f":[0.65,0.35],"z":[1.1,1.2],"t":"Dopo aver rischiato di morire, Asta lascia Patience per fare l’infermiera volontaria. D’arcy non beve più.","b":14},
+      {"foto":"sfondo","f":[0.62,0.25],"z":[1.9,1.5],"t":"E Harry lascia la Terra insieme a Bridget, per raggiungere Heather e gli altri figli.","colpo":0,"b":12},
+      {"b":12,"mazzo":[["Harry"],["Asta"],["D’arcy"],["Mike"],["Ben"],["Liv"],["Kate"],["Max"],["Heather"]],"atto":1},
       {"b":7,"coda":["E la storia","finisce qui"]}
     ]
   }

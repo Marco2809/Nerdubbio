@@ -2,6 +2,14 @@
   "breve": "Frank Castle ha ucciso chi gli ha sterminato la famiglia, o così crede. In realtà l’ordine veniva dall’alto: un’operazione segreta della CIA in Afghanistan, che qualcuno voleva coprire. Con l’hacker David Lieberman risale a William Rawlins, dirigente della CIA, e scopre che il traditore è Billy Russo, il suo migliore amico. Frank uccide Rawlins e sfigura Billy, ma lo lascia vivo.",
   "capitoli": [
     {
+      "titolo": "Chi è Frank Castle",
+      "episodi": "Come comincia",
+      "testo": [
+        "**Frank Castle** è un ex marine. Sua moglie e i suoi due figli sono stati uccisi in una sparatoria a Central Park, vicino a una giostra, e lui ha dato la caccia a tutti i responsabili. È lui **il Punitore**.",
+        "Quando la stagione comincia crede di aver finito. In realtà non sa ancora perché la sua famiglia è stata colpita, né chi lo ha deciso."
+      ]
+    },
+    {
       "titolo": "Un uomo che risulta morto",
       "episodi": "Episodi 1–3",
       "testo": [
@@ -124,34 +132,30 @@
   "trailer": {
     "battuta": 0.56,
     "tinta": [30,30,40],
-    "foto": {"frank":"9oeaQQZosQfaDdCO50yrrGtzT6W.jpg","pistola":"3WqDv1WhOpvK6BuRKd7qeYQFebl.jpg","kandahar":"ojZxm7w5JqSuorpMMCO7r6cVcJq.jpg","bosco":"j2TrrxpvlWLQxvsL5vmNTJrszHf.jpg","billy":"x2S3Hz4UYRIRH7BnIf42vIvhAq5.jpg","madani":"z42Ile4Z9sHcwQAJ1JTLLWWHXe3.jpg","teschio":"fguvXfTjGV9OdeKVBEHcOzZi6LQ.jpg","sangue":"6yAx4vK6z5yrbyBa7iSKMZBgwDH.jpg","giostra":"kbNSLedGPYoDPAVznsRoMEdvaMS.jpg","sfondo":"jBGjbSDRxOEudW9rmQbWDzJUKq9.jpg","locandina":"zmwaVZBr3uUlb8cLKPDkZhVeT62.jpg"},
+    "foto": {"frank":"9oeaQQZosQfaDdCO50yrrGtzT6W.jpg","pistola":"3WqDv1WhOpvK6BuRKd7qeYQFebl.jpg","kandahar":"ojZxm7w5JqSuorpMMCO7r6cVcJq.jpg","bosco":"j2TrrxpvlWLQxvsL5vmNTJrszHf.jpg","billy":"x2S3Hz4UYRIRH7BnIf42vIvhAq5.jpg","teschio":"fguvXfTjGV9OdeKVBEHcOzZi6LQ.jpg","sangue":"6yAx4vK6z5yrbyBa7iSKMZBgwDH.jpg","giostra":"kbNSLedGPYoDPAVznsRoMEdvaMS.jpg","sfondo":"jBGjbSDRxOEudW9rmQbWDzJUKq9.jpg","locandina":"zmwaVZBr3uUlb8cLKPDkZhVeT62.jpg"},
     "volti": {"Frank":"aSH27tGD4PJoCO54RQnARSSSIQy.jpg","David":"bpynXAyo75U5c3nkPHAEGv37OXK.jpg","Madani":"cThPovs1j59Vs5iejgLqUZRBchv.jpg","Billy":"k0tAM9XK0s4n0VQq1jX5cGf9uAa.jpg","Rawlins":"rT7RXbJ89XwIKmSkymEE4BhyIlk.jpg","Curtis":"acAKyP5gCMaw4Hwdc8MFn53tZah.jpg","Sarah":"xrTaoWaftWLxZnlDHwDFDvzSOBv.jpg","Stein":"9FFOLrNBSG944HSi5WUBhxr8niM.jpg","Lewis":"ldOZipwbPQP7AXoQTQHXQymwu9q.jpg"},
     "scene": [
-      {"atto":1,"b":7,"foto":"frank","f":[0.27,0.4],"z":[1,1.08],"sfuma":1,"r":[[1,"Tutti credono morto"],[2.5,"Frank Castle."]]},
-      {"b":5,"foto":"frank","f":[0.31,0.36],"z":[1.35,1.5],"colpo":0,"r":[[0.5,"Gli hanno sterminato"],[2,"la famiglia."]]},
-      {"b":7,"volto":"David","colpo":1,"r":[[2.5,"Anche lui"],[3.5,"si finge morto."]]},
-      {"b":6,"foto":"kandahar","f":[0.5,0.35],"z":[1.05,1.18],"entra":"carta","r":[[2,"Sa che cosa è successo"],[3,"a Kandahar."]]},
-      {"b":5,"foto":"pistola","f":[0.42,0.22],"z":[1.3,1.6],"colpo":0,"r":[[0.5,"L’ordine veniva"],[1.5,"dall’alto."]]},
-      {"b":4,"nero":1,"r":[[1,"Dalla CIA."]]},
-      {"atto":1,"b":7,"titolo":["The","Punisher"],"sotto":"Stagione 1","foto":"sfondo","f":[0.55,0.4],"z":[1.2,1.02],"colpo":0},
-      {"atto":1,"b":6,"foto":"bosco","f":[0.5,0.4],"z":[1,1.1],"entra":"carta","r":[[1.5,"Frank e David"],[2.5,"si alleano."]]},
-      {"b":7,"volto":"Rawlins","colpo":1,"r":[[2.5,"Eroina nascosta"],[3.5,"nei soldati caduti."]]},
-      {"b":6,"foto":"billy","f":[0.5,0.4],"z":[1,1.08],"colpo":0,"r":[[0.5,"Billy Russo è"],[2,"il suo migliore amico."]]},
-      {"b":5,"foto":"billy","f":[0.49,0.36],"z":[1.6,1.8],"colpo":0,"r":[[0,"E lo tradisce.",1]]},
-      {"b":5,"volto":"Stein","colpo":1,"r":[[2,"Billy uccide anche lui."]]},
-      {"b":6,"foto":"madani","f":[0.55,0.3],"z":[1.3,1.45],"r":[[0.5,"Poi va a consolare"],[2,"Madani."]]},
-      {"b":6,"volto":"Lewis","colpo":1,"r":[[2.5,"Mette bombe in città."],[4,"Si fa esplodere."]]},
-      {"atto":1,"b":7,"foto":"sangue","f":[0.52,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"Frank si consegna"],[3,"per salvare Sarah."]]},
-      {"b":7,"volto":"David","colpo":1,"r":[[2.5,"Può riabbracciare"],[3.5,"la sua famiglia."]]},
-      {"atto":1,"b":6,"foto":"teschio","f":[0.5,0.4],"z":[1,1.15],"colpo":0,"r":[[0.5,"Rawlins lo tortura."]]},
-      {"b":5,"foto":"teschio","f":[0.5,0.2],"z":[1.9,2.2],"colpo":0,"r":[[0.5,"Frank lo uccide.",1]]},
-      {"b":6,"foto":"giostra","f":[0.42,0.4],"z":[1,1.1],"colpo":0,"r":[[0.5,"Resta Billy."]]},
-      {"b":7,"foto":"giostra","f":[0.43,0.3],"z":[1.5,1.9],"r":[[1,"Alla giostra dove morì"],[2.5,"la famiglia di Frank."]]},
-      {"b":6,"nero":1,"r":[[2,"Billy spara"],[3,"a Madani."]]},
-      {"b":4,"nero":1,"r":[[0.5,"Lei sopravvive."]]},
-      {"atto":1,"b":8,"volto":"Billy","colpo":1,"r":[[2.5,"Frank gli spacca il viso."],[4.5,"E lo lascia vivo."]]},
-      {"b":7,"foto":"frank","f":[0.27,0.3],"z":[1.3,1.2],"r":[[1,"Ora è libero."],[3,"E ha paura."]]},
-      {"b":12,"mazzo":[["Frank"],["David"],["Madani"],["Rawlins",4],["Billy"],["Curtis"],["Sarah"],["Stein",5.5],["Lewis",6.5]]},
+      {"foto":"frank","f":[0.27,0.4],"z":[1,1.08],"t":"Frank Castle è un ex marine. Gli hanno sterminato la famiglia, e lui ha ucciso i colpevoli. O almeno così crede.","quando":"Come comincia","sfuma":1,"atto":1,"b":16},
+      {"volto":"Curtis","ruolo":"Ex commilitone, guida un gruppo di veterani","colpo":1,"t":"È l’unico con cui Frank parla ancora. Tutti gli altri lo credono morto, e lui fa il muratore a New York.","b":17},
+      {"volto":"David","ruolo":"Un hacker, anche lui si finge morto","colpo":1,"t":"Ha un video girato a Kandahar, in Afghanistan: l’unità di Frank tortura e uccide un poliziotto.","b":16},
+      {"foto":"kandahar","f":[0.5,0.35],"z":[1.05,1.18],"t":"Chi dava quegli ordini vuole nascondere tutto. La famiglia di Frank è stata uccisa per quel video.","colpo":0,"b":13},
+      {"titolo":["The","Punisher"],"sotto":"Stagione 1","foto":"sfondo","f":[0.55,0.4],"z":[1.2,1.02],"colpo":0,"b":7,"atto":1},
+      {"foto":"bosco","f":[0.5,0.4],"z":[1,1.1],"t":"Frank e David si alleano per trovare l’uomo che comandava. Conoscono solo il suo soprannome: Agente Orange.","entra":"carta","atto":1,"b":14},
+      {"volto":"Sarah","ruolo":"La moglie di David","colpo":1,"t":"Crede di essere vedova. Frank le sta vicino, mentre David la guarda dalle telecamere senza poter tornare.","b":16},
+      {"volto":"Rawlins","ruolo":"Un dirigente della CIA","colpo":1,"t":"È lui Agente Orange. Contrabbandava eroina nei corpi dei soldati caduti, e ora sa che Frank è vivo.","b":15},
+      {"foto":"billy","f":[0.5,0.4],"z":[1,1.08],"t":"Frank si confida con Billy Russo, il suo migliore amico. Non sa che Billy lavora in segreto per Rawlins.","colpo":0,"b":14},
+      {"volto":"Madani","ruolo":"Agente della Homeland Security","colpo":1,"t":"Indaga anche lei su quel video. Ha una relazione con Billy, e nemmeno lei sospetta di lui.","b":15},
+      {"volto":"Stein","ruolo":"Il collega di Madani","colpo":1,"t":"Madani tende una trappola e ci cade Billy, che uccide Stein e scappa senza essere scoperto. Poi va a consolarla.","b":16},
+      {"volto":"Lewis","ruolo":"Un giovane veterano","colpo":1,"t":"Una storia parallela: non riesce a tornare alla vita normale, mette bombe in città e infine si fa esplodere.","b":16},
+      {"foto":"pistola","f":[0.42,0.22],"z":[1.3,1.6],"t":"Mentre Frank cerca di fermare Lewis, Billy gli spara. Ora sa chi lo ha tradito, e tutta la città sa che è vivo.","colpo":0,"b":15},
+      {"foto":"sangue","f":[0.52,0.4],"z":[1,1.08],"t":"Rawlins fa rapire Sarah e suo figlio. Frank si consegna in cambio della loro libertà.","sfuma":1,"atto":1,"b":12},
+      {"volto":"David","ruolo":"Non deve più nascondersi","colpo":1,"t":"Mentre Frank è prigioniero, lui può riabbracciare la moglie e i figli.","b":12},
+      {"foto":"teschio","f":[0.5,0.4],"z":[1,1.15],"t":"Rawlins tortura Frank. Ma Billy vuole chiudere in fretta e lo aiuta a liberarsi: Frank uccide Rawlins.","colpo":0,"atto":1,"b":14},
+      {"foto":"giostra","f":[0.42,0.4],"z":[1,1.1],"t":"Resta Billy. Prende due ostaggi alla giostra di Central Park, dove fu uccisa la famiglia di Frank, e lo aspetta.","colpo":0,"b":15},
+      {"nero":1,"t":"Arriva Madani, e Billy le spara alla testa. Lei sopravvive.","b":9},
+      {"volto":"Billy","ruolo":"L’amico che lo ha tradito","colpo":1,"t":"Frank potrebbe ucciderlo. Gli distrugge il viso e lo lascia vivo, perché ricordi quello che ha fatto.","atto":1,"b":16},
+      {"foto":"frank","f":[0.27,0.3],"z":[1.3,1.2],"t":"Il passato di Frank viene cancellato: è libero. Ma ammette di avere paura, ora che non ha più una guerra.","b":14},
+      {"b":12,"mazzo":[["Frank"],["David"],["Madani"],["Rawlins",4],["Billy"],["Curtis"],["Sarah"],["Stein",5.5],["Lewis",6.5]],"atto":1},
       {"b":7,"coda":["La stagione 2","riparte da qui"]}
     ]
   }

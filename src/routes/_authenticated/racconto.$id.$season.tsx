@@ -140,6 +140,19 @@ function StoryPage() {
               >
                 {data.fonte.nome}
               </a>
+              {data.fontePrima && (
+                <>
+                  {" + "}
+                  <a
+                    href={data.fontePrima.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-accent underline underline-offset-4"
+                  >
+                    {data.fontePrima.nome}
+                  </a>
+                </>
+              )}
               , CC BY-SA 4.0.
             </p>
           </>

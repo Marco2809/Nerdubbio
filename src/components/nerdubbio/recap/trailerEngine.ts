@@ -419,13 +419,42 @@ export async function createTrailer(
     c.restore();
   }
 
+  /** Il corpo del racconto: cinque righe al massimo, da leggere senza corsa. */
+  const tellSize = () => (H < 2150 ? 90 : 104);
+
+  /** Il racconto della scena a partire da `top`, con sopra il quando in giallo. */
+  function tell(s: TrailerScene, top: number, dt: number, centered: boolean) {
+    const px = tellSize();
+    const x = centered ? W / 2 : 64;
+    let y = top;
+    if (s.quando) {
+      if (dt > 0) words(s.quando, x, (y += 74), fit([s.quando], 74), dt, YELLOW, centered);
+      y += 14;
+    }
+    let before = 0;
+    for (const row of wrap(s.t ?? "", px, W - 128)) {
+      y += px * 1.06;
+      words(row, x, y, px, dt - 0.1 - before * 0.05, PAPER, centered);
+      before += row.split(" ").length;
+    }
+  }
+
+  /** Quanto spazio prende in altezza. */
+  const tellHeight = (s: TrailerScene) =>
+    wrap(s.t ?? "", tellSize(), W - 128).length * tellSize() * 1.06 + (s.quando ? 88 : 0);
+
   // --- tipi di scena ----------------------------------------------------------
   function drawFace(name: string, s: TrailerScene, dt: number, k: number) {
     const after = Math.max(0, dt - beat);
     // Sulle locandine c'è già il titolo stampato: la carta sale e il nome va sotto, non sopra.
     const cards = !!script.copertine;
-    const w = cards && H < 2150 ? W * 0.6 : W * 0.72;
-    const mid = cards ? Math.max(H * 0.35, w * 0.667 + 215) : H * 0.37;
+    // Con il racconto sotto, la carta lascia il posto a quattro o cinque righe.
+    const w = s.t ? W * (H < 2150 ? 0.54 : 0.62) : cards && H < 2150 ? W * 0.6 : W * 0.72;
+    const mid = s.t
+      ? Math.max(H * 0.3, w * 0.667 + 215)
+      : cards
+        ? Math.max(H * 0.35, w * 0.667 + 215)
+        : H * 0.37;
     const top = mid + w * 0.667;
     c.globalAlpha = 0.75;
     cover(blurred[name], 0, 0, W, H, [0.5, 0.5], 1.25 + k * 0.1);
@@ -444,10 +473,19 @@ export async function createTrailer(
     let below = top + 260;
     if (after > 0) {
       const rows = split(name);
-      const px = fit(rows, cards ? 190 : 430, W - 150);
+      const px = fit(rows, cards ? 190 : s.t ? 260 : 430, W - 150);
       const first = cards ? top + 60 + px * 0.8 : top + px * (0.3 - (rows.length - 1) * 0.52);
       rows.forEach((row, i) => words(row, W / 2, first + i * px * 0.84, px, after, YELLOW, true));
-      if (cards) below = first + (rows.length - 1) * px * 0.84 + 30;
+      if (cards || s.t) below = first + (rows.length - 1) * px * 0.84 + 30;
+    }
+    if (s.t) {
+      // Il ruolo sta sotto le code di «y» e «g» del nome.
+      if (s.ruolo) {
+        below += 100;
+        words(s.ruolo, W / 2, below, fit([s.ruolo], 78), after - 0.15, "#cbb8f5", true);
+      }
+      tell(s, below + 30, after - 0.3, true);
+      return;
     }
     const lines = s.r ?? [];
     if (!lines.length) return;
@@ -498,7 +536,10 @@ export async function createTrailer(
     c.fillRect(0, 0, W, H);
     c.restore();
     shade(0, H * 0.22, 0.55, 0);
-    if (s.titolo) shade(0, H, 0.1, 0.85);
+    if (s.t) {
+      shade(H * 0.42, H * 0.7, 0, 0.76);
+      shade(H * 0.7, H, 0.76, 0.92);
+    } else if (s.titolo) shade(0, H, 0.1, 0.85);
     else shade(H * 0.5, H, 0, 0.88);
   }
 
@@ -709,6 +750,10 @@ export async function createTrailer(
     if (s.giorni) drawDays(s.giorni, s, dt);
     if (s.mazzo) drawDeck(s.mazzo, dt, s.testata);
     if (s.coda) drawEnd(s.coda, dt);
+    if (s.t) {
+      const high = tellHeight(s);
+      tell(s, s.nero ? (H - high) / 2 : H * 0.93 - high, dt - 0.3, !!s.nero);
+    }
     drawLines(s, dt);
   }
 

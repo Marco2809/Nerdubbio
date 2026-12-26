@@ -2,12 +2,21 @@
   "breve": "Dopo la morte di Luke la guerra tra Rhaenyra e Aegon II diventa inevitabile. Un bambino viene ucciso per vendetta, Rhaenys muore in battaglia e Aegon resta ustionato: al suo posto governa il fratello Aemond. Rhaenyra ribalta le forze affidando tre draghi a persone senza titolo. Alla fine Alicent le offre la capitale, ma il prezzo è la vita di suo figlio Aegon.",
   "capitoli": [
     {
+      "titolo": "Prima di questa stagione",
+      "episodi": "Dalla stagione 1",
+      "testo": [
+        "Re Viserys Targaryen aveva scelto come erede la figlia **Rhaenyra**. Poi si è risposato con **Alicent**, che gli ha dato altri figli, tra cui **Aegon** e **Aemond**. Rhaenyra ha sposato lo zio **Daemon**.",
+        "Prima di morire Viserys, confuso, parla di un certo Aegon. Alicent crede che voglia sul trono loro figlio e lo fa incoronare. Da qui nascono due fazioni: i **Neri**, con Rhaenyra, e i **Verdi**, con Aegon e Alicent.",
+        "Mentre le due parti cercano alleati, Aemond insegue in volo il giovane **Luke**, figlio di Rhaenyra. I draghi non obbediscono più e Vhagar, quello di Aemond, divora Luke e il suo drago. La guerra comincia da questa morte."
+      ]
+    },
+    {
       "titolo": "Un figlio per un figlio",
       "episodi": "Episodi 1–2",
       "testo": [
         "**Rhaenyra** ha la conferma che suo figlio Luke è morto e vuole la testa di **Aemond**. **Daemon** si infila ad Approdo del Re e paga due sicari, Sangue e Formaggio. Non trovano Aemond, così uccidono il piccolo **Jaehaerys**, il figlio di re **Aegon II**, davanti alla madre Helaena.",
-        "Otto Hightower trasforma il funerale in propaganda: il corteo proclama Rhaenyra «la Crudele». Lei capisce che Daemon ha superato il limite e gli dice che non si fida più. Lui vola ad Harrenhal per conto suo.",
-        "**Criston Cole** manda Arryk a uccidere Rhaenyra fingendosi il gemello Erryk. I due fratelli si affrontano: Erryk uccide Arryk e poi si toglie la vita. Aegon fa impiccare tutti gli acchiappatopi della città, litiga con Otto, lo caccia e nomina Criston Primo Cavaliere."
+        "Otto Hightower, il padre di Alicent, trasforma il funerale in propaganda: il corteo proclama Rhaenyra «la Crudele». Lei capisce che Daemon ha superato il limite e gli dice che non si fida più. Lui vola ad Harrenhal per conto suo.",
+        "**Criston Cole**, comandante delle guardie di Aegon, manda Arryk a uccidere Rhaenyra fingendosi il gemello Erryk. I due fratelli si affrontano: Erryk uccide Arryk e poi si toglie la vita. Aegon fa impiccare tutti gli acchiappatopi della città, litiga con Otto, lo caccia e nomina Criston Primo Cavaliere, cioè il suo braccio destro."
       ]
     },
     {
@@ -22,7 +31,7 @@
       "titolo": "Rook’s Rest",
       "episodi": "Episodi 4–5",
       "testo": [
-        "**Rhaenys** attacca le truppe di Criston in sella a Meleys. È una trappola: Aemond aspetta nascosto con Vhagar. Aegon, ubriaco e umiliato dalla madre, arriva a sorpresa sul suo drago Sunfyre. Aemond aspetta a intervenire, poi fa bruciare a Vhagar entrambi i draghi.",
+        "**Rhaenys**, cugina di Viserys e alleata di Rhaenyra, attacca le truppe di Criston in sella a Meleys. È una trappola: Aemond aspetta nascosto con Vhagar. Aegon, ubriaco e umiliato dalla madre, arriva a sorpresa sul suo drago Sunfyre. Aemond aspetta a intervenire, poi fa bruciare a Vhagar entrambi i draghi.",
         "Aegon precipita. Rhaenys continua a combattere, ma Vhagar uccide Meleys e lei cade nel vuoto. Aegon sopravvive, in coma e coperto di ustioni. Il Concilio scarta Alicent e affida la reggenza ad **Aemond**, che chiude le porte della città."
       ]
     },
@@ -31,7 +40,7 @@
       "episodi": "Episodi 6–7",
       "testo": [
         "A Rhaenyra mancano cavalieri per i draghi più grandi. Seasmoke ne sceglie uno da solo: **Addam di Hull**, figlio illegittimo di **Corlys Velaryon**. Allora **Mysaria** suggerisce di cercare tra i bastardi con sangue Targaryen.",
-        "La prova è un massacro: Vermithor ne uccide molti prima di accettare il fabbro **Hugh**. **Ulf**, uno spaccone da taverna, conquista Silverwing. Jace è furioso: se anche un bastardo può cavalcare un drago, la sua stessa posizione di erede vacilla.",
+        "La prova è un massacro: Vermithor ne uccide molti prima di accettare il fabbro **Hugh**. **Ulf**, uno spaccone da taverna, conquista Silverwing. Jace, il figlio maggiore di Rhaenyra, è furioso: se anche un bastardo può cavalcare un drago, la sua stessa posizione di erede vacilla.",
         "Aemond insegue Ulf fin quasi a Roccia del Drago, vede tre draghi schierati contro di lui e scappa."
       ]
     }
@@ -42,57 +51,119 @@
     "Alicent va in segreto a Roccia del Drago: consegnerà Approdo del Re in cambio della salvezza sua e della famiglia. Rhaenyra accetta solo se **Aegon muore**. Mentre le due donne si parlano, tutti gli eserciti e le flotte si mettono in marcia."
   ],
   "chi": [
-    { "nome": "Rhaenyra Targaryen", "chi": "La regina dei Neri, erede scelta da Viserys.", "fine": "Ha tre nuovi draghi e l’offerta di resa di Alicent." },
-    { "nome": "Daemon Targaryen", "chi": "Suo marito. Manda i sicari e poi raccoglie un esercito ad Harrenhal.", "fine": "Dopo la visione torna fedele a Rhaenyra." },
-    { "nome": "Alicent Hightower", "chi": "La madre di Aegon e Aemond, esclusa dal potere dai suoi stessi figli.", "fine": "Tratta in segreto la resa della capitale." },
-    { "nome": "Aegon II Targaryen", "personaggio": "Aegon", "chi": "Il re dei Verdi, impulsivo e poco ascoltato.", "fine": "Ustionato, in fuga con Larys." },
-    { "nome": "Aemond Targaryen", "chi": "Suo fratello, cavaliere di Vhagar. Lo colpisce a Rook’s Rest.", "fine": "Reggente, sempre più isolato e violento." },
-    { "nome": "Rhaenys Targaryen", "chi": "Cavaliera di Meleys e moglie di Corlys.", "fine": "Morta a Rook’s Rest." },
-    { "nome": "Criston Cole", "chi": "Il nuovo Primo Cavaliere di Aegon.", "fine": "Vivo, ma ormai pentito della guerra." },
-    { "nome": "Addam di Hull", "personaggio": "Addam", "chi": "Figlio illegittimo di Corlys, scelto da Seasmoke.", "fine": "Combatte per Rhaenyra." },
-    { "nome": "Hugh", "personaggio": "Hugh", "chi": "Il fabbro che ha domato Vermithor.", "fine": "Combatte per Rhaenyra." },
-    { "nome": "Ulf", "personaggio": "Ulf", "chi": "Il cavaliere di Silverwing.", "fine": "Dalla parte di Rhaenyra, ma già ingestibile." }
+    {
+      "nome": "Rhaenyra Targaryen",
+      "chi": "La regina dei Neri, erede scelta da Viserys.",
+      "fine": "Ha tre nuovi draghi e l’offerta di resa di Alicent."
+    },
+    {
+      "nome": "Daemon Targaryen",
+      "chi": "Suo marito. Manda i sicari e poi raccoglie un esercito ad Harrenhal.",
+      "fine": "Dopo la visione torna fedele a Rhaenyra."
+    },
+    {
+      "nome": "Alicent Hightower",
+      "chi": "La madre di Aegon e Aemond, esclusa dal potere dai suoi stessi figli.",
+      "fine": "Tratta in segreto la resa della capitale."
+    },
+    {
+      "nome": "Aegon II Targaryen",
+      "personaggio": "Aegon",
+      "chi": "Il re dei Verdi, impulsivo e poco ascoltato.",
+      "fine": "Ustionato, in fuga con Larys."
+    },
+    {
+      "nome": "Aemond Targaryen",
+      "chi": "Suo fratello, cavaliere di Vhagar. Lo colpisce a Rook’s Rest.",
+      "fine": "Reggente, sempre più isolato e violento."
+    },
+    {
+      "nome": "Rhaenys Targaryen",
+      "chi": "Cavaliera di Meleys e moglie di Corlys.",
+      "fine": "Morta a Rook’s Rest."
+    },
+    {
+      "nome": "Criston Cole",
+      "chi": "Il nuovo Primo Cavaliere di Aegon.",
+      "fine": "Vivo, ma ormai pentito della guerra."
+    },
+    {
+      "nome": "Addam di Hull",
+      "personaggio": "Addam",
+      "chi": "Figlio illegittimo di Corlys, scelto da Seasmoke.",
+      "fine": "Combatte per Rhaenyra."
+    },
+    {
+      "nome": "Hugh",
+      "personaggio": "Hugh",
+      "chi": "Il fabbro che ha domato Vermithor.",
+      "fine": "Combatte per Rhaenyra."
+    },
+    {
+      "nome": "Ulf",
+      "personaggio": "Ulf",
+      "chi": "Il cavaliere di Silverwing.",
+      "fine": "Dalla parte di Rhaenyra, ma già ingestibile."
+    }
   ],
   "ricorda": [
-    { "titolo": "Il patto tra Alicent e Rhaenyra", "testo": "La capitale in cambio della vita di Aegon. Non lo sa nessun altro dei Verdi." },
-    { "titolo": "Aegon non è dove Alicent crede", "testo": "Sta scappando con Larys: consegnarlo non sarà possibile." },
-    { "titolo": "Otto è prigioniero", "testo": "Lo si vede per un attimo in una cella. Non si sa chi lo tenga lì." },
-    { "titolo": "La flotta della Triarchia", "testo": "Si è alleata con i Verdi per rompere il blocco navale dei Velaryon." },
-    { "titolo": "Rhaena ha trovato il drago selvaggio", "testo": "Ha lasciato i fratellini in viaggio per inseguirlo." }
+    {
+      "titolo": "Il patto tra Alicent e Rhaenyra",
+      "testo": "La capitale in cambio della vita di Aegon. Non lo sa nessun altro dei Verdi."
+    },
+    {
+      "titolo": "Aegon non è dove Alicent crede",
+      "testo": "Sta scappando con Larys: consegnarlo non sarà possibile."
+    },
+    {
+      "titolo": "Otto è prigioniero",
+      "testo": "Lo si vede per un attimo in una cella. Non si sa chi lo tenga lì."
+    },
+    {
+      "titolo": "La flotta della Triarchia",
+      "testo": "Si è alleata con i Verdi per rompere il blocco navale dei Velaryon."
+    },
+    {
+      "titolo": "Rhaena ha trovato il drago selvaggio",
+      "testo": "Ha lasciato i fratellini in viaggio per inseguirlo."
+    }
   ],
-  "fonte": { "nome": "Wikipedia, House of the Dragon season 2", "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_2" },
+  "fonte": {
+    "nome": "Wikipedia, House of the Dragon season 2",
+    "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_2"
+  },
+  "fontePrima": {
+    "nome": "Wikipedia, House of the Dragon season 1",
+    "url": "https://en.wikipedia.org/wiki/House_of_the_Dragon_season_1"
+  },
   "trailer": {
     "battuta": 0.62,
     "tinta": [92,30,24],
     "foto": {"spiaggia":"s0OUOQKhFdshcwWEMkNKogOOWd4.jpg","lutto":"plVChbDtiWCZowdqiKThSXZaWYa.jpg","rhaenys":"qaTbcOomj6HjQ0Drp1nOOMYB5Sa.jpg","harrenhal":"5IDHh8l7c0vKIkv8yfGa3cuw0mX.jpg","drago":"zFVKfRjSiqbG496WpEnPCiu7z3B.jpg","giuramento":"5uPNUzLsjw3RP7ZCB61mKidVQOj.jpg","sfondo":"577eXC8wFQT0eUrJcgznSiFPRmk.jpg","locandina":"paD01zRRCY3lXo038pvs2Avu0Q7.jpg"},
     "volti": {"Rhaenyra":"9Zlmb7VmtVCxkLq5yqFFRRxCaED.jpg","Daemon":"wxMdHj4UA6LgIU5MiA7CKySZeVU.jpg","Alicent":"wf71ctooNlVmiT8dxx0QmRAzyiX.jpg","Aegon":"jJ3KqUW8ySGBwHXOCN3x2Wxjm5W.jpg","Aemond":"v1PqysDnx5umfA2DqGyjwuAxc9C.jpg","Rhaenys":"oE0JEJS9un0FLpe3u5FxL1nvxLJ.jpg","Erryk":"mpQkECu7DfcdkkwxVU0W1IRmXHN.jpg","Hugh":"8vxcFlUeIwNH0uIoZq34uagaLAr.jpg","Ulf":"4OdiLc6nFrTr7rSVxdKeMvfLF56.jpg"},
     "scene": [
-      {"atto":1,"b":6,"foto":"spiaggia","f":[0.42,0.4],"f2":[0.58,0.4],"z":[1.05,1.12],"sfuma":1,"r":[[1,"Rhaenyra ha perso"],[2.5,"suo figlio Luke."]]},
-      {"b":5,"foto":"spiaggia","f":[0.62,0.22],"z":[1.9,2.1],"colpo":0,"r":[[0.5,"Vuole la testa"],[1.5,"di Aemond."]]},
-      {"b":4,"nero":1,"r":[[0.3,"Un figlio"],[1.3,"per un figlio."]]},
-      {"b":6,"volto":"Daemon","colpo":1,"r":[[2.5,"Paga due sicari."]]},
-      {"b":5,"foto":"lutto","f":[0.33,0.35],"z":[1.15,1.22],"entra":"carta","r":[[2,"Non trovano Aemond."]]},
-      {"b":5,"foto":"lutto","f":[0.8,0.3],"z":[1.7,1.9],"colpo":0,"r":[[0.5,"Uccidono un bambino:"],[2,"il figlio del re.",1]]},
-      {"b":4,"nero":1,"r":[[1,"Davanti a sua madre."]]},
-      {"atto":1,"b":6,"titolo":["House of","the Dragon"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.4],"z":[1.25,1.05],"colpo":0},
-      {"atto":1,"b":5,"volto":"Erryk","colpo":1,"r":[[2,"Uccide il gemello,"],[3,"poi se stesso."]]},
-      {"b":6,"foto":"lutto","f":[0.37,0.3],"z":[1.6,1.75],"colpo":0,"r":[[0.5,"Rhaenyra e Alicent:"],[2,"tutto nasce"],[3,"da un malinteso."]]},
-      {"b":5,"foto":"rhaenys","f":[0.6,0.4],"z":[1,1.08],"entra":"carta","r":[[1.5,"Rook’s Rest."],[2.5,"Rhaenys attacca."]]},
-      {"b":5,"foto":"rhaenys","f":[0.55,0.24],"z":[1.6,1.8],"colpo":0,"r":[[0.5,"È una trappola",1],[1.5,"di Aemond."]]},
-      {"b":6,"volto":"Aegon","colpo":1,"r":[[2,"Suo fratello fa"],[3,"bruciare anche lui."]]},
-      {"b":5,"volto":"Rhaenys","colpo":1,"r":[[2,"Cade con il suo drago."]]},
-      {"b":5,"volto":"Aemond","colpo":1,"r":[[2,"Ora governa lui."]]},
-      {"atto":1,"b":7,"foto":"harrenhal","f":[0.55,0.4],"z":[1,1.08],"sfuma":1,"r":[[1.5,"Ad Harrenhal"],[3,"le visioni"],[4,"tormentano Daemon."]]},
-      {"b":6,"foto":"drago","f":[0.24,0.4],"f2":[0.6,0.4],"z":[1.02,1.08],"r":[[0.5,"A Rhaenyra mancano"],[2,"cavalieri di draghi."]]},
-      {"atto":1,"b":6,"foto":"locandina","f":[0.5,0.37],"z":[1.95,2.05],"fessure":1,"colpo":0,"r":[[0.5,"Li cerca tra"],[1.5,"i bastardi."],[3,"È un massacro.",1]]},
-      {"b":4,"volto":"Hugh","colpo":1,"r":[[1.8,"Doma Vermithor."]]},
-      {"b":4,"volto":"Ulf","colpo":1,"r":[[1.8,"Doma Silverwing."]]},
-      {"b":6,"foto":"giuramento","f":[0.54,0.4],"z":[1,1.05],"colpo":0,"r":[[0.5,"E Daemon"],[1.5,"le giura fedeltà."]]},
-      {"b":6,"volto":"Alicent","colpo":1,"r":[[2.5,"In segreto le offre"],[3.5,"la capitale."]]},
-      {"b":6,"foto":"drago","f":[0.61,0.33],"z":[1.5,2],"r":[[1,"Rhaenyra vuole"],[2,"la vita di Aegon."]]},
-      {"b":4,"nero":1,"colpo":0,"r":[[1,"Il figlio di Alicent."]]},
-      {"atto":1,"b":7,"volto":"Aegon","colpo":1,"r":[[2.5,"Lei non lo sa:"],[4,"è già in fuga."]]},
-      {"b":11,"mazzo":[["Rhaenyra"],["Daemon"],["Alicent"],["Aegon"],["Aemond"],["Rhaenys",4],["Hugh"],["Ulf"],["Erryk",5.5]]},
+      {"volto":"Rhaenyra","ruolo":"La figlia di re Viserys","colpo":1,"t":"Suo padre l’aveva scelta come erede. Ma quando muore, sul trono mettono il fratellastro Aegon.","atto":1,"b":13},
+      {"volto":"Alicent","ruolo":"La vedova del re, madre di Aegon","colpo":1,"t":"Ha capito male le ultime parole di Viserys: è convinta che volesse Aegon sul trono.","b":13},
+      {"foto":"spiaggia","f":[0.42,0.4],"z":[1.05,1.12],"t":"Aemond, fratello di Aegon, insegue in volo Luke, figlio di Rhaenyra. Il drago gli sfugge e divora Luke.","quando":"Prima di questa stagione","f2":[0.58,0.4],"b":14},
+      {"titolo":["House of","the Dragon"],"sotto":"Stagione 2","foto":"sfondo","f":[0.5,0.4],"z":[1.25,1.05],"colpo":0,"b":6,"atto":1},
+      {"volto":"Daemon","ruolo":"Il marito di Rhaenyra","colpo":1,"t":"Vuole vendicare Luke: paga due sicari perché entrino nel palazzo e uccidano Aemond.","atto":1,"b":12},
+      {"foto":"lutto","f":[0.33,0.35],"z":[1.15,1.22],"t":"I due non lo trovano. Al suo posto uccidono un bambino: il figlio di re Aegon, davanti alla madre.","entra":"carta","b":12},
+      {"foto":"lutto","f":[0.8,0.3],"z":[1.7,1.9],"t":"Il popolo dà la colpa a Rhaenyra. Lei non si fida più di Daemon, che se ne va nel castello di Harrenhal.","colpo":0,"b":13},
+      {"volto":"Erryk","ruolo":"Guardia fedele a Rhaenyra","colpo":1,"t":"I nemici mandano il suo gemello, Arryk, a uccidere la regina. Erryk lo ferma e lo uccide, poi si toglie la vita.","b":15},
+      {"foto":"lutto","f":[0.37,0.3],"z":[1.6,1.75],"t":"Rhaenyra entra di nascosto nella capitale e parla con Alicent. Scoprono il malinteso, ma ormai la guerra è cominciata.","colpo":0,"b":14},
+      {"foto":"rhaenys","f":[0.6,0.4],"z":[1,1.08],"t":"Rhaenys, cugina del vecchio re e alleata di Rhaenyra, attacca con il suo drago. Aemond la aspetta nascosto.","quando":"Battaglia di Rook’s Rest","entra":"carta","b":15},
+      {"volto":"Aegon","ruolo":"Il re dei Verdi, nemici di Rhaenyra","colpo":1,"t":"Arriva anche lui, senza avvisare. Aemond fa bruciare tutti e due i draghi: Rhaenys muore, Aegon resta ustionato.","b":16},
+      {"volto":"Aemond","ruolo":"Il fratello del re","colpo":1,"t":"Con Aegon in coma ora governa lui. Alicent, la madre, viene messa da parte.","b":11},
+      {"foto":"harrenhal","f":[0.55,0.4],"z":[1,1.08],"t":"Daemon intanto è ad Harrenhal per conto suo. Il castello lo tormenta con visioni del passato.","sfuma":1,"atto":1,"b":12},
+      {"foto":"drago","f":[0.24,0.4],"z":[1.02,1.08],"t":"Rhaenyra ha dei draghi enormi, ma nessuno che li cavalchi. Così li offre ai figli illegittimi della sua famiglia.","f2":[0.6,0.4],"b":14},
+      {"foto":"locandina","f":[0.5,0.37],"z":[1.95,2.05],"t":"È un massacro: il drago Vermithor ne uccide molti prima di accettarne uno.","fessure":1,"colpo":0,"atto":1,"b":10},
+      {"volto":"Hugh","ruolo":"Il fabbro che doma Vermithor","colpo":1,"t":"Con lui ci sono Ulf e Addam, scelti da altri due draghi. Aemond arriva per fermarli, ma sono troppi e scappa.","b":15},
+      {"foto":"giuramento","f":[0.54,0.4],"z":[1,1.05],"t":"Ad Harrenhal Daemon vede il futuro in un albero sacro. Capisce qual è il suo posto e giura fedeltà a Rhaenyra.","colpo":0,"b":13},
+      {"volto":"Alicent","ruolo":"Senza più potere","colpo":1,"t":"Va in segreto da Rhaenyra: le consegnerà la capitale, se lei risparmia la sua famiglia.","b":12},
+      {"foto":"drago","f":[0.61,0.33],"z":[1.5,2],"t":"Rhaenyra accetta a una condizione: Aegon, il figlio di Alicent, deve morire.","b":10},
+      {"volto":"Aegon","ruolo":"Il re ferito","colpo":1,"t":"Ma Alicent non sa che lui è già in fuga, con il consigliere Larys. Il patto non si può mantenere.","atto":1,"b":13},
+      {"foto":"sfondo","f":[0.5,0.3],"z":[1.5,1.7],"t":"Mentre le due donne si parlano, tutti gli eserciti e le flotte si mettono in marcia.","b":11},
+      {"b":11,"mazzo":[["Rhaenyra"],["Daemon"],["Alicent"],["Aegon"],["Aemond"],["Rhaenys",4],["Hugh"],["Ulf"],["Erryk",5.5]],"atto":1},
       {"b":6,"coda":["La stagione 3","riparte da qui"]}
     ]
   }

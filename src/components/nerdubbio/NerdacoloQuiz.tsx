@@ -44,7 +44,7 @@ function DeckQuestion({
       <div className="bleed">
         <CardDeck count={count} />
       </div>
-      <p aria-live="polite" className="min-h-6 text-center text-muted-foreground">
+      <p aria-live="polite" className="relative min-h-6 text-center text-muted-foreground">
         {count != null && t(count === 1 ? "dubbio.cardLeft" : "dubbio.cardsLeft", { n: count })}
       </p>
       <h1
