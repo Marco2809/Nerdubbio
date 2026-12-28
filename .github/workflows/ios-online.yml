@@ -27,29 +27,16 @@ jobs:
         working-directory: mobile
         run: |
           xcodebuild -version
-          xcodebuild -project ios-online/App.xcodeproj -scheme App \
+          xcodebuild -quiet -project ios-online/App.xcodeproj -scheme App \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Nerdubbio" build
-      - name: Avvia su un iPhone simulato
-        run: |
-          device=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for os,items in devices.items() if ".iOS-" in os
-            for d in items if d["name"].startswith("iPhone")))')
-          xcrun simctl bootstatus "$device" -b
           app="$RUNNER_TEMP/Nerdubbio/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl install "$device" "$app"
-          xcrun simctl launch "$device" app.nerdubbio
-          sleep 15
-          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/avvio.png"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Nerdubbio-Simulator.zip"
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
           name: Nerdubbio-simulatore
-          path: |
-            ${{ runner.temp }}/avvio.png
-            ${{ runner.temp }}/Nerdubbio-Simulator.zip
+          path: ${{ runner.temp }}/Nerdubbio-Simulator.zip
           retention-days: 7
           if-no-files-found: error
       - name: Verifica anche la demo offline
@@ -58,3 +45,21 @@ jobs:
           node scripts/test-nerdacolo.mjs
           node node_modules/typescript/bin/tsc --noEmit -p mobile
           npm run check:ios --prefix mobile
+      - name: Avvia la versione online su iPhone 17
+        if: ${{ !cancelled() && env.APP_PATH != '' }}
+        timeout-minutes: 7
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)
+          device=$(xcrun simctl create Nerdubbio com.apple.CoreSimulator.SimDeviceType.iPhone-17 "com.apple.CoreSimulator.SimRuntime.iOS-$sdk")
+          xcrun simctl boot "$device"
+          xcrun simctl install "$device" "$APP_PATH"
+          xcrun simctl launch "$device" app.nerdubbio
+          sleep 25
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/avvio.png"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.APP_PATH != '' }}
+        with:
+          name: Schermata-iPhone
+          path: ${{ runner.temp }}/avvio.png
+          retention-days: 7
+          if-no-files-found: error
