@@ -47,15 +47,20 @@ jobs:
           npm run check:ios --prefix mobile
       - name: Avvia la versione online su iPhone 17
         if: ${{ !cancelled() && env.APP_PATH != '' }}
-        timeout-minutes: 7
+        timeout-minutes: 16
         run: |
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version | tr . -)
           device=$(xcrun simctl create Nerdubbio com.apple.CoreSimulator.SimDeviceType.iPhone-17 "com.apple.CoreSimulator.SimRuntime.iOS-$sdk")
           xcrun simctl boot "$device"
           xcrun simctl install "$device" "$APP_PATH"
-          xcrun simctl launch "$device" app.nerdubbio
-          sleep 25
+          SIMCTL_CHILD_VERIFY_LOGIN=1 xcrun simctl launch "$device" app.nerdubbio
+          container=$(xcrun simctl get_app_container "$device" app.nerdubbio data)
+          for attempt in {1..60}; do
+            if test -f "$container/Documents/login-ready"; then break; fi
+            sleep 2
+          done
           xcrun simctl io "$device" screenshot "$RUNNER_TEMP/avvio.png"
+          test -f "$container/Documents/login-ready" || { echo "::error::Modulo di accesso non pronto"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && env.APP_PATH != '' }}
         with:

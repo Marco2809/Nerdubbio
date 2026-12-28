@@ -76,6 +76,40 @@ final class OnlineController: CAPBridgeViewController, WKNavigationDelegate, WKU
         }
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let url = webView.url else { return }
+        if url.scheme == "capacitor", url.host == "localhost", url.fragment != "offline" {
+            guard let home = URL(string: "https://nerdubbio.cocoon-ms.it/app") else { return }
+            webView.load(URLRequest(url: home, timeoutInterval: 30))
+        }
+        #if targetEnvironment(simulator)
+        if isNerdubbio(url), ProcessInfo.processInfo.environment["VERIFY_LOGIN"] == "1" {
+            verifyLogin(webView, attempts: 90)
+        }
+        #endif
+    }
+
+    #if targetEnvironment(simulator)
+    private func verifyLogin(_ web: WKWebView, attempts: Int) {
+        let check = """
+        location.pathname === '/auth' && !!window.NerdubbioGoogle &&
+        !!document.querySelector('input[type=email]') &&
+        Array.from(document.querySelectorAll('button')).some(b =>
+          b.offsetWidth > 0 && b.innerText.includes('Google') && !b.disabled)
+        """
+        web.evaluateJavaScript(check) { [weak self, weak web] value, _ in
+            if value as? Bool == true {
+                let path = NSHomeDirectory() + "/Documents/login-ready"
+                FileManager.default.createFile(atPath: path, contents: nil)
+            } else if attempts > 1 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if let web { self?.verifyLogin(web, attempts: attempts - 1) }
+                }
+            }
+        }
+    }
+    #endif
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { offline(webView) }
     }
