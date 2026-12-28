@@ -5,7 +5,7 @@ Il progetto online usa Capacitor e apre la web app di Nerdubbio su HTTPS. La dem
 ## Prova in Xcode
 
 1. Dalla radice del repository esegui `npm ci --prefix mobile` con Node 24.
-2. Apri `mobile/ios-online/App.xcodeproj` in Xcode 27 e attendi la risoluzione dei pacchetti Swift.
+2. Apri `mobile/ios-online/App.xcodeproj` in Xcode e attendi la risoluzione dei pacchetti Swift. La verifica online usa il Mac standard con macOS 26. Il controllo separato della demo usa Xcode 27.
 3. Scegli lo schema App e un simulatore iPhone. Avvia e controlla la schermata di accesso.
 4. Prova Annulla e poi Accedi con Google. Verifica il ritorno a Nerdubbio e la sessione. Verifica anche l’accesso tramite email.
 5. Crea una stanza di coppia e verifica la condivisione su un dispositivo con WhatsApp. In assenza di rete riapri l’app e prova Riprova.

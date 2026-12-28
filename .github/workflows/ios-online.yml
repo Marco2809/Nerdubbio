@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   iphone:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -26,6 +26,7 @@ jobs:
       - name: Compila la versione online
         working-directory: mobile
         run: |
+          xcodebuild -version
           xcodebuild -project ios-online/App.xcodeproj -scheme App \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Nerdubbio" build
