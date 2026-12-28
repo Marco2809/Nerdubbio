@@ -1,0 +1,13 @@
+{
+  "appId": "app.nerdubbio",
+  "appName": "Nerdubbio",
+  "webDir": "public",
+  "backgroundColor": "#1b1230",
+  "loggingBehavior": "none",
+  "packageClassList": [],
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "appendUserAgent": "NerdubbioIOS/1.1.2"
+  }
+}

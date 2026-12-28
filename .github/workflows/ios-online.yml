@@ -1,0 +1,59 @@
+name: Nerdubbio su simulatore iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios/nerdubbio-online]
+    paths:
+      - mobile/**
+      - package-lock.json
+      - .github/workflows/ios-online.yml
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --prefix mobile
+      - name: Compila la versione online
+        working-directory: mobile
+        run: |
+          xcodebuild -project ios-online/App.xcodeproj -scheme App \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Nerdubbio" build
+      - name: Avvia su un iPhone simulato
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for os,items in devices.items() if ".iOS-" in os
+            for d in items if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$device" -b
+          app="$RUNNER_TEMP/Nerdubbio/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" app.nerdubbio
+          sleep 15
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/avvio.png"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Nerdubbio-Simulator.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Nerdubbio-simulatore
+          path: |
+            ${{ runner.temp }}/avvio.png
+            ${{ runner.temp }}/Nerdubbio-Simulator.zip
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verifica anche la demo offline
+        run: |
+          npm ci
+          node scripts/test-nerdacolo.mjs
+          node node_modules/typescript/bin/tsc --noEmit -p mobile
+          npm run check:ios --prefix mobile

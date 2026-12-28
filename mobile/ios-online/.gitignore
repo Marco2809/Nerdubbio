@@ -1,0 +1,10 @@
+DerivedData/
+xcuserdata/
+*.xcuserstate
+GoogleService-Info.plist
+*.mobileprovision
+*.p12
+*.p8
+.build/
+.build-logs/
+.build-output/
