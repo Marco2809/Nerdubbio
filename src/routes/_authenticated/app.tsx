@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/nerdubbio/AppShell";
 import { findById } from "@/lib/mock-catalog";
 import { useUserStore, type UserMediaEntry } from "@/lib/user-store";
-import { isMediaAlreadyWatched } from "@/lib/library-display";
 import { Check, ChevronRight, Download } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { tmdbAvailability, tmdbTrending, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
@@ -111,8 +110,9 @@ function HomeDashboard() {
     refetchInterval: q => q.state.data?.session?.matches === null ? 15000 : false,
     retry: false,
   }).data?.session;
+  // Un consiglio è un titolo nuovo: niente che sia già in libreria (visto, in corso o da vedere).
   const trendingItems = (trending.data?.items ?? []).filter(
-    it => !isMediaAlreadyWatched(state.media[it.id]) && !state.dismissed.includes(it.id),
+    it => !state.media[it.id] && !state.dismissed.includes(it.id),
   );
   const genreFor = (item: TmdbItem) => item.genres?.find(g => state.favoriteGenres?.includes(g));
   // «Scelto per te» solo se si può vedere stasera: in streaming, sui servizi scelti se ce ne sono.

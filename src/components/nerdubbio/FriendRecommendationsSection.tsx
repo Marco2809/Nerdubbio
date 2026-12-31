@@ -15,14 +15,14 @@ function paramsFor(key: string): { type: "movie" | "tv"; id: string } {
 export function FriendRecommendationsSection({ from }: { from: string }) {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const { addToList } = useUserStore();
+  const { state, addToList } = useUserStore();
 
   const q = useQuery({
     queryKey: RECO_RECEIVED_KEY,
     queryFn: () => recommendApi.received(),
     staleTime: 1000 * 60,
   });
-  const items = q.data?.received ?? [];
+  const items = (q.data?.received ?? []).filter((r) => !state.media[r.media.key]);
   if (items.length === 0) return null;
 
   const restore = async (id: string) => {
