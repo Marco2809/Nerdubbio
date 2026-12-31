@@ -318,7 +318,6 @@ export function isLikelyMediaTitle(title: string): boolean {
   const t = title.trim();
   if (!t || t.length > 200) return false;
   if (/^#[0-9a-f]{3,8}$/i.test(t)) return false;
-  if (/^\d+$/.test(t)) return false;
   if (/^(signup|show_skip|profile_giftbox|auto_share|episode_airing|latest-version|locale|last_time|last_reco|last_notifications)/i.test(t)) {
     return false;
   }
@@ -349,11 +348,13 @@ function parseYearFromValue(v: unknown): number | undefined {
 }
 
 function pickMovieTitle(r: Record<string, string>, filename: string): string | undefined {
-  const direct = pick(r, MOVIE_NAME_KEYS);
-  if (direct) return direct;
-  const fn = filename.toLowerCase();
-  if (/movie|film|rating.*vote/.test(fn)) return pick(r, MOVIE_NAME_FALLBACK_KEYS);
-  return undefined;
+  // «1917» e «300» sono film; un numero in una colonna generica è di solito un'impostazione.
+  if (r.movie_name) return r.movie_name;
+  const fallback = /movie|film|rating.*vote/.test(filename.toLowerCase())
+    ? pick(r, MOVIE_NAME_FALLBACK_KEYS)
+    : undefined;
+  const title = pick(r, MOVIE_NAME_KEYS) ?? fallback;
+  return title && /^\d+$/.test(title.trim()) ? undefined : title;
 }
 
 function movieStatusFromCsv(r: Record<string, string>): ParsedRow["status"] {

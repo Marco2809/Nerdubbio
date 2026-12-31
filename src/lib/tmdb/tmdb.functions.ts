@@ -484,8 +484,10 @@ export const tmdbShowsToRenumber = createServerFn({ method: "POST" })
         season: z.number().int().positive(),
         episode: z.number().int().positive(),
         tvdbId: z.number().int().positive().optional(),
-      })).max(200),
-    })).max(30),
+      })).max(100),
+    })).max(30)
+      // Ogni stagione può costare una lettura TMDB: il tetto vale per tutta la richiesta.
+      .refine((items) => items.reduce((n, i) => n + i.lastSeen.length, 0) <= 200),
   }).parse(data))
   .handler(async ({ data }): Promise<{ tmdbIds: number[] }> => {
     const checked = await Promise.all(data.items.map(async ({ tmdbId, lastSeen }) => {

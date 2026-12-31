@@ -34,4 +34,16 @@ assert.deepEqual(
   "chi non si trova non copre una puntata sistemata",
 );
 assert.equal(over.episodeDates.S2E2, row.episodeDates.S1E1);
+// Titoli fatti di soli numeri: buoni dalle colonne del titolo, non dalle impostazioni.
+const numeric = parseTvTimeExport({
+  "followed_tv_show.csv": "tv_show_id,tv_show_name,active\n76290,24,1",
+  "seen_episode_source.csv":
+    "tv_show_name,episode_season_number,episode_number,episode_id\n24,1,1,189256",
+  "tracking-prod-records.csv":
+    "type,movie_name,entity_type,release_date\nwatch,1917,movie,2019-12-25",
+  "preferenze.csv": "title,value\n42,x",
+  "movie_preferenze.csv": "name,value\n7,x",
+});
+assert.deepEqual(numeric.rows.map((r) => `${r.type}:${r.title}`).sort(), ["movie:1917", "tv:24"]);
+assert.deepEqual(numeric.rows.find((r) => r.title === "24").watchedEpisodes, ["S1E1"]);
 console.log("ok");

@@ -86,19 +86,20 @@ export async function alignEpisodeNumbers<T extends TvTimeMatchRow>(
     (m) => m.match?.type === "tv" && m.row.watchedEpisodes?.length && m.row.episodeIds,
   );
   const toFix = new Set<number>();
-  for (let i = 0; i < shows.length; i += 30) {
-    onProgress?.(i, shows.length * 2);
-    const { tmdbIds } = await tmdbShowsToRenumber({
-      data: {
-        items: shows.slice(i, i + 30).map(({ row, match }) => ({
-          tmdbId: match!.tmdb_id,
-          lastSeen: lastSeenBySeason(row.watchedEpisodes!).map((e) => ({
-            ...e,
-            tvdbId: row.episodeIds![`S${e.season}E${e.episode}`],
-          })),
-        })),
-      },
-    });
+  const items = shows.map(({ row, match }) => ({
+    tmdbId: match!.tmdb_id,
+    lastSeen: lastSeenBySeason(row.watchedEpisodes!)
+      .slice(-100)
+      .map((e) => ({ ...e, tvdbId: row.episodeIds![`S${e.season}E${e.episode}`] })),
+  }));
+  // Il server accetta al massimo 30 serie e 200 stagioni per richiesta.
+  for (let from = 0, to = 0; from < items.length; from = to) {
+    let seasons = 0;
+    while (to < items.length && to - from < 30 && seasons + items[to].lastSeen.length <= 200) {
+      seasons += items[to++].lastSeen.length;
+    }
+    onProgress?.(from, shows.length * 2);
+    const { tmdbIds } = await tmdbShowsToRenumber({ data: { items: items.slice(from, to) } });
     for (const id of tmdbIds) toFix.add(id);
   }
 
