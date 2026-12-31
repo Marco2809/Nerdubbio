@@ -58,11 +58,11 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
       posterUrl: entry.posterUrl ?? null,
       backdropUrl: entry.backdropUrl ?? null,
     };
-    // episodesPerSeason 999: da qui non conosciamo il totale stagione — nessun
+    // episodesPerSeason 0: da qui non conosciamo il totale stagione — nessun
     // falso bonus "+50 stagione completa" (si prende dalla scheda serie).
     let updated: UserMediaEntry | undefined;
     try {
-      updated = (await toggleEpisode(entry.id, next.season, next.episode, 999, 1, meta)).media[
+      updated = (await toggleEpisode(entry.id, next.season, next.episode, 0, 1, meta)).media[
         entry.id
       ];
     } catch (err: unknown) {
@@ -72,6 +72,15 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
       setMarked(({ [entry.id]: _failed, ...others }) => others);
       return;
     }
+    const action = {
+      label: t("common.undo"),
+      onClick: () => {
+        setMarked(({ [entry.id]: _undone, ...others }) => others);
+        void unwatchEpisode(entry.id, next.season, next.episode, 0, 1, meta).catch(() =>
+          toast.error(t("media.saveEpisodeError")),
+        );
+      },
+    };
     if (updated) {
       void applyShowProgressAfterWatch({
         entry: updated,
@@ -80,19 +89,12 @@ export function HomeNextEpisodesSection({ media, from }: Props) {
         meta,
         t,
         locale: language,
+        action,
       });
     }
     toast.reward(t("media.episodeWatched", { s: next.season, e: next.episode }), 15, {
       description: entry.title ?? undefined,
-      action: {
-        label: t("common.undo"),
-        onClick: () => {
-          setMarked(({ [entry.id]: _undone, ...others }) => others);
-          void unwatchEpisode(entry.id, next.season, next.episode, 999, 1, meta).catch(() =>
-            toast.error(t("media.saveEpisodeError")),
-          );
-        },
-      },
+      action,
       duration: 6000,
     });
   };

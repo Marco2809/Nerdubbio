@@ -219,10 +219,21 @@ export function useUserStore() {
   const markAllSeriesWatched = useCallback(
     (
       id: string,
-      seasons: { seasonNumber: number; episodeCount: number; airDate?: string | null }[],
-      opts: { onlyAired?: boolean; meta?: MediaMeta; complete?: boolean } = {},
+      seasons: { seasonNumber: number; episodes: number[] }[],
+      opts: { meta?: MediaMeta; complete?: boolean } = {},
     ) =>
       applyEpisodePatch(() => libraryApi.markAllSeriesWatched(id, seasons, opts)).then((next) => {
+        queryClient.invalidateQueries({ queryKey: NEXT_UNWATCHED_BATCH_KEY });
+        return next;
+      }),
+    [applyEpisodePatch, queryClient],
+  );
+
+  const unwatchEpisodes = useCallback(
+    (id: string, season: number, episodes: number[], episodesPerSeason: number) =>
+      applyEpisodePatch(() =>
+        libraryApi.unwatchEpisodes(id, season, episodes, episodesPerSeason),
+      ).then((next) => {
         queryClient.invalidateQueries({ queryKey: NEXT_UNWATCHED_BATCH_KEY });
         return next;
       }),
@@ -276,6 +287,7 @@ export function useUserStore() {
     setReaction,
     bulkImport,
     markAllSeriesWatched,
+    unwatchEpisodes,
     clearWatchedEpisodes,
     refresh: () => queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY }),
     importLocal: (local: LibraryState) => apply(() => libraryApi.importLocal(local)),

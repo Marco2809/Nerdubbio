@@ -7,9 +7,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="dark"
       position="bottom-center"
-      expand
-      gap={10}
-      visibleToasts={3}
+      visibleToasts={1}
       closeButton
       offset="1rem"
       mobileOffset={{

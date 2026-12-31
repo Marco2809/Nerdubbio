@@ -6,6 +6,8 @@ import { localeToBcp47, useI18n } from "@/lib/i18n";
 import { tmdbSeason, type EpisodeInfo } from "@/lib/tmdb/tmdb.functions";
 import { useTmdbLocale } from "@/lib/tmdb/use-tmdb-locale";
 import { getEpisodeWatchCount } from "@/lib/user-store";
+import type { EpisodeKind } from "@/lib/php/ita-client";
+import { EpisodeKindLabel, useFiller } from "./filler";
 import type { EpisodeActions } from "./use-episode-actions";
 
 /** "#ep-S2E5" nell'indirizzo: apre quella stagione e porta a quell'episodio. */
@@ -57,6 +59,7 @@ export function Episodes({
     staleTime: 1000 * 60 * 60,
   });
 
+  const filler = useFiller(tmdbId);
   const { entry, saving, watch, unwatch, watchSeason, unwatchSeason } = actions;
   const episodes = q.data?.episodes ?? [];
   const seen = new Set(entry?.watchedEpisodes ?? []);
@@ -65,6 +68,8 @@ export function Episodes({
   // «Segna la stagione» vale solo per ciò che è già uscito.
   const aired = episodes.filter((ep) => isAired(ep) || isSeen(ep));
   const missing = aired.filter((ep) => !isSeen(ep));
+  const kindOf = (ep: EpisodeInfo) => filler?.episodes[`S${season}E${ep.episodeNumber}`];
+  const known = episodes.filter(kindOf);
   const status = seriesStatusKey(seriesStatus);
 
   return (
@@ -149,6 +154,14 @@ export function Episodes({
               )
             )}
           </div>
+          {known.length > 0 && (
+            <p className="text-muted-foreground">
+              {t("media.fillerCount", {
+                n: known.filter((ep) => kindOf(ep) === "filler").length,
+                total: known.length,
+              })}
+            </p>
+          )}
           <div className="mt-1">
             {episodes.map((ep) => {
               const key = `S${season}E${ep.episodeNumber}`;
@@ -160,6 +173,7 @@ export function Episodes({
                   tmdbId={tmdbId}
                   season={season}
                   ep={ep}
+                  kind={kindOf(ep)}
                   from={from}
                   comments={commentCounts[key] ?? 0}
                   on={pending ? !watched : watched}
@@ -176,6 +190,14 @@ export function Episodes({
         </>
       )}
 
+      {filler && known.length > 0 && (
+        <p className="mt-5 text-[0.9375rem] text-muted-foreground">
+          {t("media.fillerSource")}{" "}
+          <a href={filler.source} target="_blank" rel="noreferrer" className="underline">
+            AnimeFillerList
+          </a>
+        </p>
+      )}
       {status && <p className="mt-5 text-muted-foreground">{t(status)}</p>}
     </section>
   );
@@ -185,6 +207,7 @@ function EpisodeRow({
   tmdbId,
   season,
   ep,
+  kind,
   from,
   comments,
   on,
@@ -196,6 +219,7 @@ function EpisodeRow({
   tmdbId: number;
   season: number;
   ep: EpisodeInfo;
+  kind?: EpisodeKind;
   from: string;
   comments: number;
   on: boolean;
@@ -239,8 +263,9 @@ function EpisodeRow({
         <b>{ep.episodeNumber}</b>
         <span className="min-w-0">
           <span className="block font-semibold leading-snug">{ep.name}</span>
-          {facts.length > 0 && (
+          {(kind || facts.length > 0) && (
             <span className="mt-0.5 flex flex-wrap gap-x-3 text-[0.9375rem] leading-snug text-muted-foreground">
+              {kind && <EpisodeKindLabel kind={kind} />}
               {facts.map((f) => (
                 <span key={f}>{f}</span>
               ))}

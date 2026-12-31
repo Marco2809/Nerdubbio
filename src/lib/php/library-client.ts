@@ -100,15 +100,29 @@ export const libraryApi = {
 
   markAllSeriesWatched(
     id: string,
-    seasons: { seasonNumber: number; episodeCount: number; airDate?: string | null }[],
-    opts: { onlyAired?: boolean; meta?: MediaMeta; complete?: boolean } = {},
+    seasons: { seasonNumber: number; episodes: number[] }[],
+    opts: { meta?: MediaMeta; complete?: boolean } = {},
   ): Promise<LibraryEpisodePatch> {
     return api<LibraryEpisodePatch>('/api/library.php?action=mark_all_watched', 'POST', {
       id,
       seasons,
-      onlyAired: opts.onlyAired ?? false,
       meta: opts.meta,
       complete: opts.complete ?? true,
+    });
+  },
+
+  /** Toglie una visione a tutti gli episodi indicati di una stagione, in una volta. */
+  unwatchEpisodes(
+    id: string,
+    season: number,
+    episodes: number[],
+    episodesPerSeason: number,
+  ): Promise<LibraryEpisodePatch> {
+    return api<LibraryEpisodePatch>('/api/library.php?action=unwatch_episodes', 'POST', {
+      id,
+      season,
+      episodes,
+      episodesPerSeason,
     });
   },
 

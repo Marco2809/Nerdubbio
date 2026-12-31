@@ -60,7 +60,18 @@ export interface ItaInfo {
   schedule_it?: (AiringSchedule & { season: number }) | null;
 }
 
+export type EpisodeKind = 'canon' | 'filler' | 'mixed';
+
+/** Canon e filler di un anime, per puntata («S1E6»). Dati di AnimeFillerList, letti dal cron. */
+export interface FillerInfo {
+  source: string;
+  episodes: Record<string, EpisodeKind>;
+}
+
 export const itaApi = {
+  filler(key: string): Promise<{ filler: FillerInfo | null }> {
+    return api(`/api/ita.php?action=filler&key=${encodeURIComponent(key)}`);
+  },
   map(): Promise<{ items: Record<string, ItaMapItem> }> {
     return api('/api/ita.php?action=map');
   },

@@ -12,8 +12,15 @@ import {
 /** Segna e togli episodi con annullamento. Un episodio in salvataggio non accetta altri tocchi. */
 export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons: number) {
   const { t, locale } = useI18n();
-  const { state, setStatus, toggleEpisode, unwatchEpisode, markAllSeriesWatched, removeFromList } =
-    useUserStore();
+  const {
+    state,
+    setStatus,
+    toggleEpisode,
+    unwatchEpisode,
+    unwatchEpisodes,
+    markAllSeriesWatched,
+    removeFromList,
+  } = useUserStore();
   const entry = state.media[mediaId];
   const busy = useRef(new Set<string>());
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
@@ -35,7 +42,8 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
       description: err instanceof Error ? err.message : undefined,
     });
 
-  const checkProgress = (updated: UserMediaEntry | undefined) => {
+  type UndoAction = { label: string; onClick: () => void };
+  const checkProgress = (updated: UserMediaEntry | undefined, action: UndoAction) => {
     if (updated) {
       void applyShowProgressAfterWatch({
         entry: updated,
@@ -44,6 +52,7 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
         meta,
         t,
         locale,
+        action,
       });
     }
   };
@@ -54,11 +63,8 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
       episodes.map((e) => `S${s}E${e}`),
       async () => {
         try {
-          let left: UserMediaEntry | undefined;
-          for (const e of episodes) {
-            const next = await unwatchEpisode(mediaId, s, e, inSeason, totalSeasons, meta);
-            left = next.media[mediaId];
-          }
+          const next = await unwatchEpisodes(mediaId, s, episodes, inSeason);
+          const left = next.media[mediaId];
           const untouched =
             !left?.watchedEpisodes?.length && !left?.rating && !left?.notes && !left?.favorite;
           if (wasNew && untouched) await removeFromList(mediaId);
@@ -73,19 +79,20 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
       const before = getEpisodeWatchCount(entry, s, e);
       try {
         const next = await toggleEpisode(mediaId, s, e, inSeason, totalSeasons, meta);
+        const action = {
+          label: t("common.undo"),
+          onClick: () => void undoWatch(s, [e], inSeason, !entry),
+        };
         toast.reward(
           t(before > 0 ? "media.episodeRewatched" : "media.episodeWatched", { s, e }),
           15,
           {
             description: before > 0 ? t("media.viewCount", { n: before + 1 }) : undefined,
-            action: {
-              label: t("common.undo"),
-              onClick: () => void undoWatch(s, [e], inSeason, !entry),
-            },
+            action,
             duration: 6000,
           },
         );
-        checkProgress(next.media[mediaId]);
+        checkProgress(next.media[mediaId], action);
       } catch (err) {
         failed(err);
       }
@@ -123,18 +130,19 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
         try {
           const next = await markAllSeriesWatched(
             mediaId,
-            [{ seasonNumber: s, episodeCount: inSeason }],
+            [{ seasonNumber: s, episodes: missing }],
             { meta, complete: false },
           );
+          const action = {
+            label: t("common.undo"),
+            onClick: () => void undoWatch(s, missing, inSeason, !entry),
+          };
           toast.reward(t("media.seasonCompleted", { n: s }), missing.length * 15 + 50, {
             description: t("media.seasonCompletedDesc", { count: missing.length }),
-            action: {
-              label: t("common.undo"),
-              onClick: () => void undoWatch(s, missing, inSeason, !entry),
-            },
+            action,
             duration: 6000,
           });
-          checkProgress(next.media[mediaId]);
+          checkProgress(next.media[mediaId], action);
         } catch (err) {
           failed(err);
         }
@@ -146,9 +154,7 @@ export function useEpisodeActions(mediaId: string, meta: MediaMeta, totalSeasons
       episodes.map((e) => `S${s}E${e}`),
       async () => {
         try {
-          for (const e of episodes) {
-            await unwatchEpisode(mediaId, s, e, inSeason, totalSeasons, meta);
-          }
+          await unwatchEpisodes(mediaId, s, episodes, inSeason);
           toast(t("media.seasonUnmarked", { n: s }));
         } catch (err) {
           failed(err);

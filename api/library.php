@@ -110,6 +110,19 @@ if ($action === 'mark_all_watched') {
     ));
 }
 
+if ($action === 'unwatch_episodes') {
+    $id = body_media_key($body);
+    [$season] = body_episode(['episode' => 1] + $body);
+    json_out(library_unwatch_episodes(
+        $pdo,
+        $userId,
+        $id,
+        $season,
+        is_array($body['episodes'] ?? null) ? $body['episodes'] : [],
+        (int) ($body['episodesPerSeason'] ?? 0),
+    ));
+}
+
 if ($action === 'clear_watched') {
     $id = body_media_key($body);
     $restore = isset($body['restoreStatus']) ? body_status($body['restoreStatus']) : null;

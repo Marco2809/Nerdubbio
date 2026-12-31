@@ -19,6 +19,8 @@ export async function applyShowProgressAfterWatch(opts: {
   meta?: MediaMeta;
   t: Translate;
   locale: Locale;
+  /** «Annulla» della notifica che questa sostituisce. */
+  action?: { label: string; onClick: () => void };
 }): Promise<void> {
   const tmdbId = tmdbIdFromEntry(opts.entry.id);
   if (!tmdbId) return;
@@ -44,7 +46,7 @@ export async function applyShowProgressAfterWatch(opts: {
   // I buchi degli import sono normali; se invece li ha lasciati chi segna, non ha visto tutto.
   const manual = (opts.entry.source ?? "manual") === "manual";
   if (manual && result.skipped > 0 && (result.caughtUp || result.shouldAutoComplete)) {
-    toast(title, { description: opts.t("media.skippedEpisodes", { count: result.skipped }), duration: 6000 });
+    toast(title, { description: opts.t("media.skippedEpisodes", { count: result.skipped }), action: opts.action, duration: 6000 });
     return;
   }
 
@@ -89,7 +91,8 @@ export async function applyShowProgressAfterWatch(opts: {
           month: "long",
         }),
       }),
-      duration: 5000,
+      action: opts.action,
+      duration: 6000,
     });
   }
 }

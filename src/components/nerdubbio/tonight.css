@@ -627,6 +627,17 @@
   .episode-row[data-target="true"] > a > b {
     color: var(--primary);
   }
+  .episode-kind[data-kind="filler"] {
+    border-radius: 6px;
+    background: var(--muted);
+    padding: 0 0.4rem;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .episode-kind[data-kind="mixed"] {
+    font-weight: 700;
+    color: var(--accent);
+  }
   .panel {
     margin-top: 1rem;
     border-radius: 16px;

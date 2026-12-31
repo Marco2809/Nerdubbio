@@ -5,6 +5,7 @@ import { Check, ChevronRight, Loader2 } from "lucide-react";
 import { Cover } from "@/components/nerdubbio/Cover";
 import { EpisodeCommentsSection } from "@/components/nerdubbio/EpisodeCommentsSection";
 import { isAired } from "@/components/nerdubbio/media/Episodes";
+import { EpisodeKindLabel, useFiller } from "@/components/nerdubbio/media/filler";
 import { useEpisodeActions } from "@/components/nerdubbio/media/use-episode-actions";
 import { localeToBcp47, pageTitle, useDocumentTitle, useI18n } from "@/lib/i18n";
 import { useSmartBack } from "@/lib/media-nav";
@@ -50,6 +51,7 @@ function EpisodePage() {
     staleTime: HOUR,
   });
   const item = show.data?.item;
+  const kind = useFiller(tmdbId, valid)?.episodes[`S${season}E${number}`];
   const { entry, saving, watch, unwatch } = useEpisodeActions(
     `tv-${tmdbId}`,
     {
@@ -96,6 +98,7 @@ function EpisodePage() {
         </h1>
         <p className="facts mt-2">
           <span>{t("nextEpisodes.episode", { s: season, e: number })}</span>
+          {kind && <EpisodeKindLabel kind={kind} />}
           {ep && date && <span>{isAired(ep) ? date : t("media.airsOn", { date })}</span>}
           {ep?.runtime ? <span>{t("media.runtime", { n: ep.runtime })}</span> : null}
         </p>

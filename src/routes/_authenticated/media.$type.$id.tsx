@@ -43,6 +43,7 @@ import { useReturnPath, useSmartBack } from "@/lib/media-nav";
 import { nextEpisodeQuery } from "@/lib/next-episode-query";
 import { commentCountsKey, commentsApi } from "@/lib/php/comments-client";
 import {
+  tmdbAiredEpisodes,
   tmdbCredits,
   tmdbDetail,
   tmdbVideos,
@@ -282,10 +283,11 @@ function MediaDetail({ item, tmdbId }: { item: MediaItem; tmdbId: number | null 
     const had = new Set(before === "new" ? [] : (before.watchedEpisodes ?? []));
     const restore: UserStatus = before === "new" ? "plan_to_watch" : before.status;
     try {
-      const next = await store.markAllSeriesWatched(item.id, item.seasonsInfo ?? [], {
-        onlyAired: true,
-        meta,
+      if (tmdbId === null) return;
+      const aired = await tmdbAiredEpisodes({
+        data: { tmdbId, seasons: (item.seasonsInfo ?? []).map((s) => s.seasonNumber) },
       });
+      const next = await store.markAllSeriesWatched(item.id, aired, { meta });
       const added = (next.media[item.id]?.watchedEpisodes ?? []).filter((k) => !had.has(k));
       // Si annulla solo ciò che si è aggiunto: gli episodi già visti prima restano.
       const undo = async () => {
@@ -294,17 +296,9 @@ function MediaDetail({ item, tmdbId }: { item: MediaItem; tmdbId: number | null 
           return;
         }
         try {
-          for (const key of added) {
-            const m = /^S(\d+)E(\d+)$/.exec(key);
-            if (!m) continue;
-            await store.unwatchEpisode(
-              item.id,
-              Number(m[1]),
-              Number(m[2]),
-              EPISODES_PER_SEASON,
-              totalSeasons,
-              meta,
-            );
+          for (const { seasonNumber, episodes } of aired) {
+            const mine = episodes.filter((e) => added.includes(`S${seasonNumber}E${e}`));
+            if (mine.length) await store.unwatchEpisodes(item.id, seasonNumber, mine, 0);
           }
           await store.setStatus(item.id, restore, meta);
         } catch (e) {

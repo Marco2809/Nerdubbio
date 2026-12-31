@@ -29,6 +29,9 @@ function library_parse_media_key(string $key): ?array {
     return null;
 }
 
+/** Tetto di episodi segnati con una sola richiesta. */
+const LIBRARY_MAX_BULK_EPISODES = 20000;
+
 const LIBRARY_STATUSES = ['plan_to_watch', 'watching', 'completed', 'paused', 'dropped'];
 
 function library_valid_media_key(mixed $key): bool {
@@ -61,7 +64,7 @@ function library_episode_key(int $season, int $episode): string {
 
 /** True se tutti gli episodi 1..N della stagione risultano visti. */
 function library_is_season_complete(array $watchedMap, int $season, int $episodesPerSeason): bool {
-    if ($episodesPerSeason <= 0 || $episodesPerSeason > 200) return false;
+    if ($episodesPerSeason <= 0) return false;
     for ($i = 1; $i <= $episodesPerSeason; $i++) {
         if (!isset($watchedMap[library_episode_key($season, $i)])) return false;
     }
@@ -426,12 +429,7 @@ function library_sync_episodes(PDO $pdo, string $userId, string $mediaKey, array
         $prev['S' . (int) $row['season'] . 'E' . (int) $row['episode']] = $row['watched_at'];
     }
 
-    $pdo->prepare('DELETE FROM user_episodes WHERE user_id = ? AND media_key = ?')->execute([$userId, $mediaKey]);
-    if (!$watchedKeys) return;
-
-    $ins = $pdo->prepare(
-        'INSERT INTO user_episodes (user_id, media_key, season, episode, watched_at, watch_count) VALUES (?, ?, ?, ?, ?, ?)'
-    );
+    $rows = [];
     foreach ($watchedKeys as $key) {
         if (!is_string($key) || !preg_match('/^S(\d{1,4})E(\d{1,4})$/', $key, $m)) continue;
         $watchedAt = null;
@@ -443,14 +441,29 @@ function library_sync_episodes(PDO $pdo, string $userId, string $mediaKey, array
             $count = max(1, (int) $watchCounts[$key]);
         }
         // Priorità: data esplicita > data già registrata > adesso (episodio nuovo).
-        $ins->execute([
+        $rows[] = [
             $userId,
             $mediaKey,
             (int) $m[1],
             (int) $m[2],
             $watchedAt ?? $prev[$key] ?? date('Y-m-d H:i:s'),
             $count,
-        ]);
+        ];
+    }
+
+    // Tutto insieme: un'interruzione a metà non deve lasciare la serie senza episodi.
+    $own = !$pdo->inTransaction();
+    if ($own) $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM user_episodes WHERE user_id = ? AND media_key = ?')->execute([$userId, $mediaKey]);
+        foreach (array_chunk($rows, 500) as $chunk) {
+            $pdo->prepare('INSERT INTO user_episodes (user_id, media_key, season, episode, watched_at, watch_count) VALUES '
+                . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?)')))->execute(array_merge(...$chunk));
+        }
+        if ($own) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($own) $pdo->rollBack();
+        throw $e;
     }
 }
 
@@ -703,31 +716,44 @@ function library_toggle_episode(
     return library_toggle_result($pdo, $userId, $id);
 }
 
+/** L'episodio più avanti fra le chiavi «S1E2»: [stagione, episodio], zeri se non ce ne sono. */
+function library_last_episode(array $keys): array {
+    $last = [0, 0];
+    foreach ($keys as $k) {
+        if (preg_match('/^S(\d+)E(\d+)$/', (string) $k, $m)) $last = max($last, [(int) $m[1], (int) $m[2]]);
+    }
+    return $last;
+}
+
 function library_mark_all_watched(PDO $pdo, string $userId, string $id, array $seasons, bool $onlyAired, ?array $meta, bool $complete = true): array {
     $entry = library_get_entry($pdo, $userId, $id);
     $watched = array_fill_keys($entry['watchedEpisodes'] ?? [], true);
     $today = library_today();
     $added = 0;
-    $maxS = 0; $maxE = 0;
+    $total = 0;
 
     foreach ($seasons as $se) {
+        if (!is_array($se)) continue;
         $sn = (int) ($se['seasonNumber'] ?? 0);
-        $count = (int) ($se['episodeCount'] ?? 0);
         $air = $se['airDate'] ?? null;
-        // Guardia anti-fantasmi: mai generare stagioni/episodi impossibili.
-        // Senza questi limiti un episodeCount gonfiato dal client creava righe
-        // inesistenti (es. S5E24 su una serie di 2 stagioni).
-        if ($sn < 1 || $sn > 100 || $count < 1) continue;
-        if ($count > 200) $count = 200;
+        if ($sn < 1 || !library_valid_episode($sn, 1)) continue;
         if ($onlyAired && $air && $air > $today) continue;
-        for ($ep = 1; $ep <= $count; $ep++) {
+        // I numeri veri, quando ci sono: in One Piece la stagione 2 va da 62 a 77, e 1..N
+        // creerebbe episodi inesistenti. episodeCount resta per le app non ancora aggiornate.
+        $numbers = is_array($se['episodes'] ?? null)
+            ? array_unique(array_map('intval', array_filter($se['episodes'], 'is_numeric')))
+            : ((int) ($se['episodeCount'] ?? 0) > 0 ? range(1, min(9999, (int) $se['episodeCount'])) : []);
+        $total += count($numbers);
+        if ($total > LIBRARY_MAX_BULK_EPISODES) api_err('invalid_media', 400);
+        foreach ($numbers as $ep) {
+            if (!library_valid_episode($sn, $ep)) continue;
             $k = library_episode_key($sn, $ep);
             if (!isset($watched[$k])) { $watched[$k] = true; $added++; }
-            if ($sn > $maxS || ($sn === $maxS && $ep > $maxE)) { $maxS = $sn; $maxE = $ep; }
         }
     }
 
     $watchedList = array_keys($watched);
+    [$maxS, $maxE] = library_last_episode($watchedList);
     $counts = is_array($entry['episodeWatchCounts'] ?? null) ? $entry['episodeWatchCounts'] : [];
     foreach ($watchedList as $k) {
         if (!isset($counts[$k])) $counts[$k] = 1;
@@ -755,6 +781,39 @@ function library_mark_all_watched(PDO $pdo, string $userId, string $id, array $s
     if ($added > 0) {
         library_apply_xp($pdo, $userId, $added * 15 + 100, true);
     }
+    return library_toggle_result($pdo, $userId, $id);
+}
+
+/**
+ * Toglie una visione a ciascuno degli episodi indicati, con una sola richiesta.
+ * Come il tocco singolo: chi l'ha visto due volte resta con una.
+ */
+function library_unwatch_episodes(PDO $pdo, string $userId, string $id, int $season, array $episodes, int $episodesPerSeason): array {
+    if (count($episodes) > LIBRARY_MAX_BULK_EPISODES) api_err('invalid_media', 400);
+    $entry = library_get_entry($pdo, $userId, $id);
+    $watched = array_fill_keys($entry['watchedEpisodes'] ?? [], true);
+    $counts = is_array($entry['episodeWatchCounts'] ?? null) ? $entry['episodeWatchCounts'] : [];
+    $wasComplete = library_is_season_complete($watched, $season, $episodesPerSeason);
+    $removed = 0;
+    foreach (array_unique(array_map('intval', array_filter($episodes, 'is_numeric'))) as $ep) {
+        $k = library_episode_key($season, $ep);
+        if (!isset($watched[$k])) continue;
+        $removed++;
+        $n = max(1, (int) ($counts[$k] ?? 1));
+        if ($n > 1) $counts[$k] = $n - 1;
+        else unset($watched[$k], $counts[$k]);
+    }
+    if ($removed === 0) return library_toggle_result($pdo, $userId, $id);
+
+    $entry['watchedEpisodes'] = array_keys($watched);
+    [$maxS, $maxE] = library_last_episode($entry['watchedEpisodes']);
+    $entry['episodeWatchCounts'] = $counts ?: null;
+    $entry['currentSeason'] = $maxS ?: null;
+    $entry['currentEpisode'] = $maxE ?: null;
+    library_upsert_media($pdo, $userId, $id, $entry);
+    library_sync_entry_episodes($pdo, $userId, $id, $entry);
+    $lostSeason = $wasComplete && !library_is_season_complete($watched, $season, $episodesPerSeason);
+    library_apply_xp($pdo, $userId, -($removed * 15) - ($lostSeason ? 50 : 0), false);
     return library_toggle_result($pdo, $userId, $id);
 }
 

@@ -3,6 +3,7 @@ require_once __DIR__ . '/lib/helpers.php';
 require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/ita.php';
+require_once __DIR__ . '/lib/filler.php';
 cors();
 
 $action = $_GET['action'] ?? 'map';
@@ -21,6 +22,13 @@ if ($action === 'get') {
     if (!preg_match('/^(movie|tv)-\d+$/', $key)) api_err('invalid_media', 400);
     set_time_limit(120);
     json_out(['ita' => ita_get($pdo, $key), 'lang' => ita_lang($pdo, $userId, $key), 'arriving' => ita_arriving_of($pdo, $key)]);
+}
+
+// Canon e filler degli anime, solo da cache: la riempie scripts/filler-cron.php.
+if ($action === 'filler') {
+    $key = (string) ($_GET['key'] ?? '');
+    if (!preg_match('/^tv-\d{1,9}$/D', $key)) api_err('invalid_media', 400);
+    json_out(['filler' => filler_get($pdo, $key)]);
 }
 
 // Doppiato / Solo sub indicato dall'utente (lang: dub | sub | null per togliere).

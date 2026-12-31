@@ -657,6 +657,29 @@ export const tmdbSeason = createServerFn({ method: "GET" })
     };
   }));
 
+/** I numeri degli episodi già usciti, stagione per stagione: in certe serie la stagione 2 parte da 62. */
+export const tmdbAiredEpisodes = createServerFn({ method: "GET" })
+  .inputValidator((data) => z.object({
+    tmdbId: z.number().int().positive(),
+    seasons: z.array(z.number().int().positive()).max(200),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ seasonNumber: number; episodes: number[] }[]> => {
+    const today = new Date().toISOString().slice(0, 10);
+    // TMDB accetta venti stagioni per lettura.
+    const chunks = Array.from({ length: Math.ceil(data.seasons.length / 20) }, (_, i) =>
+      data.seasons.slice(i * 20, i * 20 + 20),
+    );
+    const parts = await Promise.all(chunks.map((seasons) =>
+      tmdb<any>(`/tv/${data.tmdbId}`, { append_to_response: seasons.map((n) => `season/${n}`).join(",") }),
+    ));
+    return chunks.flatMap((seasons, i) => seasons.map((n) => ({
+      seasonNumber: n,
+      episodes: ((parts[i]![`season/${n}`]?.episodes ?? []) as any[])
+        .filter((e) => e.air_date && e.air_date <= today)
+        .map((e) => Number(e.episode_number)),
+    })));
+  });
+
 export interface CastMember {
   id: number;
   name: string;
