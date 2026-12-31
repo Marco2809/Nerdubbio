@@ -372,6 +372,26 @@ function library_entry_episode_watch_counts(array $entry): ?array {
     return $counts;
 }
 
+/**
+ * Vecchi import da TV Time: sposta le puntate salvate con un numero che non esiste sul
+ * numero giusto ($map: numero vecchio => nuovo), tenendo data più recente e volte più alte.
+ */
+function library_move_episodes(array $entry, mixed $map): array {
+    if (!is_array($map)) return $entry;
+    $watched = [];
+    $dates = [];
+    $counts = [];
+    foreach ($entry['watchedEpisodes'] ?? [] as $key) {
+        $to = $map[$key] ?? $key;
+        if (!is_string($to) || !preg_match('/^S\d{1,4}E\d{1,4}$/', $to)) $to = $key;
+        $watched[$to] = true;
+        $date = $entry['episodeDates'][$key] ?? null;
+        if ($date && (!isset($dates[$to]) || normalize_datetime($date) > normalize_datetime($dates[$to]))) $dates[$to] = $date;
+        $counts[$to] = max($counts[$to] ?? 1, (int) ($entry['episodeWatchCounts'][$key] ?? 1));
+    }
+    return array_merge($entry, ['watchedEpisodes' => array_keys($watched), 'episodeDates' => $dates, 'episodeWatchCounts' => $counts]);
+}
+
 /** Unisce episodi, conteggi rivisioni e date senza duplicare. */
 function library_merge_episode_fields(array $existing, array $incoming): array {
     $wExisting = is_array($existing['watchedEpisodes'] ?? null) ? $existing['watchedEpisodes'] : [];
@@ -954,7 +974,7 @@ function library_bulk_import(PDO $pdo, string $userId, array $entries, bool $wit
             foreach (['title', 'posterUrl', 'backdropUrl', 'year'] as $k) {
                 if (!empty($existing[$k])) $merged[$k] = $existing[$k];
             }
-            $merged = array_merge($merged, library_merge_episode_fields($existing, $e));
+            $merged = array_merge($merged, library_merge_episode_fields(library_move_episodes($existing, $e['renumbered'] ?? null), $e));
             if (isset($e['rating']) && $e['rating'] !== null) {
                 $merged['rating'] = max((int) ($existing['rating'] ?? 0), (int) $e['rating']) ?: null;
             }
@@ -982,6 +1002,7 @@ function library_bulk_import(PDO $pdo, string $userId, array $entries, bool $wit
                     // Sostituisci i dati del vecchio import ma conserva SEMPRE
                     // gli episodi segnati manualmente dopo l'import.
                     $manual = library_post_import_episode_keys($pdo, $userId, (string) $e['id']);
+                    $manual = library_move_episodes(['watchedEpisodes' => $manual], $e['renumbered'] ?? null)['watchedEpisodes'];
                     $merged['watchedEpisodes'] = array_values(array_unique(array_merge($wNew, $manual)));
                     $countsNew = is_array($e['episodeWatchCounts'] ?? null) ? $e['episodeWatchCounts'] : [];
                     $merged['episodeWatchCounts'] = $countsNew ?: null;

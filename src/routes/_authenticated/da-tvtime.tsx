@@ -16,6 +16,7 @@ import {
   type TvTimeImportSummary,
   type TvTimePendingItem,
 } from "@/lib/tvtime-import";
+import { alignEpisodeNumbers } from "@/lib/tvtime-import-run";
 import { tmdbMatchTitles, tmdbSearch, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
 import { useUserStore, type UserMediaEntry } from "@/lib/user-store";
 import { libraryApi, LIBRARY_QUERY_KEY } from "@/lib/php/library-client";
@@ -199,7 +200,15 @@ function DaTvTimePage() {
     setBusy("importing");
     const IMPORT_CHUNK = 35;
     try {
-      const accepted = matches.filter((m) => m.accept && m.match);
+      setParseProgress({ stage: t("tvtime.matching"), pct: 0 });
+      const accepted = await alignEpisodeNumbers(
+        matches.filter((m) => m.accept && m.match),
+        (done, total) =>
+          setParseProgress({
+            stage: t("tvtime.matching"),
+            pct: Math.round((done / Math.max(total, 1)) * 5),
+          }),
+      );
       const unmatched = matches.filter((m) => !m.match && isLikelyMediaTitle(m.row.title));
 
       const entries: UserMediaEntry[] = accepted.map((m) => {
@@ -626,19 +635,13 @@ function PendingSection({ pending }: { pending: TvTimePendingItem[] }) {
   const resolvePending = async (p: TvTimePendingItem, item: TmdbItem) => {
     setBusyId(p.id);
     try {
-      const progress = deriveEpisodeProgress({
-        title: p.title,
-        year: p.year,
-        type: p.type,
-        status: p.status,
-        watchedEpisodes: p.watchedEpisodes,
-        episodesSeen: p.episodesSeen,
-      });
+      const [{ row }] = await alignEpisodeNumbers([{ row: p, match: item }]);
+      const progress = deriveEpisodeProgress(row);
       const entry: UserMediaEntry = {
         id: `${item.type}-${item.tmdb_id}`,
         status: p.status ?? "plan_to_watch",
         rating: p.rating,
-        episodeDates: p.episodeDates,
+        episodeDates: row.episodeDates,
         addedAt: new Date().toISOString(),
         source: "tvtime",
         title: item.title,

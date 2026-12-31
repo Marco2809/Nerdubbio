@@ -458,7 +458,60 @@ export const tmdbMatchTitles = createServerFn({ method: "POST" })
     return { results };
   }));
 
+/** Dove sta su TMDB la puntata con questo id TheTVDB; null se non c'è o è di un'altra scheda. */
+async function episodeByTvdbId(tmdbId: number, tvdbId: number): Promise<string | null> {
+  type Found = {
+    tv_episode_results?: { show_id: number; season_number: number; episode_number: number }[];
+  };
+  const read = () => tmdb<Found>(`/find/${tvdbId}`, { external_source: "tvdb_id" });
+  // Un secondo tentativo: se cade anche quello l'import si ferma, meglio che numeri a metà.
+  const found = await read().catch(read);
+  // Le puntate speciali (stagione 0) l'app non le segue.
+  const ep = found.tv_episode_results?.find((e) => e.show_id === tmdbId && e.season_number > 0);
+  return ep ? `S${ep.season_number}E${ep.episode_number}` : null;
+}
 
+/**
+ * Quali serie di TV Time (numeri TheTVDB) sono numerate diversamente su TMDB. Si guarda
+ * l'ultima puntata vista; se qualcuna va oltre la fine della stagione, l'ultima di ognuna.
+ */
+export const tmdbShowsToRenumber = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    items: z.array(z.object({
+      tmdbId: z.number().int().positive(),
+      /** Ultima puntata vista di ogni stagione, in ordine. */
+      lastSeen: z.array(z.object({
+        season: z.number().int().positive(),
+        episode: z.number().int().positive(),
+        tvdbId: z.number().int().positive().optional(),
+      })).max(200),
+    })).max(30),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ tmdbIds: number[] }> => {
+    const checked = await Promise.all(data.items.map(async ({ tmdbId, lastSeen }) => {
+      const show = await tmdb<{ seasons?: { season_number: number; episode_count: number }[] }>(
+        `/tv/${tmdbId}`,
+      );
+      const count = new Map((show.seasons ?? []).map((s) => [s.season_number, s.episode_count]));
+      const beyond = lastSeen.some((e) => e.episode > (count.get(e.season) ?? 0));
+      const moved = await Promise.all((beyond ? lastSeen : lastSeen.slice(-1)).map(async (e) => {
+        const real = e.tvdbId ? await episodeByTvdbId(tmdbId, e.tvdbId) : null;
+        return real !== null && real !== `S${e.season}E${e.episode}`;
+      }));
+      return moved.includes(true) ? tmdbId : null;
+    }));
+    return { tmdbIds: checked.filter((id): id is number => id !== null) };
+  });
+
+/** Numeri TMDB di un gruppo di puntate, dai loro id TheTVDB. */
+export const tmdbEpisodesByTvdbId = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    tmdbId: z.number().int().positive(),
+    tvdbIds: z.array(z.number().int().positive()).max(200),
+  }).parse(data))
+  .handler(async ({ data }): Promise<{ episodes: (string | null)[] }> => ({
+    episodes: await Promise.all(data.tvdbIds.map((id) => episodeByTvdbId(data.tmdbId, id))),
+  }));
 
 export const tmdbTrending = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ window: z.enum(["day", "week"]).default("week"), locale: z.string().optional() }).parse(data ?? {}))

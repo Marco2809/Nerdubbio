@@ -17,6 +17,10 @@ export interface ParsedRow {
   episodeDates?: Record<string, string>;
   /** Numero visioni per episodio, chiave S1E3. */
   episodeWatchCounts?: Record<string, number>;
+  /** Id TheTVDB della puntata, chiave S1E3: serve a ritrovare il numero giusto su TMDB. */
+  episodeIds?: Record<string, number>;
+  /** Numeri di TV Time che su TMDB non esistono → numeri giusti (per chi li ha già salvati). */
+  renumbered?: Record<string, string>;
   tvShowId?: string;
 }
 
@@ -187,7 +191,13 @@ type EpisodeAgg = {
   eps: Set<string>;
   epDates: Map<string, string>;
   epCounts: Map<string, number>;
+  epIds: Map<string, number>;
 };
+
+function pickEpisodeId(raw: unknown): number | undefined {
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
 
 function pickWatchedAt(r: Record<string, string>): string | undefined {
   const raw = r.created_at || r.updated_at || r.watched_at || r.date || "";
@@ -203,6 +213,7 @@ function addEpisodeToShow(
   seasonStr?: string,
   episodeStr?: string,
   watchedAt?: string,
+  episodeId?: number,
 ) {
   if (!showTitle?.trim()) return;
   const ep = parseEpisodeRef(seasonStr, episodeStr);
@@ -214,8 +225,10 @@ function addEpisodeToShow(
     eps: new Set<string>(),
     epDates: new Map(),
     epCounts: new Map(),
+    epIds: new Map(),
   };
   cur.eps.add(ep);
+  if (episodeId && !cur.epIds.has(ep)) cur.epIds.set(ep, episodeId);
   cur.epCounts.set(ep, Math.max(cur.epCounts.get(ep) ?? 0, 1));
   if (watchedAt) {
     const prev = cur.epDates.get(ep);
@@ -242,8 +255,11 @@ function ingestRewatchedRows(
       eps: new Set<string>(),
       epDates: new Map(),
       epCounts: new Map(),
+      epIds: new Map(),
     };
     cur.eps.add(ep);
+    const episodeId = pickEpisodeId(r.episode_id || r.ep_id);
+    if (episodeId && !cur.epIds.has(ep)) cur.epIds.set(ep, episodeId);
     cur.epCounts.set(ep, (cur.epCounts.get(ep) ?? 1) + 1);
     episodesByShow.set(k, cur);
   }
@@ -263,7 +279,15 @@ function ingestEpisodeRows(
     const typeCol = (r.type || "").toLowerCase();
     if (entity === "movie") continue;
     if (typeCol.startsWith("count-watch") || typeCol === "last-episode-watched") continue;
-    addEpisodeToShow(episodesByShow, title, showId, pick(r, SEASON_KEYS), epNum, pickWatchedAt(r));
+    addEpisodeToShow(
+      episodesByShow,
+      title,
+      showId,
+      pick(r, SEASON_KEYS),
+      epNum,
+      pickWatchedAt(r),
+      pickEpisodeId(r.episode_id || r.ep_id),
+    );
   }
 }
 
@@ -284,6 +308,7 @@ function ingestJsonEpisodes(episodesByShow: Map<string, EpisodeAgg>, data: unkno
       String(o.episode_season_number ?? o.season_number ?? o.season ?? ""),
       String(o.episode_number ?? o.episode ?? ""),
       typeof o.created_at === "string" ? pickWatchedAt({ created_at: o.created_at }) : undefined,
+      pickEpisodeId(o.episode_id),
     );
   }
 }
@@ -469,6 +494,7 @@ function mergeParsedRows(prev: ParsedRow, next: ParsedRow): ParsedRow {
   const watchedList = [...watched].sort();
   const dates: Record<string, string> = { ...(prev.episodeDates ?? {}), ...(next.episodeDates ?? {}) };
   const counts: Record<string, number> = { ...(prev.episodeWatchCounts ?? {}), ...(next.episodeWatchCounts ?? {}) };
+  const ids: Record<string, number> = { ...(next.episodeIds ?? {}), ...(prev.episodeIds ?? {}) };
   for (const ep of watchedList) {
     const a = prev.episodeWatchCounts?.[ep] ?? 0;
     const b = next.episodeWatchCounts?.[ep] ?? 0;
@@ -484,6 +510,7 @@ function mergeParsedRows(prev: ParsedRow, next: ParsedRow): ParsedRow {
     watchedEpisodes: watchedList.length ? watchedList : undefined,
     episodeDates: Object.keys(dates).length ? dates : undefined,
     episodeWatchCounts: Object.keys(counts).length ? counts : undefined,
+    episodeIds: Object.keys(ids).length ? ids : undefined,
     episodesSeen: episodesSeen > 0 ? episodesSeen : undefined,
     rating: rating && rating > 0 ? rating : undefined,
     favorite: prev.favorite || next.favorite || undefined,
@@ -669,6 +696,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
     watchedEpisodes: Set<string>;
     episodeDates: Map<string, string>;
     episodeWatchCounts: Map<string, number>;
+    episodeIds: Map<string, number>;
   };
   const shows = new Map<string, ShowAgg>();
   const episodesByShow = new Map<string, EpisodeAgg>();
@@ -686,6 +714,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
       watchedEpisodes: new Set<string>(),
       episodeDates: new Map<string, string>(),
       episodeWatchCounts: new Map<string, number>(),
+      episodeIds: new Map<string, number>(),
     };
     shows.set(k, {
       ...cur,
@@ -743,6 +772,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
       for (const [ep, cnt] of agg.epCounts) {
         cur.episodeWatchCounts.set(ep, Math.max(cur.episodeWatchCounts.get(ep) ?? 0, cnt));
       }
+      for (const [ep, id] of agg.epIds) cur.episodeIds.set(ep, id);
       cur.episodesSeen = Math.max(cur.episodesSeen, watched.length);
     } else {
       shows.set(k, {
@@ -755,6 +785,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
         watchedEpisodes: new Set(watched),
         episodeDates: new Map(agg.epDates),
         episodeWatchCounts: new Map(agg.epCounts),
+        episodeIds: new Map(agg.epIds),
       });
     }
   }
@@ -801,6 +832,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
       for (const [ep, cnt] of agg.epCounts) {
         cur.episodeWatchCounts.set(ep, Math.max(cur.episodeWatchCounts.get(ep) ?? 0, cnt));
       }
+      for (const [ep, id] of agg.epIds) cur.episodeIds.set(ep, id);
       cur.episodesSeen = Math.max(cur.episodesSeen, cur.watchedEpisodes.size);
     }
   }
@@ -828,6 +860,7 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
       watchedEpisodes: watched.length ? watched : undefined,
       episodeDates: s.episodeDates.size ? Object.fromEntries(s.episodeDates) : undefined,
       episodeWatchCounts: s.episodeWatchCounts.size ? Object.fromEntries(s.episodeWatchCounts) : undefined,
+      episodeIds: s.episodeIds.size ? Object.fromEntries(s.episodeIds) : undefined,
       episodesSeen: s.episodesSeen > 0 ? s.episodesSeen : undefined,
     });
   }
@@ -861,6 +894,37 @@ export function parseTvTimeExport(files: Record<string, string>): TvTimeImportSu
   };
 }
 
+/**
+ * TV Time numera le puntate come TheTVDB, l'app come TMDB: riscrive i numeri con la
+ * corrispondenza trovata (numero TV Time → numero TMDB). Se manca per più di metà delle
+ * puntate la serie resta com'è: tradurne poche mescolerebbe due numerazioni.
+ */
+export function renumberRow(row: ParsedRow, numbers: Record<string, string>): ParsedRow {
+  const old = row.watchedEpisodes ?? [];
+  const known = old.filter((ep) => numbers[ep]);
+  if (known.length * 2 < old.length || known.every((ep) => numbers[ep] === ep)) return row;
+  const watched = new Set<string>();
+  const dates: Record<string, string> = {};
+  const counts: Record<string, number> = {};
+  const add = (from: string, to: string) => {
+    watched.add(to);
+    const date = row.episodeDates?.[from];
+    if (date && (!dates[to] || date > dates[to])) dates[to] = date;
+    counts[to] = Math.max(counts[to] ?? 1, row.episodeWatchCounts?.[from] ?? 1);
+  };
+  for (const ep of known) add(ep, numbers[ep]);
+  // Senza corrispondenza: tiene il suo numero, ma non si mescola a una puntata già sistemata.
+  const found = new Set(watched);
+  for (const ep of old) if (!numbers[ep] && !found.has(ep)) add(ep, ep);
+  return {
+    ...row,
+    watchedEpisodes: [...watched].sort(),
+    episodeDates: Object.keys(dates).length ? dates : undefined,
+    episodeWatchCounts: counts,
+    episodeIds: undefined,
+  };
+}
+
 function maxWatchedEpisode(watched: string[]): { season: number; episode: number } {
   let maxS = 0;
   let maxE = 0;
@@ -881,6 +945,7 @@ function maxWatchedEpisode(watched: string[]): { season: number; episode: number
 export function deriveEpisodeProgress(row: ParsedRow): {
   watchedEpisodes?: string[];
   episodeWatchCounts?: Record<string, number>;
+  renumbered?: Record<string, string>;
   currentSeason?: number;
   currentEpisode?: number;
   episodesSeen?: number;
@@ -890,6 +955,7 @@ export function deriveEpisodeProgress(row: ParsedRow): {
     return {
       watchedEpisodes: row.watchedEpisodes,
       episodeWatchCounts: row.episodeWatchCounts,
+      renumbered: row.renumbered,
       currentSeason: season || undefined,
       currentEpisode: episode || undefined,
     };
@@ -910,6 +976,7 @@ export interface TvTimePendingItem {
   watchedEpisodes?: string[];
   episodesSeen?: number;
   episodeDates?: Record<string, string>;
+  episodeIds?: Record<string, number>;
   rating?: number;
   source: "tvtime";
   addedAt: string;
@@ -926,6 +993,7 @@ export function pendingFromRow(row: ParsedRow): TvTimePendingItem {
     watchedEpisodes: progress.watchedEpisodes,
     episodesSeen: row.episodesSeen,
     episodeDates: row.episodeDates,
+    episodeIds: row.episodeIds,
     rating: row.rating,
     source: "tvtime",
     addedAt: new Date().toISOString(),

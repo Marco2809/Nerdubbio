@@ -5,6 +5,7 @@ import { useUserStore } from "@/lib/user-store";
 import { LIBRARY_QUERY_KEY } from "@/lib/php/library-client";
 import {
   parseTvTimeFile,
+  alignEpisodeNumbers,
   matchTvTimeRows,
   buildEntriesFromMatches,
   executeTvTimeImport,
@@ -76,7 +77,7 @@ export function TvTimeReimportCard() {
     setBusy(true);
     try {
       const summary = await parseTvTimeFile(pendingFile);
-      const matches = await matchTvTimeRows(summary.rows);
+      const matches = await alignEpisodeNumbers(await matchTvTimeRows(summary.rows));
       const entries = buildEntriesFromMatches(matches);
       if (entries.length === 0) {
         toast.error(t("reimport.noMatches"));

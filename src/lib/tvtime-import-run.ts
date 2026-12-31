@@ -5,10 +5,17 @@ import {
   deriveEpisodeProgress,
   matchQueryFromRow,
   isLikelyMediaTitle,
+  renumberRow,
   type ParsedRow,
   type TvTimeImportSummary,
 } from "@/lib/tvtime-import";
-import { tmdbMatchTitles, type TmdbItem } from "@/lib/tmdb/tmdb.functions";
+import {
+  tmdbAiredEpisodes,
+  tmdbEpisodesByTvdbId,
+  tmdbMatchTitles,
+  tmdbShowsToRenumber,
+  type TmdbItem,
+} from "@/lib/tmdb/tmdb.functions";
 import { libraryApi, LIBRARY_QUERY_KEY, type LibraryState } from "@/lib/php/library-client";
 import { applyResolvedTvStatuses } from "@/lib/resolve-show-statuses";
 import type { UserMediaEntry } from "@/lib/user-store";
@@ -56,6 +63,79 @@ export async function matchTvTimeRows(rows: ParsedRow[]): Promise<TvTimeMatchRow
     });
   }
   return out;
+}
+
+/** Ultima puntata vista di ogni stagione, in ordine. */
+function lastSeenBySeason(watched: string[]) {
+  const last = new Map<number, number>();
+  for (const key of watched) {
+    const m = /^S(\d+)E(\d+)$/.exec(key);
+    if (m) last.set(Number(m[1]), Math.max(last.get(Number(m[1])) ?? 0, Number(m[2])));
+  }
+  return [...last]
+    .map(([season, episode]) => ({ season, episode }))
+    .sort((a, b) => a.season - b.season);
+}
+
+/** Riporta ai numeri di TMDB le serie che TV Time numera in un altro modo. */
+export async function alignEpisodeNumbers<T extends TvTimeMatchRow>(
+  matches: T[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<T[]> {
+  const shows = matches.filter(
+    (m) => m.match?.type === "tv" && m.row.watchedEpisodes?.length && m.row.episodeIds,
+  );
+  const toFix = new Set<number>();
+  for (let i = 0; i < shows.length; i += 30) {
+    onProgress?.(i, shows.length * 2);
+    const { tmdbIds } = await tmdbShowsToRenumber({
+      data: {
+        items: shows.slice(i, i + 30).map(({ row, match }) => ({
+          tmdbId: match!.tmdb_id,
+          lastSeen: lastSeenBySeason(row.watchedEpisodes!).map((e) => ({
+            ...e,
+            tvdbId: row.episodeIds![`S${e.season}E${e.episode}`],
+          })),
+        })),
+      },
+    });
+    for (const id of tmdbIds) toFix.add(id);
+  }
+
+  const fixed = new Map<T, T>();
+  for (const [n, m] of shows.entries()) {
+    if (!toFix.has(m.match!.tmdb_id)) continue;
+    onProgress?.(shows.length + n, shows.length * 2);
+    const ids = Object.entries(m.row.episodeIds!);
+    const numbers: Record<string, string> = {};
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200);
+      const { episodes } = await tmdbEpisodesByTvdbId({
+        data: { tmdbId: m.match!.tmdb_id, tvdbIds: part.map(([, id]) => id) },
+      });
+      part.forEach(([key], j) => {
+        const real = episodes[j];
+        if (real) numbers[key] = real;
+      });
+    }
+    const row = renumberRow(m.row, numbers);
+    if (row === m.row) continue;
+    // Chi ha già importato può avere i numeri vecchi: il server sposta quelli che non esistono.
+    const seasons = await tmdbAiredEpisodes({
+      data: {
+        tmdbId: m.match!.tmdb_id,
+        seasons: lastSeenBySeason(m.row.watchedEpisodes!).map((e) => e.season),
+      },
+    });
+    const real = new Set(
+      seasons.flatMap((s) => s.episodes.map((e) => `S${s.seasonNumber}E${e}`)),
+    );
+    const renumbered = Object.fromEntries(
+      Object.entries(numbers).filter(([from, to]) => from !== to && !real.has(from)),
+    );
+    fixed.set(m, { ...m, row: { ...row, renumbered } });
+  }
+  return matches.map((m) => fixed.get(m) ?? m);
 }
 
 export function buildEntriesFromMatches(matches: TvTimeMatchRow[]): UserMediaEntry[] {

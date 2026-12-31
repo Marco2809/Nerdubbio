@@ -25,6 +25,8 @@ export interface UserMediaEntry {
   episodeDates?: Record<string, string>;
   /** Numero visioni per episodio, chiave S1E3. */
   episodeWatchCounts?: Record<string, number>;
+  /** Solo negli import: numeri che su TMDB non esistono → numeri giusti. */
+  renumbered?: Record<string, string>;
   /** Visioni totali per film. */
   watchCount?: number;
   reactions?: Record<string, string>;
