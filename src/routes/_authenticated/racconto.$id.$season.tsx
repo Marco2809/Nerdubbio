@@ -239,7 +239,10 @@ function photoOf(name: string, cast: CastMember[]): string | null {
       .replace(/[^a-z0-9]+/g, " ")
       .trim()} `;
   const wanted = plain(name);
+  // Nei cartoni la foto sarebbe quella di chi doppia: meglio l'iniziale del personaggio.
   return (
-    cast.filter((c) => c.profileUrl && plain(c.character).includes(wanted))[0]?.profileUrl ?? null
+    cast.filter(
+      (c) => c.profileUrl && !/\(voice\)/i.test(c.character) && plain(c.character).includes(wanted),
+    )[0]?.profileUrl ?? null
   );
 }
