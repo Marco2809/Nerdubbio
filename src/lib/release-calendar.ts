@@ -1,7 +1,7 @@
 import { arrivingWhat } from "@/lib/ita-format";
 import { localeToBcp47, translate, type Locale } from "@/lib/i18n";
 import { entryToDisplayItem } from "@/lib/library-display";
-import type { ItaMapItem, ItaNext } from "@/lib/php/ita-client";
+import type { ItaArriving, ItaMapItem, ItaNext } from "@/lib/php/ita-client";
 import type { NextEpisodeInfo } from "@/lib/tmdb/tmdb.functions";
 import type { UserMediaEntry } from "@/lib/user-store";
 
@@ -71,10 +71,11 @@ function isAwaited(entry: UserMediaEntry, type: "tv" | "movie"): boolean {
 }
 
 /**
- * Le serie aggiunte da poco: il server le legge la notte dopo, quindi per loro
- * (e solo per loro) la prossima puntata si chiede subito a TMDB.
+ * I titoli aggiunti da poco: il server li legge la notte dopo, quindi per loro
+ * (e solo per loro) la prossima uscita si chiede subito a TMDB.
  */
-export function recentlyAddedTvIds(
+export function recentlyAddedIds(
+  type: "tv" | "movie",
   media: Record<string, UserMediaEntry>,
   map: Record<string, ItaMapItem>,
 ): number[] {
@@ -83,7 +84,7 @@ export function recentlyAddedTvIds(
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
     .flatMap((e) => {
       const key = parseKey(e.id);
-      if (key?.type !== "tv" || !isAwaited(e, "tv")) return [];
+      if (key?.type !== type || !isAwaited(e, type)) return [];
       return map[e.id]?.next || map[e.id]?.arriving ? [] : [key.tmdbId];
     })
     .slice(0, 30);
@@ -105,12 +106,12 @@ function fromLive(info: NextEpisodeInfo | undefined): ItaNext | undefined {
 export function myReleases(
   media: Record<string, UserMediaEntry>,
   map: Record<string, ItaMapItem>,
-  live: NextEpisodeInfo[],
+  live: { episodes: NextEpisodeInfo[]; movies: Record<string, ItaArriving> },
   options: { seasonPremieres: boolean; locale: Locale },
 ): CalendarDayGroup[] {
   const { locale, seasonPremieres } = options;
   const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
-  const liveById = new Map(live.map((i) => [i.tmdb_id, i]));
+  const liveById = new Map(live.episodes.map((i) => [i.tmdb_id, i]));
   const today = isoDay();
   const byDate = new Map<string, CalendarEvent[]>();
 
@@ -119,7 +120,7 @@ export function myReleases(
     if (!key || !isAwaited(entry, key.type)) continue;
     const info = map[entry.id];
     const next = info?.next ?? (key.type === "tv" ? fromLive(liveById.get(key.tmdbId)) : undefined);
-    const arriving = info?.arriving;
+    const arriving = info?.arriving ?? live.movies[entry.id];
     if (!next && !arriving) continue;
     const item = entryToDisplayItem(entry);
     if (!item) continue;

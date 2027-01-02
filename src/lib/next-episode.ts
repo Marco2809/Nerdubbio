@@ -71,10 +71,12 @@ export function listTvShowsForNextEpisode(media: Record<string, UserMediaEntry>)
     .filter(m => {
       const isTv = m.type === "tv" || m.id.startsWith("tv-");
       if (!isTv || !/^tv-\d+$/.test(m.id)) return false;
+      // In pausa vuol dire «non propormela», anche se è fra le preferite.
+      if (m.status === "paused") return false;
       const hasProgress = (m.watchedEpisodes?.length ?? 0) > 0
         || (m.currentSeason ?? 0) > 0
         || (m.currentEpisode ?? 0) > 0;
-      if (m.status === "watching" || m.status === "paused" || m.status === "plan_to_watch") return true;
+      if (m.status === "watching" || m.status === "plan_to_watch") return true;
       // Completate o preferite ma con episodi segnati → in corso implicito
       if ((m.favorite || m.status === "completed") && hasProgress) return true;
       return false;

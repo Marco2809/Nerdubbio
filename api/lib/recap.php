@@ -83,6 +83,13 @@ CHARACTERS: a CAST list is provided (character name — actor). These are the RE
 MOTIF ids (for fields that take a "motif"; use ONLY these):
 $motifs
 
+CLARITY (comes before style): the viewer remembers NOTHING and has no one to ask. Read in order, the subtitles must tell one continuous story.
+- Right after the hero, one scene says where things stood before this season: who the protagonist is and what they want.
+- The first time a person is named, say who they are in the same sentence ("Batista, his old colleague from Miami"). Use the same name every time.
+- Tell cause and effect: what happens, who does it to whom, why, and what it leads to. Each scene follows from the one before.
+- Plain everyday words and full sentences. No metaphors, riddles, slogans or teasers ("nothing will be the same"). Explain any invented term the first time.
+- Before "threads", tell plainly how the season ends and where each main character is left.
+
 LAYOUTS (vary them — never the same layout twice in a row):
 - hero: opening title card. Fields: title (show/season), subtitle (the hook), motif. Use ONCE, first.
 - motif: one animated symbol + a caption. Fields: motif, title (2-3 word chip), subtitle (the concrete event, 12-20 words). The main workhorse beat.

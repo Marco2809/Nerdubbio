@@ -22,13 +22,15 @@ import {
   myReleases,
   NEAR_DAYS,
   parseDay,
-  recentlyAddedTvIds,
+  recentlyAddedIds,
 } from "@/lib/release-calendar";
 import {
+  tmdbMovieArrivals,
   tmdbNextEpisodes,
   tmdbUpcomingMovies,
   tmdbUpcomingTv,
   type ProviderInfo,
+  type UpcomingMovie,
 } from "@/lib/tmdb/tmdb.functions";
 import { useUserStore } from "@/lib/user-store";
 
@@ -127,8 +129,11 @@ function MineTab() {
     queryFn: () => itaApi.map(),
     staleTime: HOUR / 2,
   });
-  const recentIds = useMemo(
-    () => (map.data ? recentlyAddedTvIds(state.media, map.data.items) : []),
+  const [recentIds, recentMovieIds] = useMemo(
+    () =>
+      (["tv", "movie"] as const).map((type) =>
+        map.data ? recentlyAddedIds(type, state.media, map.data.items) : [],
+      ) as [number[], number[]],
     [state.media, map.data],
   );
   const recent = useQuery({
@@ -136,6 +141,13 @@ function MineTab() {
     queryFn: () =>
       tmdbNextEpisodes({ data: { tvIds: recentIds, region: "IT", locale: tmdbLocale } }),
     enabled: recentIds.length > 0,
+    staleTime: HOUR / 2,
+  });
+  const recentMovies = useQuery({
+    queryKey: ["tmdb", "movie-arrivals", recentMovieIds, tmdbLocale],
+    queryFn: () =>
+      tmdbMovieArrivals({ data: { movieIds: recentMovieIds, region: "IT", locale: tmdbLocale } }),
+    enabled: recentMovieIds.length > 0,
     staleTime: HOUR / 2,
   });
 
@@ -149,11 +161,13 @@ function MineTab() {
   const seasonPremieres = state.upcomingFilters?.seasonPremieres ?? true;
   const days = useMemo(
     () =>
-      myReleases(state.media, map.data?.items ?? {}, recent.data?.items ?? [], {
-        seasonPremieres,
-        locale,
-      }),
-    [state.media, map.data, recent.data, seasonPremieres, locale],
+      myReleases(
+        state.media,
+        map.data?.items ?? {},
+        { episodes: recent.data?.items ?? [], movies: recentMovies.data?.items ?? {} },
+        { seasonPremieres, locale },
+      ),
+    [state.media, map.data, recent.data, recentMovies.data, seasonPremieres, locale],
   );
 
   if (map.isLoading || (loading && !hasLibrary)) return <ReleaseCalendarSkeleton />;
@@ -191,7 +205,7 @@ function MineTab() {
   );
 }
 
-/** Prima gli orari dei miei cinema, poi i film che devono ancora uscire. */
+/** In cima i film che devono ancora uscire, in una riga da scorrere; sotto gli orari dei miei cinema. */
 function CinemaTab({ onOpen }: { onOpen: OpenPreview }) {
   const { t, locale } = useI18n();
   const { state } = useUserStore();
@@ -204,54 +218,78 @@ function CinemaTab({ onOpen }: { onOpen: OpenPreview }) {
   );
   const today = isoDay();
   const movies = (query.data?.items ?? []).filter((m) => m.releaseDate >= today);
+  const [all, setAll] = useState(false);
+
+  const card = (m: UpcomingMovie) => (
+    <ReleaseCard
+      key={m.tmdb_id}
+      title={m.title}
+      posterUrl={m.posterUrl}
+      date={m.releaseDate}
+      note={atMyCinema.has(m.tmdb_id) ? t("prossimi.atMyCinema") : undefined}
+      inLibrary={!!state.media[`movie-${m.tmdb_id}`]}
+      onOpen={() =>
+        onOpen({
+          type: "movie",
+          tmdbId: m.tmdb_id,
+          title: m.title,
+          posterUrl: m.posterUrl,
+          year: m.year,
+          when: `${dayLabel(m.releaseDate, locale)}, ${t("calendar.cinemaIt")}`,
+          overview: m.overview || undefined,
+          reminder: {
+            id: `movie-${m.tmdb_id}`,
+            label: t("calendar.cinemaIt"),
+            airDate: m.releaseDate,
+            href: `/media/movie/${m.tmdb_id}`,
+          },
+        })
+      }
+    />
+  );
 
   return (
     <>
-      <MyCinemasSection onOpen={onOpen} />
       {wanted && (
-        <section>
-          <h2 className="mb-3 text-[1.9rem]">{t("prossimi.nextFilms")}</h2>
-          {query.isLoading && <GridSkeleton />}
+        <section className="mb-9">
+          <div className="mb-2 flex min-h-11 items-center justify-between gap-2">
+            <h2 className="text-[1.9rem]">{t("prossimi.nextFilms")}</h2>
+            {movies.length > 3 && (
+              <button
+                type="button"
+                aria-expanded={all}
+                onClick={() => setAll((v) => !v)}
+                className="min-h-11 shrink-0 font-semibold text-accent"
+              >
+                {t(all ? "common.showLess" : "home.seeAll")}
+              </button>
+            )}
+          </div>
+          {query.isLoading && <GridSkeleton rows={1} />}
           {query.isError && (
             <LoadError text={t("prossimi.loadCinemaError")} onRetry={() => void query.refetch()} />
           )}
           {query.isSuccess && movies.length === 0 && (
             <p className="text-muted-foreground">{t("prossimi.noCinema")}</p>
           )}
-          <ShowMore
-            items={movies}
-            initial={12}
-            className={GRID}
-            render={(m) => (
-              <ReleaseCard
-                key={m.tmdb_id}
-                title={m.title}
-                posterUrl={m.posterUrl}
-                date={m.releaseDate}
-                note={atMyCinema.has(m.tmdb_id) ? t("prossimi.atMyCinema") : undefined}
-                inLibrary={!!state.media[`movie-${m.tmdb_id}`]}
-                onOpen={() =>
-                  onOpen({
-                    type: "movie",
-                    tmdbId: m.tmdb_id,
-                    title: m.title,
-                    posterUrl: m.posterUrl,
-                    year: m.year,
-                    when: `${dayLabel(m.releaseDate, locale)}, ${t("calendar.cinemaIt")}`,
-                    overview: m.overview || undefined,
-                    reminder: {
-                      id: `movie-${m.tmdb_id}`,
-                      label: t("calendar.cinemaIt"),
-                      airDate: m.releaseDate,
-                      href: `/media/movie/${m.tmdb_id}`,
-                    },
-                  })
-                }
-              />
-            )}
-          />
+          {all ? (
+            <div className={GRID}>{movies.map(card)}</div>
+          ) : (
+            movies.length > 0 && (
+              <div className="-mx-4 overflow-x-auto">
+                <div className="flex gap-3 px-4 pb-1">
+                  {movies.slice(0, 12).map((m) => (
+                    <div key={m.tmdb_id} className="w-28 shrink-0">
+                      {card(m)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          )}
         </section>
       )}
+      <MyCinemasSection onOpen={onOpen} />
     </>
   );
 }
@@ -385,7 +423,7 @@ function ReleaseCard({
   const { t, locale } = useI18n();
   const near = date <= isoDay(1);
   return (
-    <button type="button" onClick={onOpen} className="block min-w-0 self-start text-left">
+    <button type="button" onClick={onOpen} className="block w-full min-w-0 self-start text-left">
       <span className="relative block">
         <Poster src={posterUrl} title={title} />
         {inLibrary && (
@@ -413,12 +451,12 @@ function ReleaseCard({
   );
 }
 
-function GridSkeleton() {
+function GridSkeleton({ rows = 2 }: { rows?: number }) {
   const { t } = useI18n();
   return (
     <div role="status" className={`${GRID} animate-pulse`}>
       <span className="sr-only">{t("common.loading")}</span>
-      {[0, 1, 2, 3, 4, 5].map((n) => (
+      {Array.from({ length: rows * 3 }, (_, n) => (
         <span key={n} className="block" aria-hidden>
           <span className="poster" />
           <span className="mt-2 block h-3.5 w-3/4 rounded bg-surface" />

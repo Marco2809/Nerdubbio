@@ -726,7 +726,9 @@ function library_toggle_episode(
     $entry['currentEpisode'] = $maxE ?: null;
     // Non segnare "completed" col toggle: il calcolo totalSeasons×epsPerSeason è inaffidabile.
     // Lo stato "visto" si imposta manualmente o con mark_all_watched / sync TMDB.
-    if ($entry['status'] !== 'completed' && $entry['status'] !== 'favorite' && $entry['status'] !== 'dropped') {
+    // Togliere una spunta non riprende una serie in pausa: la riprende solo segnare una puntata.
+    $keepPaused = $unwatch && $entry['status'] === 'paused';
+    if (!$keepPaused && $entry['status'] !== 'completed' && $entry['status'] !== 'favorite' && $entry['status'] !== 'dropped') {
         $entry['status'] = count($watched) > 0 ? 'watching' : ($entry['status'] ?? 'plan_to_watch');
     }
 

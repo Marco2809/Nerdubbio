@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { hasMoreToWatch } from "@/lib/next-episode";
+import type { ItaArriving } from "@/lib/php/ita-client";
 import { tmdbGenreIds, genreNamesFromIds } from "@/lib/recommendation/genre-map";
 import { tmdbToCatalogItem } from "@/lib/recommendation/tmdb-catalog";
 import { providerMatchesUser, streamingOffers, uniqueServices } from "@/lib/platforms";
@@ -1085,10 +1086,16 @@ export const tmdbMatchCinemaTitles = createServerFn({ method: "POST" })
     return { results };
   }));
 
-/** Prima uscita al cinema (tipo 2 o 3) nel paese, da /release_dates. Null se non c'è. */
-async function regionalReleaseDate(movieId: number, region: string): Promise<string | null> {
+/**
+ * Prima uscita al cinema (tipo 2 o 3) nel paese, da /release_dates. Null se non c'è
+ * o se è la riedizione di un film già uscito nel mondo prima di minYear.
+ */
+async function regionalReleaseDate(movieId: number, region: string, minYear: number): Promise<string | null> {
   try {
     const res = await tmdb<any>(`/movie/${movieId}/release_dates`);
+    const old = (res.results ?? []).some((c: any) =>
+      (c.release_dates ?? []).some((d: any) => Number(String(d.release_date).slice(0, 4)) < minYear));
+    if (old) return null;
     const country = (res.results ?? []).find((c: any) => c.iso_3166_1 === region);
     const dates: string[] = (country?.release_dates ?? [])
       .filter((d: any) => d.type === 2 || d.type === 3)
@@ -1134,7 +1141,9 @@ async function upcomingMovies(region: string): Promise<UpcomingMovie[]> {
   // release_date (non primary_release_date): con region conta l'uscita in
   // quel paese, così entra anche il film uscito in USA il mese scorso che
   // arriva da noi la settimana prossima.
-  const pages = await Promise.all([1, 2].map(page => tmdb<any>(`/discover/movie`, {
+  // Quattro pagine: tutte le uscite di tre mesi (una settantina). Con meno restano
+  // fuori i film poco popolari, cioè proprio quelli che uno non sa che escono.
+  const pages = await Promise.all([1, 2, 3, 4].map(page => tmdb<any>(`/discover/movie`, {
     region,
     sort_by: "popularity.desc",
     "release_date.gte": from,
@@ -1151,9 +1160,9 @@ async function upcomingMovies(region: string): Promise<UpcomingMovie[]> {
     // Le riedizioni di film vecchi non sono uscite: in discover release_date
     // è la prima uscita mondiale.
     return Number(String(r.release_date ?? "").slice(0, 4)) >= minYear;
-  }).slice(0, 30);
+  });
   const found = await Promise.all(raws.map(async (r: any): Promise<UpcomingMovie | null> => {
-    const releaseDate = await regionalReleaseDate(r.id, region);
+    const releaseDate = await regionalReleaseDate(r.id, region, minYear);
     if (!releaseDate || releaseDate < from || releaseDate > to) return null;
     const base = mapMulti({ ...r, media_type: "movie" })!;
     const title = await readableTitle("movie", r.id, base.title);
@@ -1167,7 +1176,7 @@ async function upcomingMovies(region: string): Promise<UpcomingMovie[]> {
     if (!b.releaseDate) return -1;
     return a.releaseDate.localeCompare(b.releaseDate);
   });
-  return items.slice(0, 30);
+  return items;
 }
 
 export interface NextEpisodeInfo {
@@ -1271,6 +1280,51 @@ export const tmdbNextEpisodes = createServerFn({ method: "POST" })
     return { items };
   }));
 
+/** La prossima uscita di un film: stessa regola di ita_arriving() in api/lib/ita.php. */
+async function movieArrival(movieId: number, region: string): Promise<ItaArriving | null> {
+  const det = await tmdb<any>(`/movie/${movieId}`, {
+    append_to_response: "release_dates,watch/providers",
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const country = (det.release_dates?.results ?? []).find((c: any) => c.iso_3166_1 === region);
+  const first = (country?.release_dates ?? [])
+    .map((d: any) => ({
+      date: String(d.release_date ?? "").slice(0, 10),
+      type: Number(d.type),
+      note: String(d.note ?? "").trim(),
+    }))
+    .filter((d: { date: string }) => d.date >= today)
+    .sort((a: any, b: any) => a.date.localeCompare(b.date) || a.type - b.type)[0];
+  const base = { season: null, where: "", worldwide: false };
+  if (!first) {
+    const date = String(det.release_date ?? "");
+    return date >= today ? { ...base, date, kind: "release", italy: false } : null;
+  }
+  const kind =
+    first.type <= 3 ? "cinema"
+    : first.type === 4 ? "streaming"
+    : first.type === 6 ? "tv"
+    : "homevideo";
+  const service = det["watch/providers"]?.results?.[region]?.flatrate?.[0]?.provider_name ?? "";
+  const where = kind === "streaming" ? first.note || service : kind === "tv" ? first.note : "";
+  return { ...base, date: first.date, kind, where, italy: true };
+}
+
+/** Le uscite dei film appena aggiunti, che il server leggerà solo la notte dopo. */
+export const tmdbMovieArrivals = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    movieIds: z.array(z.number().int().positive()).max(30),
+    region: z.string().length(2).default("IT"),
+    locale: z.string().optional(),
+  }).parse(data))
+  .handler(async ({ data }) => runWithLocale(data.locale, async () => {
+    const items: Record<string, ItaArriving> = {};
+    await Promise.all(data.movieIds.map(async (id) => {
+      const arriving = await movieArrival(id, data.region).catch(() => null);
+      if (arriving) items[`movie-${id}`] = arriving;
+    }));
+    return { items };
+  }));
 
 /** Serie che debuttano nei prossimi N giorni. */
 export const tmdbUpcomingTv = createServerFn({ method: "GET" })
